@@ -4,13 +4,13 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import 'antd/dist/reset.css';
-import './index.css';
+import './assets/styles/global.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 1,
-      staleTime: 5 * 60 * 1000, // 5 phút
+      staleTime: 5 * 60 * 1000,
     },
   },
 });

@@ -1,0 +1,29 @@
+.input-icon {
+  color: #bbb;
+}
+
+.login-form-forgot {
+  text-align: right;
+  margin-bottom: 20px;
+}
+
+.login-form-forgot a {
+  font-size: 12px;
+  color: #185FA5;
+  text-decoration: none;
+}
+
+.login-form-forgot a:hover {
+  text-decoration: underline;
+}
+
+.login-submit-btn {
+  background: #185FA5 !important;
+  border-color: #185FA5 !important;
+  font-weight: 500;
+}
+
+.login-submit-btn:hover {
+  background: #0C447C !important;
+  border-color: #0C447C !important;
+}
