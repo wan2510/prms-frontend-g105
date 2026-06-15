@@ -3,9 +3,10 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Layout, Menu, Avatar, Dropdown, Typography, Tag } from 'antd';
 import {
   DashboardOutlined, ProjectOutlined, TeamOutlined,
-  ScheduleOutlined, FileTextOutlined, SettingOutlined,
+  ScheduleOutlined, FileTextOutlined,
   UserOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined,
-  CalendarOutlined,
+  CalendarOutlined, BookOutlined, AuditOutlined, SolutionOutlined,
+  WarningOutlined
 } from '@ant-design/icons';
 import { ROLE_COLORS, ROLE_LABELS } from '../../../utils/constants';
 import useLogin from '../../../features/auth/hooks/useLogin';
@@ -16,30 +17,37 @@ const { Text } = Typography;
 
 const MENU_BY_ROLE = {
   ADMIN: [
-    { key: '/dashboard/admin',   icon: <DashboardOutlined />, label: 'Dashboard' },
-    { key: '/admin/users',       icon: <UserOutlined />,      label: 'Quản lý User' },
-    { key: '/admin/roles',       icon: <SettingOutlined />,   label: 'Phân quyền' },
-    { key: '/admin/logs',        icon: <FileTextOutlined />,  label: 'System Logs' },
-  ],
+  { key: '/dashboard/admin',        icon: <DashboardOutlined />,  label: 'Dashboard' },
+  { key: '/admin/users',            icon: <UserOutlined />,       label: 'Quản lý User' },
+  { key: '/admin/project-terms',    icon: <ProjectOutlined />,    label: 'Project Terms' },
+  { key: '/admin/report-terms',     icon: <FileTextOutlined />,   label: 'Report Terms' },
+  { key: '/admin/dictionary',       icon: <BookOutlined />,       label: 'Dictionary' },
+  { key: '/admin/system-logs',      icon: <AuditOutlined />,      label: 'System Logs' },
+],
+
   DIRECTOR: [
-    { key: '/dashboard/director',  icon: <DashboardOutlined />, label: 'Dashboard' },
-    { key: '/director/overview',   icon: <ProjectOutlined />,   label: 'Tổng quan Projects' },
-    { key: '/director/resources',  icon: <TeamOutlined />,      label: 'Tổng quan Nhân sự' },
-    { key: '/director/reports',    icon: <FileTextOutlined />,  label: 'Báo cáo' },
-  ],
+  { key: '/dashboard/director',     icon: <DashboardOutlined />,  label: 'Dashboard' },
+  { key: '/director/projects',      icon: <ProjectOutlined />,    label: 'Projects' },
+  { key: '/director/milestone',     icon: <ScheduleOutlined />,   label: 'Milestone Plans' },
+  { key: '/director/allocation',    icon: <TeamOutlined />,       label: 'Allocation Plan' },
+  { key: '/director/reports',       icon: <FileTextOutlined />,   label: 'Review Reports' },
+  { key: '/director/hr-requests',   icon: <SolutionOutlined />,   label: 'HR Requirements' },
+],
+
   HR: [
-    { key: '/dashboard/hr',    icon: <DashboardOutlined />, label: 'Dashboard' },
-    { key: '/hr/employees',    icon: <UserOutlined />,      label: 'Nhân viên' },
-    { key: '/hr/onboarding',   icon: <TeamOutlined />,      label: 'Onboarding' },
-    { key: '/hr/leave',        icon: <CalendarOutlined />,  label: 'Nghỉ phép' },
-  ],
+  { key: '/dashboard/hr',              icon: <DashboardOutlined />, label: 'Dashboard' },
+  { key: '/hr/employees',              icon: <UserOutlined />,      label: 'Employees' },
+  { key: '/hr/hiring-requirements',    icon: <SolutionOutlined />,  label: 'Hiring Requirements' },
+  { key: '/hr/reports',                icon: <FileTextOutlined />,  label: 'HR Reports' },
+],
   RESOURCE_MANAGER: [
-    { key: '/dashboard/resource-manager', icon: <DashboardOutlined />, label: 'Dashboard' },
-    { key: '/rm/resources',               icon: <TeamOutlined />,      label: 'Resource Pool' },
-    { key: '/rm/allocation',              icon: <ScheduleOutlined />,  label: 'Phân bổ' },
-    { key: '/rm/requests',                icon: <FileTextOutlined />,  label: 'Resource Requests' },
-    { key: '/rm/conflicts',               icon: <SettingOutlined />,   label: 'Conflict' },
-  ],
+  { key: '/dashboard/resource-manager', icon: <DashboardOutlined />, label: 'Dashboard' },
+  { key: '/rm/resources',               icon: <TeamOutlined />,      label: 'Resource Inventory' },
+  { key: '/rm/allocation',              icon: <ScheduleOutlined />,  label: 'Allocation Plan' },
+  { key: '/rm/conflicts',               icon: <WarningOutlined />,   label: 'Conflicts' },
+  { key: '/rm/reports',                 icon: <FileTextOutlined />,  label: 'Reports' },
+  { key: '/rm/resource-requirements',   icon: <SolutionOutlined />,  label: 'Resource Requirements' },
+],
   PROJECT_MANAGER: [
     { key: '/dashboard/project-manager', icon: <DashboardOutlined />, label: 'Dashboard' },
     { key: '/pm/projects',               icon: <ProjectOutlined />,   label: 'Projects của tôi' },

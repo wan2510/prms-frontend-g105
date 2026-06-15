@@ -19,6 +19,9 @@ import {
   StaffDashboard,
 } from '../features/dashboard/index';
 
+// Admin
+import DictionaryPage from '../features/admin/pages/DictionaryPage';
+
 function AppRoutes() {
   return (
     <Routes>
@@ -33,6 +36,8 @@ function AppRoutes() {
 
         <Route path="/dashboard/admin"
           element={<RoleRoute allowedRoles={['ADMIN']}><AdminDashboard /></RoleRoute>} />
+        <Route path="/admin/dictionary"
+          element={<RoleRoute allowedRoles={['ADMIN']}><DictionaryPage /></RoleRoute>}/>
         <Route path="/dashboard/director"
           element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorDashboard /></RoleRoute>} />
         <Route path="/dashboard/hr"
