@@ -4,8 +4,8 @@ import {
   TeamOutlined, WarningOutlined, FileTextOutlined,
   SwapOutlined, BarChartOutlined, SolutionOutlined,
 } from '@ant-design/icons';
-import DashboardHeader from '../components/DashboardHeader';
-import StatCard from '../components/StatCard';
+import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
+import StatCard from '../../../components/layout/common/StatCard.jsx';
 
 const resourcePool = [
   { key: 1, name: 'Nguyen Van A', role: 'Java Dev',    level: 'Senior', status: 'allocated',   project: 'PRMS' },

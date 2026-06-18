@@ -1,0 +1,1 @@
+export { default as ResourceManagerDashboard } from './pages/ResourceManagerDashboard.jsx';
