@@ -1,7 +1,7 @@
 import { Row, Col } from 'antd';
 import { ProjectOutlined, FileTextOutlined, CheckCircleOutlined, ClockCircleOutlined } from '@ant-design/icons';
-import DashboardHeader from '../components/DashboardHeader';
-import StatCard from '../components/StatCard';
+import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
+import StatCard from '../../../components/layout/common/StatCard.jsx';
 
 function StaffDashboard() {
   return (

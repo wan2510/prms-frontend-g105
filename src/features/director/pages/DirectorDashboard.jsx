@@ -3,8 +3,8 @@ import {
   ProjectOutlined, TeamOutlined, BarChartOutlined,
   WarningOutlined, FileTextOutlined, SolutionOutlined,
 } from '@ant-design/icons';
-import DashboardHeader from '../components/DashboardHeader';
-import StatCard from '../components/StatCard';
+import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
+import StatCard from '../../../components/layout/common/StatCard.jsx';
 
 const pendingReports = [
   { key: 1, team: 'Team Alpha', type: 'Weekly Report',    submitted: '13/06/2026', status: 'pending' },

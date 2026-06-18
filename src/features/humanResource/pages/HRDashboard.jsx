@@ -4,8 +4,8 @@ import {
   UserOutlined, FileTextOutlined, SolutionOutlined,
   BellOutlined, CheckCircleOutlined, ClockCircleOutlined,
 } from '@ant-design/icons';
-import DashboardHeader from '../components/DashboardHeader';
-import StatCard from '../components/StatCard';
+import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
+import StatCard from '../../../components/layout/common/StatCard.jsx';
 
 const newResourceRequests = [
   { key: 1, role: 'Java Developer',   qty: 3, requestedBy: 'RM',  date: '13/06/2026', status: 'new' },

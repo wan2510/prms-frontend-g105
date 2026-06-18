@@ -1,0 +1,1 @@
+export { default as HRDashboard } from './pages/HRDashboard.jsx';

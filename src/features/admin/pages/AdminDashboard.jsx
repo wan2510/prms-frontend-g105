@@ -4,8 +4,8 @@ import {
   BookOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
-import DashboardHeader from '../components/DashboardHeader';
-import StatCard from '../components/StatCard';
+import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
+import StatCard from '../../../components/layout/common/StatCard.jsx';
 
 const recentLogs = [
   { key: 1, action: 'User login',       user: 'director', time: '09:32', status: 'success' },

@@ -1,5 +1,5 @@
 import { Typography, Tag, Avatar } from 'antd';
-import { ROLE_COLORS, ROLE_LABELS } from '../../../utils/constants';
+import { ROLE_COLORS, ROLE_LABELS } from '../../../utils/constants.js';
 
 const { Title, Text } = Typography;
 
