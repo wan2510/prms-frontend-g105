@@ -1,11 +1,11 @@
 export const ROLE_DASHBOARD_MAP = {
-  ADMIN:            '/dashboard/admin',
-  DIRECTOR:         '/dashboard/director',
-  HR:               '/dashboard/hr',
-  RESOURCE_MANAGER: '/dashboard/resource-manager',
-  PROJECT_MANAGER:  '/dashboard/project-manager',
-  TEAM_LEAD:        '/dashboard/team-lead',
-  STAFF:            '/dashboard/staff',
+  ADMIN:            '/admin/dashboard',
+  DIRECTOR:         '/director/dashboard',
+  HR:               '/hr/dashboard',
+  RESOURCE_MANAGER: '/rm/dashboard',
+  PROJECT_MANAGER:  '/pm/dashboard',
+  TEAM_LEAD:        '/tl/dashboard',
+  STAFF:            '/staff/dashboard',
 };
 
 export const ROLE_COLORS = {

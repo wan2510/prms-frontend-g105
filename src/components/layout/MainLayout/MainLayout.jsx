@@ -78,12 +78,8 @@ function MainLayout() {
     const { logout } = useLogin();
     const [collapsed, setCollapsed] = useState(false);
 
-    // ĐƯA BIẾN USER TRỞ LẠI ĐÂY (Ép cứng role để làm độc lập FE không bị chặn)
-    const user = {
-        role: 'TEAM_LEAD', // Cần test role nào (ADMIN, STAFF, HR...) thì chỉ cần đổi chữ này tại đây
-        fullName: 'Vu Thi TeamLead',
-        avatar: 'TL'
-    };
+    // Lấy thông tin user thật từ localStorage (đã lưu lúc login)
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
 
     const menuItems = MENU_BY_ROLE[user.role] || [];
     const roleColor = ROLE_COLORS[user.role] || '#185FA5';

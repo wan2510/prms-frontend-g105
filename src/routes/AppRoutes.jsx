@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { PrivateRoute, RoleRoute } from './PrivateRoute';
+import { RoleRoute } from './PrivateRoute';
 
 // Layouts
 import AuthLayout from '../components/layout/AuthLayout/AuthLayout';
@@ -20,17 +20,17 @@ import ReportTermPage  from '../features/admin/pages/ReportTermPage';
 import DirectorDashboard from '../features/director/pages/DirectorDashboard';
 
 // HR Pages
-import HRDashboard from '../features/hr/pages/HRDashboard';
+import HRDashboard from '../features/humanResource/pages/HRDashboard';
 
 // Resource Manager Pages
-import ResourceManagerDashboard from '../features/resourceManager/pages/ResourceManagerDashboard';
+import ResourceManagerDashboard from '../features/ResourceManager/pages/ResourceManagerDashboard';
 
 // Project Manager Pages
 import ProjectManagerDashboard from '../features/projectManager/pages/ProjectManagerDashboard';
 
 // Team Lead Pages
 import TeamLeadDashboard from '../features/teamLead/pages/TeamLeadDashboard';
-import { TeamManagementPage } from '../features/teamLead';
+import { TeamManagement } from '../features/teamLead';
 
 // Staff Pages
 import StaffDashboard from '../features/staff/pages/StaffDashboard';
@@ -82,7 +82,7 @@ function AppRoutes() {
             <Route path="/tl/dashboard"
                    element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamLeadDashboard /></RoleRoute>} />
             <Route path="/tl/team"
-                   element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamManagementPage /></RoleRoute>} />
+                   element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamManagement /></RoleRoute>} />
 
             {/* ================= STAFF ================= */}
             <Route path="/staff/dashboard"
