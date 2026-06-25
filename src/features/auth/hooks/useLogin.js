@@ -11,21 +11,20 @@ function useLogin() {
   const login = async (values) => {
     setLoading(true);
     try {
-      const response = await authService.login(values);
-
-      localStorage.setItem('token', response.token);
+      const res = await authService.login(values);
+      localStorage.setItem('token', res.token);
+      // Backend: { token, role, fullName, userId, staffId, avatar }
       localStorage.setItem('user', JSON.stringify({
-        username: response.username,
-        fullName: response.fullName,
-        email:    response.email,
-        role:     response.role,
-        avatar:   response.fullName?.charAt(0).toUpperCase(),
+        userId:   res.userId,
+        staffId:  res.staffId,
+        fullName: res.fullName,
+        role:     res.role,          // e.g. "RESOURCE_MANAGER"
+        avatar:   res.avatar ?? res.fullName?.charAt(0)?.toUpperCase() ?? '?',
       }));
-
-      message.success(`Xin chào, ${response.fullName}!`);
-      navigate(ROLE_DASHBOARD_MAP[response.role] || '/login');
-    } catch (error) {
-      message.error(error.response?.data?.message || 'Đăng nhập thất bại');
+      message.success(`Xin chào, ${res.fullName}!`);
+      navigate(ROLE_DASHBOARD_MAP[res.role] || '/login');
+    } catch (err) {
+      message.error(err.response?.data?.message || 'Đăng nhập thất bại');
     } finally {
       setLoading(false);
     }

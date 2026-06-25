@@ -9,31 +9,37 @@ import MainLayout from '../components/layout/MainLayout/MainLayout';
 import LoginPage from '../features/auth/pages/LoginPage';
 
 // Admin
-import AdminDashboard from '../features/admin/pages/AdminDashboard';
-import DictionaryPage from '../features/admin/pages/DictionaryPage';
-import SystemLogPage      from '../features/admin/pages/SystemLogPage';
+import AdminDashboard    from '../features/admin/pages/AdminDashboard';
+import DictionaryPage    from '../features/admin/pages/DictionaryPage';
+import SystemLogPage     from '../features/admin/pages/SystemLogPage';
 import UserManagementPage from '../features/admin/pages/UserManagementPage';
-import ProjectTermPage from '../features/admin/pages/ProjectTermPage';
-import ReportTermPage  from '../features/admin/pages/ReportTermPage';
+import ProjectTermPage   from '../features/admin/pages/ProjectTermPage';
+import ReportTermPage    from '../features/admin/pages/ReportTermPage';
 
-// Director Pages
-import DirectorDashboard from '../features/director/pages/DirectorDashboard';
+// Director
+import DirectorDashboard      from '../features/director/pages/DirectorDashboard';
+import DirectorEscalationPage from '../features/director/pages/DirectorEscalationPage';
 
-// HR Pages
-import HRDashboard from '../features/humanResource/pages/HRDashboard';
+// HR
+import HRDashboard     from '../features/humanResource/pages/HRDashboard';
+import HREmployeesPage from '../features/humanResource/pages/HREmployeesPage';
 
-// Resource Manager Pages
+// Resource Manager
 import ResourceManagerDashboard from '../features/ResourceManager/pages/ResourceManagerDashboard';
+import ConflictCasesPage        from '../features/ResourceManager/pages/ConflictCasesPage';
+import EscalationPage           from '../features/ResourceManager/pages/EscalationPage';
 
-// Project Manager Pages
+// Project Manager
 import ProjectManagerDashboard from '../features/projectManager/pages/ProjectManagerDashboard';
+import PMConflictPage          from '../features/projectManager/pages/PMConflictPage';
 
-// Team Lead Pages
+// Team Lead
 import TeamLeadDashboard from '../features/teamLead/pages/TeamLeadDashboard';
+import TLConflictPage    from '../features/teamLead/pages/TLConflictPage';
 import { TeamManagement } from '../features/teamLead';
 
-// Staff Pages
-import StaffDashboard from '../features/staff/pages/StaffDashboard';
+// Staff
+import StaffDashboard   from '../features/staff/pages/StaffDashboard';
 import StaffProfilePage from '../features/staff/pages/StaffProfilePage';
 
 function AppRoutes() {
@@ -44,58 +50,46 @@ function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
       </Route>
 
-        {/* Private */}
-        <Route element={<MainLayout />}>
-            <Route index element={<Navigate to="/login" replace />} />
+      {/* Private */}
+      <Route element={<MainLayout />}>
+        <Route index element={<Navigate to="/login" replace />} />
 
-            {/* ================= ADMIN ================= */}
-            <Route path="/admin/dashboard"
-                   element={<RoleRoute allowedRoles={['ADMIN']}><AdminDashboard /></RoleRoute>} />
-            <Route path="/admin/dictionary"
-                   element={<RoleRoute allowedRoles={['ADMIN']}><DictionaryPage /></RoleRoute>}/>
-            <Route path="/admin/project-terms"
-                   element={<RoleRoute allowedRoles={['ADMIN']}><ProjectTermPage /></RoleRoute>}/>
-            <Route path="/admin/report-terms"
-                   element={<RoleRoute allowedRoles={['ADMIN']}><ReportTermPage /></RoleRoute>}/>
-            <Route path="/admin/system-logs"
-                   element={<RoleRoute allowedRoles={['ADMIN']}><SystemLogPage /></RoleRoute>}/>
-            <Route path="/admin/users"
-                   element={<RoleRoute allowedRoles={['ADMIN']}><UserManagementPage /></RoleRoute>}/>
+        {/* ADMIN */}
+        <Route path="/admin/dashboard"    element={<RoleRoute allowedRoles={['ADMIN']}><AdminDashboard /></RoleRoute>} />
+        <Route path="/admin/dictionary"   element={<RoleRoute allowedRoles={['ADMIN']}><DictionaryPage /></RoleRoute>} />
+        <Route path="/admin/project-terms" element={<RoleRoute allowedRoles={['ADMIN']}><ProjectTermPage /></RoleRoute>} />
+        <Route path="/admin/report-terms" element={<RoleRoute allowedRoles={['ADMIN']}><ReportTermPage /></RoleRoute>} />
+        <Route path="/admin/system-logs"  element={<RoleRoute allowedRoles={['ADMIN']}><SystemLogPage /></RoleRoute>} />
+        <Route path="/admin/users"        element={<RoleRoute allowedRoles={['ADMIN']}><UserManagementPage /></RoleRoute>} />
 
-            {/* ================= DIRECTOR ================= */}
-            <Route path="/director/dashboard"
-                   element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorDashboard /></RoleRoute>} />
+        {/* DIRECTOR */}
+        <Route path="/director/dashboard"   element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorDashboard /></RoleRoute>} />
+        <Route path="/director/escalations" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorEscalationPage /></RoleRoute>} />
 
-            {/* ================= HR ================= */}
-            <Route path="/hr/dashboard"
-                   element={<RoleRoute allowedRoles={['HR']}><HRDashboard /></RoleRoute>} />
+        {/* HR */}
+        <Route path="/hr/dashboard"  element={<RoleRoute allowedRoles={['HR']}><HRDashboard /></RoleRoute>} />
+        <Route path="/hr/employees"  element={<RoleRoute allowedRoles={['HR']}><HREmployeesPage /></RoleRoute>} />
 
-            {/* ================= RESOURCE MANAGER ================= */}
-            <Route path="/rm/dashboard"
-                   element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceManagerDashboard /></RoleRoute>} />
+        {/* RESOURCE MANAGER */}
+        <Route path="/rm/dashboard"    element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceManagerDashboard /></RoleRoute>} />
+        <Route path="/rm/conflicts"    element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ConflictCasesPage /></RoleRoute>} />
+        <Route path="/rm/escalations"  element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><EscalationPage /></RoleRoute>} />
 
-            {/* ================= PROJECT MANAGER ================= */}
-            <Route path="/pm/dashboard"
-                   element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ProjectManagerDashboard /></RoleRoute>} />
+        {/* PROJECT MANAGER */}
+        <Route path="/pm/dashboard"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ProjectManagerDashboard /></RoleRoute>} />
+        <Route path="/pm/conflicts"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMConflictPage /></RoleRoute>} />
 
-            {/* ================= TEAM LEAD ================= */}
-            <Route path="/tl/dashboard"
-                   element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamLeadDashboard /></RoleRoute>} />
-            <Route path="/tl/team"
-                   element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamManagement /></RoleRoute>} />
+        {/* TEAM LEAD */}
+        <Route path="/tl/dashboard"  element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamLeadDashboard /></RoleRoute>} />
+        <Route path="/tl/team"       element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamManagement /></RoleRoute>} />
+        <Route path="/tl/conflicts"  element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLConflictPage /></RoleRoute>} />
 
-            {/* ================= STAFF ================= */}
-            <Route path="/staff/dashboard"
-                   element={<RoleRoute allowedRoles={['STAFF']}><StaffDashboard /></RoleRoute>} />
-            <Route path="/staff/profile"
-                   element={<RoleRoute allowedRoles={['STAFF', 'TEAM_LEAD']}><StaffProfilePage /></RoleRoute>} />
-        </Route>
+        {/* STAFF */}
+        <Route path="/staff/dashboard" element={<RoleRoute allowedRoles={['STAFF']}><StaffDashboard /></RoleRoute>} />
+        <Route path="/staff/profile"   element={<RoleRoute allowedRoles={['STAFF', 'TEAM_LEAD']}><StaffProfilePage /></RoleRoute>} />
+      </Route>
     </Routes>
   );
 }
 
 export default AppRoutes;
-
-/*{<PrivateRoute><MainLayout /></PrivateRoute>}>*/
-/*<Route element={<MainLayout />}>*/
-//element={<RoleRoute allowedRoles={['STAFF']}><StaffDashboard /></RoleRoute>} />
