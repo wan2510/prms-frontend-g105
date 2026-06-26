@@ -1,0 +1,270 @@
+import { useState, useEffect } from 'react';
+import { Row, Col, Card, Table, Tag, Badge, Button, Progress, Spin, message } from 'antd';
+import { useNavigate } from 'react-router-dom';
+import {
+  TeamOutlined, WarningOutlined, FileTextOutlined,
+  SwapOutlined, BarChartOutlined, SolutionOutlined,
+} from '@ant-design/icons';
+import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
+import StatCard from '../../../components/layout/common/StatCard.jsx';
+import { 
+  getDashboardStats, 
+  getDashboardResourcePool,   
+  getDashboardRecentConflicts, 
+  getDashboardPendingReports 
+} from '../services/conflictService';
+
+// ── Cấu hình cột hiển thị (Columns) ───────────────────────────────────
+const resourceColumns = [
+  { title: 'Nhân viên',  dataIndex: 'name',    key: 'name' },
+  { title: 'Role',       dataIndex: 'role',    key: 'role' },
+  { title: 'Level',      dataIndex: 'level',   key: 'level' },
+  { title: 'Project',    dataIndex: 'project', key: 'project' },
+  {
+    title: 'Trạng thái', dataIndex: 'status', key: 'status',
+    render: (s) => {
+      const map = { 
+        allocated: ['blue', 'Đang phân bổ'], 
+        available: ['green', 'Khả dụng'], 
+        over: ['red', 'Over-allocated'] 
+      };
+      return map[s] ? <Tag color={map[s][0]}>{map[s][1]}</Tag> : <Tag>{s}</Tag>;
+    },
+  },
+];
+
+const conflictColumns = [
+  { 
+    title: 'Nhân viên',  
+    dataIndex: 'affectedStaffName', 
+    key: 'affectedStaffName' 
+  },
+  { 
+    title: 'Vấn đề',     
+    dataIndex: 'conflictType', 
+    key: 'conflictType',
+    render: (v) => v === 'OVER_ALLOCATION' ? <Tag color="red">Over-allocation</Tag> : <Tag color="orange">Skill Gap</Tag>
+  },
+  { 
+    title: 'Projects',   
+    dataIndex: 'involvedProjects', 
+    key: 'involvedProjects',
+    render: (arr) => Array.isArray(arr) ? arr.map(p => <Tag key={p}>{p}</Tag>) : arr
+  },
+  {
+    title: 'Mức độ', 
+    dataIndex: 'severity', 
+    key: 'severity',
+    render: (s) => {
+      const colorMap = { HIGH: 'red', MEDIUM: 'orange', LOW: 'green' };
+      const labelMap = { HIGH: 'Nghiêm trọng', MEDIUM: 'Trung bình', LOW: 'Thấp' };
+      return <Tag color={colorMap[s] ?? 'default'}>{labelMap[s] ?? s}</Tag>;
+    },
+  },
+];
+
+const reportColumns = [
+  { title: 'Team',       dataIndex: 'team',      key: 'team' },
+  { title: 'Loại',       dataIndex: 'type',      key: 'type' },
+  { title: 'Ngày gửi',   dataIndex: 'submitted', key: 'submitted' },
+  {
+    title: 'Hành động', key: 'action',
+    render: () => <Button type="link" size="small">Xem →</Button>,
+  },
+];
+
+// ── Main Component ───────────────────────────────────────────────────
+export default function ResourceManagerDashboard() {
+  const navigate = useNavigate();
+  
+  const [stats, setStats] = useState({
+    availableCount: 0,
+    allocatedCount: 0,
+    overCount: 0,
+    pendingReportsCount: 0,
+    totalUtilization: 0
+  });
+  const [resourcePool, setResourcePool] = useState([]);
+  const [conflicts, setConflicts] = useState([]);
+  const [pendingReports, setPendingReports] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchDashboardData = async () => {
+      try {
+        const [statsRes, poolRes, conflictRes, reportsRes] = await Promise.all([
+          getDashboardStats(),
+          getDashboardResourcePool(),
+          getDashboardRecentConflicts(),
+          getDashboardPendingReports()
+        ]);
+
+        if (isMounted) {
+          if (statsRes) setStats(statsRes);
+          if (poolRes) setResourcePool(Array.isArray(poolRes) ? poolRes : (poolRes.content ?? []));
+          if (conflictRes) setConflicts(Array.isArray(conflictRes) ? conflictRes : (conflictRes.content ?? []));
+          if (reportsRes) setPendingReports(Array.isArray(reportsRes) ? reportsRes : (reportsRes.content ?? []));
+        }
+      } catch (err) {
+        console.error('Lỗi khi tải dữ liệu Dashboard:', err);
+        message.error('Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối API.');
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    Promise.resolve().then(() => {
+      if (isMounted) {
+        setLoading(true);
+        fetchDashboardData();
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  return (
+    <Spin spinning={loading} tip="Đang tải dữ liệu thực tế từ hệ thống...">
+      <div>
+        <DashboardHeader
+          role="RESOURCE_MANAGER"
+          description="Quản lý nguồn lực — inventory, allocation, conflict và reports"
+        />
+        
+        <Row gutter={[16, 16]}>
+          <Col xs={24} sm={12} lg={6}>
+            <StatCard title="Khả dụng" value={stats.availableCount} icon={<TeamOutlined />} color="#52c41a" />
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <StatCard title="Đang phân bổ" value={stats.allocatedCount} icon={<BarChartOutlined />} color="#fa8c16" />
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <StatCard title="Over-allocated" value={stats.overCount} icon={<WarningOutlined />} color="#ff4d4f" />
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <StatCard title="Reports chờ xem" value={stats.pendingReportsCount || pendingReports.length} icon={<FileTextOutlined />} color="#1677ff" />
+          </Col>
+        </Row>
+
+        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+          <Col xs={24} lg={16}>
+            <Card
+              title={
+                <span>
+                  <TeamOutlined style={{ marginRight: 8, color: '#fa8c16' }} />
+                  Resource Pool
+                </span>
+              }
+              extra={
+                <Button type="link" size="small" onClick={() => navigate('/rm/resources')}>
+                  Quản lý đầy đủ →
+                </Button>
+              }
+            >
+              <div style={{ marginBottom: 12 }}>
+                <span style={{ marginRight: 16, fontSize: 12, color: '#888' }}>Utilization tổng thể:</span>
+                <Progress
+                  percent={stats.totalUtilization}
+                  size="small"
+                  status={stats.totalUtilization > 85 ? 'exception' : 'normal'}
+                  style={{ width: 200, display: 'inline-block' }}
+                />
+              </div>
+              <Table
+                dataSource={resourcePool}
+                columns={resourceColumns}
+                pagination={false}
+                size="small"
+                rowKey={(record) => record.key || record.id}
+              />
+            </Card>
+          </Col>
+
+          <Col xs={24} lg={8}>
+            <Card
+              title={
+                <span>
+                  <WarningOutlined style={{ marginRight: 8, color: '#ff4d4f' }} />
+                  Conflicts
+                  <Badge count={conflicts.length} style={{ marginLeft: 8 }} />
+                </span>
+              }
+              extra={
+                <Button type="link" size="small" onClick={() => navigate('/rm/conflicts')}>
+                  Xem tất cả →
+                </Button>
+              }
+            >
+              <Table
+                dataSource={conflicts}
+                columns={conflictColumns}
+                pagination={false}
+                size="small"
+                rowKey={(record) => record.caseId || record.id}
+              />
+              <Button
+                type="primary" danger block style={{ marginTop: 12 }}
+                icon={<SwapOutlined />}
+                onClick={() => navigate('/rm/conflicts')}
+              >
+                Propose Change → PM/TL
+              </Button>
+            </Card>
+          </Col>
+        </Row>
+
+        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+          <Col xs={24} lg={14}>
+            <Card
+              title={
+                <span>
+                  <FileTextOutlined style={{ marginRight: 8, color: '#1677ff' }} />
+                  Reports từ TL/PM
+                  <Badge count={pendingReports.length} style={{ marginLeft: 8 }} />
+                </span>
+              }
+              extra={
+                <Button type="link" size="small" onClick={() => navigate('/rm/reports')}>
+                  Xem tất cả →
+                </Button>
+              }
+            >
+              <Table
+                dataSource={pendingReports}
+                columns={reportColumns}
+                pagination={false}
+                size="small"
+                rowKey={(record) => record.key || record.id}
+              />
+            </Card>
+          </Col>
+
+          <Col xs={24} lg={10}>
+            <Card
+              title={
+                <span>
+                  <SolutionOutlined style={{ marginRight: 8, color: '#722ed1' }} />
+                  Resource Requirements
+                </span>
+              }
+            >
+              <div style={{ color: '#888', fontSize: 13, marginBottom: 12 }}>
+                Tạo báo cáo nhu cầu nguồn lực và gửi lên Director phê duyệt.
+              </div>
+              <Button
+                type="primary" block icon={<SolutionOutlined />}
+                onClick={() => navigate('/rm/resource-requirements')}
+              >
+                Tạo Resource Requirements → Director
+              </Button>
+            </Card>
+          </Col>
+        </Row>
+      </div>
+    </Spin>
+  );
+}

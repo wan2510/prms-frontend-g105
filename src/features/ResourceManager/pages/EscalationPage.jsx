@@ -49,22 +49,38 @@ export default function EscalationPage() {
 
   // Effect 1: load danh sách — chạy lại khi refreshKey đổi
   useEffect(() => {
+    let isMounted = true;
+    
     const loadCases = async () => {
-      setLoading(true);
-      setError(null);
       try {
         const data = await getEscalationCases();
-        setCases(Array.isArray(data) ? data : (data?.content ?? []));
+        if (isMounted) {
+          setCases(Array.isArray(data) ? data : (data?.content ?? []));
+        }
       } catch {
-        setError('Không thể tải danh sách escalation. Vui lòng thử lại.');
+        if (isMounted) {
+          setError('Không thể tải danh sách escalation. Vui lòng thử lại.');
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
-    loadCases();
-  }, [refreshKey]);
 
-  // Effect 2 đọc URL param đã được xóa — thay bằng lazy initializer ở trên
+    // Đưa việc đổi state đồng bộ vào microtask nhằm ngăn chặn cascading render
+    Promise.resolve().then(() => {
+      if (isMounted) {
+        setLoading(true);
+        setError(null);
+        loadCases();
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [refreshKey]);
 
   const openDetail = async (record) => {
     setDetailOpen(true);

@@ -77,3 +77,23 @@ export const updateAssignment = (assignmentId, payload) =>
 export const substituteAssignment = (assignmentId, payload) =>
   axiosClient.post(`/assignments/${assignmentId}/substitute`, payload);
 // payload: { newStaffId, reason }
+// ────────────────────────────────────────────────
+// DASHBOARD ENDPOINTS (RM) - MỚI BỔ SUNG
+// ────────────────────────────────────────────────
+
+/** Lấy số liệu thống kê tổng quan (Thẻ số liệu) */
+export const getDashboardStats = () =>
+  axiosClient.get('/conflicts/dashboard/stats'); 
+  // Trả về: { availableCount, allocatedCount, overCount, pendingReportsCount, totalUtilization }
+
+/** Lấy danh sách nhân sự tóm tắt cho bảng Resource Pool */
+export const getDashboardResourcePool = () =>
+  axiosClient.get('/conflicts/dashboard/resource-pool');
+
+/** Lấy danh sách các vụ xung đột mới nhất/nghiêm trọng nhất */
+export const getDashboardRecentConflicts = () =>
+  axiosClient.get('/conflicts/dashboard/recent-conflicts'); // Trả về danh sách ConflictCaseDto
+
+/** Lấy danh sách báo cáo tiến độ chờ duyệt từ TL/PM */
+export const getDashboardPendingReports = () =>
+  axiosClient.get('/conflicts/dashboard/pending-reports');

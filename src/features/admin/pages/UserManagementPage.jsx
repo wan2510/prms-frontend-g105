@@ -272,7 +272,7 @@ function UserManagementPage() {
           User Management
         </h2>
         <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
-          Quản lý tài khoản — Thêm, sửa thông tin, phân quyền và vô hiệu hóa (SC-03)
+          Quản lý tài khoản — Thêm, sửa thông tin, phân quyền và vô hiệu hóa
         </p>
       </div>
 
