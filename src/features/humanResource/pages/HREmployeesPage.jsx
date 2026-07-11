@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Table, Button, Tag, Space, Modal, Form, Input,
   Select, Popconfirm, message, Badge, Tooltip,
@@ -14,25 +14,51 @@ import ImportExcelModal from '../components/ImportExcelModal';
 import {
   VALID_SYSTEM_ROLES, VALID_SKILL_LEVELS, VALID_CONTRACT_TYPES,
 } from '../utils/staffExcelTemplate';
+import {
+  getStaffList, getTeamOptions, createStaff, updateStaff, toggleStaffStatus,
+  toDbContractType, toFeContractType,
+} from '../services/hrStaffService';
 
 const { Option } = Select;
 const DATE_FORMAT = 'DD/MM/YYYY';
+const API_DATE_FORMAT = 'YYYY-MM-DD';
 
 const ROLE_COLORS = {
+  ADMIN:            '#722ed1',
   HR:               '#13c2c2',
+  DIRECTOR:         '#eb2f96',
   RESOURCE_MANAGER: '#fa8c16',
   PROJECT_MANAGER:  '#185FA5',
   TEAM_LEAD:        '#52c41a',
   STAFF:            '#8c8c8c',
 };
 
-const INITIAL_EMPLOYEES = [
-  { id: 1, fullName: 'Dang Van Staff', email: 'staff@prms.com', username: 'staff', jobTitle: 'DEV', team: 'Team Alpha', skillLevel: 'Mid', contractType: 'Full-time', startDate: '01/06/2026', endDate: '', systemRole: 'STAFF', status: 'active' },
-  { id: 2, fullName: 'Vu Thi TeamLead', email: 'tl@prms.com', username: 'tl', jobTitle: 'Team Lead', team: 'Team Alpha', skillLevel: 'Senior', contractType: 'Full-time', startDate: '01/06/2026', endDate: '', systemRole: 'TEAM_LEAD', status: 'active' },
-];
+// Map DTO backend (StaffMemberDto) -> shape dùng trong bảng/form của trang này
+function fromDto(dto) {
+  return {
+    id: dto.id,
+    fullName: dto.fullName,
+    email: dto.email,
+    username: dto.username,
+    team: dto.team,
+    teamId: dto.teamId,
+    contractType: toFeContractType(dto.contractType),
+    startDate: dto.startDate ? dayjs(dto.startDate, API_DATE_FORMAT).format(DATE_FORMAT) : '',
+    endDate: dto.endDate ? dayjs(dto.endDate, API_DATE_FORMAT).format(DATE_FORMAT) : '',
+    systemRole: dto.systemRole,
+    status: dto.status,
+    // jobTitle / skillLevel: BACKEND CHƯA HỖ TRỢ LƯU (cần thêm entity StaffMember_JobPosition /
+    // StaffMember_Skillset — bảng DB đã có sẵn nhưng chưa có Entity/Repository Java, nằm ngoài
+    // phạm vi lần này). Giữ field rỗng để không hiển thị sai dữ liệu.
+    jobTitle: '',
+    skillLevel: '',
+  };
+}
 
 function HREmployeesPage() {
-  const [employees,   setEmployees]   = useState(INITIAL_EMPLOYEES);
+  const [employees,   setEmployees]   = useState([]);
+  const [teamOptions, setTeamOptions] = useState([]);
+  const [loading,     setLoading]     = useState(false);
   const [search,      setSearch]      = useState('');
   const [filterRole,  setFilterRole]  = useState('all');
   const [filterStatus,setFilterStatus]= useState('all');
@@ -40,17 +66,33 @@ function HREmployeesPage() {
   const [modalMode,   setModalMode]   = useState('add'); // 'add' | 'edit'
   const [selected,    setSelected]    = useState(null);
   const [importOpen,  setImportOpen]  = useState(false);
+  const [saving,      setSaving]      = useState(false);
   const [form]                        = Form.useForm();
 
-  const nextId = () => (employees.length ? Math.max(...employees.map((e) => e.id)) + 1 : 1);
+  // ── Load dữ liệu thật từ Backend ─────────────────────────────
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [staffRes, teamRes] = await Promise.all([getStaffList(), getTeamOptions()]);
+      setEmployees(staffRes.data.map(fromDto));
+      setTeamOptions(teamRes.data);
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Không tải được danh sách nhân viên.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { loadData(); }, [loadData]);
 
   // ── Filtered data ─────────────────────────────────────────────
   const filtered = employees.filter((e) => {
     const matchSearch =
       !search ||
       e.fullName.toLowerCase().includes(search.toLowerCase()) ||
-      e.email.toLowerCase().includes(search.toLowerCase()) ||
-      e.username.toLowerCase().includes(search.toLowerCase());
+      (e.email || '').toLowerCase().includes(search.toLowerCase()) ||
+      (e.username || '').toLowerCase().includes(search.toLowerCase());
     const matchRole   = filterRole   === 'all' || e.systemRole === filterRole;
     const matchStatus = filterStatus === 'all' || e.status === filterStatus;
     return matchSearch && matchRole && matchStatus;
@@ -79,72 +121,78 @@ function HREmployeesPage() {
   };
 
   const handleSave = () => {
-    form.validateFields().then((values) => {
+    form.validateFields().then(async (values) => {
       const payload = {
-        ...values,
-        startDate: values.startDate ? values.startDate.format(DATE_FORMAT) : '',
-        endDate:   values.endDate   ? values.endDate.format(DATE_FORMAT)   : '',
+        fullName: values.fullName,
+        email: values.email,
+        systemRole: values.systemRole,
+        contractType: toDbContractType(values.contractType),
+        teamId: values.teamId || null,
+        startDate: values.startDate ? values.startDate.format(API_DATE_FORMAT) : null,
+        endDate:   values.endDate   ? values.endDate.format(API_DATE_FORMAT)   : null,
       };
 
-      if (modalMode === 'add') {
-        const duplicate = employees.some(
-          (e) => e.email.toLowerCase() === payload.email.toLowerCase() ||
-                 e.username.toLowerCase() === payload.username.toLowerCase()
-        );
-        if (duplicate) {
-          message.error('Email hoặc username đã tồn tại trong hệ thống.');
-          return;
+      setSaving(true);
+      try {
+        if (modalMode === 'add') {
+          await createStaff({ ...payload, username: values.username });
+          message.success(`Đã tạo nhân viên "${payload.fullName}" và tài khoản "${values.username}". Mật khẩu mặc định: Password@123`);
+        } else {
+          await updateStaff(selected.id, payload);
+          message.success('Cập nhật thông tin nhân viên thành công!');
         }
-        const newEmployee = { id: nextId(), ...payload, status: 'active' };
-        setEmployees((prev) => [...prev, newEmployee]);
-        // TODO: thay bằng API thật khi BE sẵn sàng:
-        // await axiosClient.post('/staff', newEmployee);
-        message.success(`Đã tạo nhân viên "${payload.fullName}" và tài khoản "${payload.username}".`);
-      } else {
-        setEmployees((prev) =>
-          prev.map((e) => (e.id === selected.id ? { ...e, ...payload } : e))
-        );
-        // TODO: await axiosClient.put(`/staff/${selected.id}`, payload);
-        message.success('Cập nhật thông tin nhân viên thành công!');
+        setModalOpen(false);
+        form.resetFields();
+        loadData();
+      } catch (err) {
+        message.error(err?.response?.data?.message || 'Có lỗi xảy ra, vui lòng thử lại.');
+      } finally {
+        setSaving(false);
       }
-
-      setModalOpen(false);
-      form.resetFields();
     });
   };
 
-  const handleToggleStatus = (record) => {
-    const newStatus = record.status === 'active' ? 'inactive' : 'active';
-    setEmployees((prev) =>
-      prev.map((e) => (e.id === record.id ? { ...e, status: newStatus } : e))
-    );
-    // TODO: await axiosClient.put(`/staff/${record.id}/deactivate`); // theo FT-07, JOB-05 cascade
-    message.success(
-      newStatus === 'inactive'
-        ? `Đã vô hiệu hóa nhân viên "${record.fullName}". Các phân công trong tương lai sẽ được hủy tự động.`
-        : `Đã kích hoạt lại nhân viên "${record.fullName}".`
-    );
+  const handleToggleStatus = async (record) => {
+    try {
+      await toggleStaffStatus(record.id);
+      message.success(
+        record.status === 'active'
+          ? `Đã vô hiệu hóa nhân viên "${record.fullName}". Các phân công tương lai đã được hủy tự động.`
+          : `Đã kích hoạt lại nhân viên "${record.fullName}".`
+      );
+      loadData();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Không thể cập nhật trạng thái nhân viên.');
+    }
   };
 
   // ── Handler: Import Excel ───────────────────────────────────────
-  const handleImportRows = (validRows) => {
-    const newEmployees = validRows.map((row, idx) => ({
-      id: nextId() + idx,
-      fullName: row.fullName,
-      email: row.email,
-      username: row.username,
-      jobTitle: row.jobTitle,
-      team: row.team,
-      skillLevel: row.skillLevel,
-      contractType: row.contractType,
-      startDate: row.startDate,
-      endDate: row.endDate,
-      systemRole: VALID_SYSTEM_ROLES.includes(row.systemRole) ? row.systemRole : 'STAFF',
-      status: 'active',
-    }));
-    setEmployees((prev) => [...prev, ...newEmployees]);
-    // TODO: thay bằng API thật khi BE sẵn sàng:
-    // await axiosClient.post('/staff/import', validRows);
+  // Backend hiện chưa có endpoint import hàng loạt riêng -> gọi tuần tự API create có sẵn,
+  // báo cáo lại số dòng thành công/thất bại (không đổi hợp đồng API tạo mới).
+  const handleImportRows = async (validRows) => {
+    let success = 0, failed = 0;
+    for (const row of validRows) {
+      try {
+        const team = teamOptions.find((t) => t.name === row.team);
+        await createStaff({
+          fullName: row.fullName,
+          email: row.email,
+          username: row.username,
+          systemRole: VALID_SYSTEM_ROLES.includes(row.systemRole) ? row.systemRole : 'STAFF',
+          contractType: toDbContractType(row.contractType),
+          teamId: team ? team.id : null,
+          startDate: row.startDate ? dayjs(row.startDate, DATE_FORMAT).format(API_DATE_FORMAT) : null,
+          endDate: row.endDate ? dayjs(row.endDate, DATE_FORMAT).format(API_DATE_FORMAT) : null,
+        });
+        success++;
+      } catch {
+        failed++;
+      }
+    }
+    message[failed === 0 ? 'success' : 'warning'](
+      `Import hoàn tất: ${success} thành công${failed ? `, ${failed} thất bại (trùng email/username hoặc thiếu dữ liệu)` : ''}.`
+    );
+    loadData();
   };
 
   // ── Columns ───────────────────────────────────────────────────
@@ -159,9 +207,8 @@ function HREmployeesPage() {
       title: 'Email', dataIndex: 'email', key: 'email', width: 190,
       render: (v) => <span style={{ color: '#888', fontSize: 13 }}>{v}</span>,
     },
-    { title: 'Vị trí', dataIndex: 'jobTitle', key: 'jobTitle', width: 100 },
-    { title: 'Team', dataIndex: 'team', key: 'team', width: 110 },
-    { title: 'Skill', dataIndex: 'skillLevel', key: 'skillLevel', width: 90 },
+    { title: 'Team', dataIndex: 'team', key: 'team', width: 130, render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
+    { title: 'Hợp đồng', dataIndex: 'contractType', key: 'contractType', width: 100 },
     {
       title: 'Vai trò hệ thống', dataIndex: 'systemRole', key: 'systemRole', width: 150,
       render: (role) => (
@@ -274,6 +321,7 @@ function HREmployeesPage() {
           columns={columns}
           rowKey="id"
           size="middle"
+          loading={loading}
           scroll={{ x: 1300 }}
           pagination={{ pageSize: 8, showTotal: (t) => `Tổng ${t} nhân viên` }}
           rowClassName={(r) => r.status === 'inactive' ? 'row-inactive' : ''}
@@ -285,6 +333,7 @@ function HREmployeesPage() {
         title={modalMode === 'add' ? 'Thêm nhân viên mới' : 'Chỉnh sửa nhân viên'}
         open={modalOpen}
         onOk={handleSave}
+        confirmLoading={saving}
         onCancel={() => { setModalOpen(false); form.resetFields(); }}
         okText={modalMode === 'add' ? 'Tạo nhân viên' : 'Lưu thay đổi'}
         cancelText="Hủy"
@@ -323,20 +372,40 @@ function HREmployeesPage() {
           </Row>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="jobTitle" label="Vị trí công việc">
-                <Input placeholder="DEV / BA / TESTER / ..." />
+              <Form.Item
+                name="jobTitle" label={
+                  <span>
+                    Vị trí công việc{' '}
+                    <Tooltip title="Chưa lưu vào hệ thống — cần liên kết với Danh mục Vị trí (Admin) ở bản cập nhật sau.">
+                      <span style={{ color: '#faad14', fontSize: 12 }}>(sắp có)</span>
+                    </Tooltip>
+                  </span>
+                }
+              >
+                <Input placeholder="DEV / BA / TESTER / ..." disabled />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="team" label="Team">
-                <Input placeholder="Team Alpha" />
+              <Form.Item name="teamId" label="Team">
+                <Select placeholder="Chọn team" allowClear>
+                  {teamOptions.map((t) => <Option key={t.id} value={t.id}>{t.name}</Option>)}
+                </Select>
               </Form.Item>
             </Col>
           </Row>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="skillLevel" label="Skill Level">
-                <Select placeholder="Chọn skill level" allowClear>
+              <Form.Item
+                name="skillLevel" label={
+                  <span>
+                    Skill Level{' '}
+                    <Tooltip title="Chưa lưu vào hệ thống — cần liên kết với Danh mục Skillset (Admin) ở bản cập nhật sau.">
+                      <span style={{ color: '#faad14', fontSize: 12 }}>(sắp có)</span>
+                    </Tooltip>
+                  </span>
+                }
+              >
+                <Select placeholder="Chọn skill level" allowClear disabled>
                   {VALID_SKILL_LEVELS.map((s) => <Option key={s} value={s}>{s}</Option>)}
                 </Select>
               </Form.Item>

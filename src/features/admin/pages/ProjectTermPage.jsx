@@ -202,7 +202,7 @@ function ProjectTermPage() {
           Project Terms
         </h2>
         <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
-          Quản lý kỳ dự án — tạo, cập nhật và đóng term (UC-38)
+          Quản lý kỳ dự án — tạo, cập nhật và đóng term
         </p>
       </div>
 

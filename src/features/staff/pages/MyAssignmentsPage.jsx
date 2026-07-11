@@ -1,0 +1,120 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Card, Table, Tag, Segmented, message, Progress } from 'antd';
+import { ScheduleOutlined, ProjectOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { getMyAssignments, getMySchedule } from '../services/staffSelfService';
+import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
+
+const STATUS_COLORS = {
+  Proposed:  'default',
+  Confirmed: 'blue',
+  Active:    'green',
+  Completed: 'purple',
+  Cancelled: 'red',
+};
+const STATUS_LABELS = {
+  Proposed:  'Chờ xác nhận',
+  Confirmed: 'Đã xác nhận',
+  Active:    'Đang thực hiện',
+  Completed: 'Đã hoàn thành',
+  Cancelled: 'Đã hủy',
+};
+
+/**
+ * Hoàn thiện chức năng role Staff — thay cho 2 mục menu trước đây trỏ vào trang chưa tồn tại
+ * ("Công việc của tôi" và "Lịch phân công"). Vì dữ liệu nền tảng là một (danh sách Assignment
+ * của chính Staff), gộp chung thành 1 trang với bộ lọc "Đang/sắp diễn ra" <-> "Toàn bộ lịch sử"
+ * thay vì xây 2 trang trùng lặp dữ liệu.
+ */
+function MyAssignmentsPage() {
+  const [mode, setMode] = useState('upcoming'); // 'upcoming' | 'all'
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async (m) => {
+    setLoading(true);
+    try {
+      const res = m === 'upcoming' ? await getMySchedule() : await getMyAssignments();
+      setData(res.data);
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Không tải được danh sách công việc.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const fetchPageData = async () => {
+      await load(mode);
+    };
+
+    fetchPageData();
+  }, [mode, load]);
+
+  const totalActiveAllocation = data
+    .filter((a) => a.status === 'Active' || a.status === 'Confirmed')
+    .reduce((sum, a) => sum + Number(a.allocationPercent || 0), 0);
+
+  const columns = [
+    {
+      title: 'Dự án', dataIndex: 'projectName', key: 'projectName',
+      render: (v) => <span><ProjectOutlined style={{ marginRight: 6, color: '#185FA5' }} />{v}</span>,
+    },
+    {
+      title: '% Phân bổ', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 140,
+      render: (v) => <Progress percent={Number(v)} size="small" status={Number(v) > 100 ? 'exception' : 'normal'} />,
+    },
+    {
+      title: 'Bắt đầu', dataIndex: 'startDate', key: 'startDate', width: 110,
+      render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—',
+    },
+    {
+      title: 'Kết thúc', dataIndex: 'endDate', key: 'endDate', width: 110,
+      render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : <span style={{ color: '#ccc' }}>Không xác định</span>,
+    },
+    {
+      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 140,
+      render: (s) => <Tag color={STATUS_COLORS[s] || 'default'}>{STATUS_LABELS[s] || s}</Tag>,
+    },
+  ];
+
+  return (
+    <div>
+      <DashboardHeader role="STAFF" description="Công việc và lịch phân công của bạn" />
+
+      <Card
+        title={<span><ScheduleOutlined style={{ marginRight: 8 }} />Danh sách phân công</span>}
+        extra={
+          <Segmented
+            value={mode}
+            onChange={setMode}
+            options={[
+              { label: 'Đang/sắp diễn ra', value: 'upcoming' },
+              { label: 'Toàn bộ lịch sử', value: 'all' },
+            ]}
+          />
+        }
+      >
+        {mode === 'upcoming' && (
+          <p style={{ color: '#888', fontSize: 13, marginTop: -8, marginBottom: 16 }}>
+            Tổng % phân bổ hiện tại: <b style={{ color: totalActiveAllocation > 100 ? '#ff4d4f' : '#185FA5' }}>
+              {totalActiveAllocation}%
+            </b>
+            {totalActiveAllocation > 100 && (
+              <span style={{ color: '#ff4d4f' }}> — Bạn đang bị quá tải, cân nhắc dùng chức năng "Báo cáo vấn đề phân bổ".</span>
+            )}
+          </p>
+        )}
+        <Table
+          dataSource={data}
+          columns={columns}
+          rowKey="assignmentId"
+          loading={loading}
+          pagination={{ pageSize: 8 }}
+        />
+      </Card>
+    </div>
+  );
+}
+
+export default MyAssignmentsPage;

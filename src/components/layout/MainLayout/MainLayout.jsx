@@ -73,6 +73,7 @@ const MENU_BY_ROLE = {
         { key: '/staff/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
         { key: '/staff/my-tasks',  icon: <ScheduleOutlined />,  label: 'Công việc của tôi' },
         { key: '/staff/schedule',  icon: <CalendarOutlined />,  label: 'Lịch phân công' },
+        { key: '/staff/raise-conflict', icon: <WarningOutlined />, label: 'Báo cáo vấn đề phân bổ' },
     ],
 };
 
@@ -89,7 +90,7 @@ function MainLayout() {
     const roleColor = ROLE_COLORS[user.role] || '#185FA5';
 
     const userMenuItems = [
-        { key: 'profile', icon: <UserOutlined />, label: 'Hồ sơ cá nhân', onClick: () => navigate('/staff/profile') },
+        { key: 'profile', icon: <UserOutlined />, label: 'Hồ sơ cá nhân', onClick: () => navigate('/profile') },
         { type: 'divider' },
         { key: 'logout', icon: <LogoutOutlined />, label: 'Đăng xuất', danger: true, onClick: logout },
     ];

@@ -2,12 +2,12 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Table, Tag, Button, Modal, Form, Input, Select, Space, Alert,
   Spin, message, Descriptions, Divider, Typography, Badge, Steps,
-  Timeline, Card, Row, Col, Tabs,
+  Timeline, Card, Row, Col, Tabs, InputNumber, DatePicker
 } from 'antd';
 import {
   WarningOutlined, ThunderboltOutlined, CheckCircleOutlined,
   ArrowUpOutlined, EyeOutlined, ReloadOutlined, SearchOutlined,
-  ClockCircleOutlined, SyncOutlined, CloseCircleOutlined,
+  ClockCircleOutlined, SyncOutlined, CloseCircleOutlined, EditOutlined, UserSwitchOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
@@ -15,13 +15,14 @@ import {
   getConflictCases, getConflictCase,
   analyseConflictCase, proposeResolution,
   closeConflictCase, getStaffAllocationAnalysis,
+  updateAssignment, substituteAssignment
 } from '../services/conflictService';
 
 const { Title, Text, Paragraph } = Typography;
 const { Option }   = Select;
 const { TextArea } = Input;
+const { RangePicker } = DatePicker;
 
-// ── Status config ─────────────────────────────────────────────────────
 const STATUS_CONFIG = {
   OPEN:       { badge: 'warning',    label: 'Mở',             step: 0, icon: <ClockCircleOutlined /> },
   IN_REVIEW:  { badge: 'processing', label: 'Đang phân tích', step: 1, icon: <SyncOutlined spin /> },
@@ -29,6 +30,13 @@ const STATUS_CONFIG = {
   RESOLVED:   { badge: 'success',    label: 'Đã giải quyết',  step: 3, icon: <CheckCircleOutlined /> },
   ESCALATED:  { badge: 'error',      label: 'Đã escalate',    step: 3, icon: <ArrowUpOutlined /> },
   CLOSED:     { badge: 'default',    label: 'Đã đóng',        step: 3, icon: <CloseCircleOutlined /> },
+};
+
+const RESOLUTION_TYPE_LABELS = {
+  ADJUST_TIMELINE:      'Điều chỉnh timeline',
+  REBALANCE_ALLOCATION: 'Cân bằng lại % phân bổ',
+  SUBSTITUTE_STAFF:     'Thay thế nhân sự',
+  INITIATE_TRAINING:    'Kế hoạch đào tạo',
 };
 
 const CONFLICT_TYPE_CONFIG = {
@@ -49,11 +57,9 @@ const RESOLUTION_TYPES = [
   { value: 'INITIATE_TRAINING',    label: 'Khởi tạo chương trình training' },
 ];
 
-// ═════════════════════════════════════════════════════════════════════
 export default function ConflictCasesPage() {
   const navigate = useNavigate();
 
-  // ── list
   const [cases,       setCases]      = useState([]);
   const [total,       setTotal]      = useState(0);
   const [loading,     setLoading]    = useState(false);
@@ -62,26 +68,30 @@ export default function ConflictCasesPage() {
   const [filters,     setFilters]    = useState({ status: 'OPEN', page: 1, size: 15 });
   const [searchText,  setSearchText] = useState('');
 
-  // ── detail
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail,     setDetail]     = useState(null);
   const [detailLoad, setDetailLoad] = useState(false);
 
-  // ── analysis
   const [analyseLoad,    setAnalyseLoad]    = useState(false);
   const [staffAnalysis,  setStaffAnalysis]  = useState(null);
 
-  // ── propose resolution
   const [proposeOpen, setProposeOpen] = useState(false);
   const [proposeLoad, setProposeLoad] = useState(false);
   const [proposeForm] = Form.useForm();
 
-  // ── close modal
   const [closeOpen, setCloseOpen] = useState(false);
   const [closeLoad, setCloseLoad] = useState(false);
   const [closeForm] = Form.useForm();
 
-  // ── fetch list ─────────────────────────────────────────────────────
+  const [assignTarget, setAssignTarget] = useState(null);
+  const [updateAssignOpen, setUpdateAssignOpen] = useState(false);
+  const [updateAssignLoad, setUpdateAssignLoad] = useState(false);
+  const [updateAssignForm] = Form.useForm();
+
+  const [substituteOpen, setSubstituteOpen] = useState(false);
+  const [substituteLoad, setSubstituteLoad] = useState(false);
+  const [substituteForm] = Form.useForm();
+
   const fetchList = useCallback(async (params = filters) => {
     setLoading(true);
     setError(null);
@@ -102,9 +112,7 @@ export default function ConflictCasesPage() {
     Promise.resolve().then(() => {
       if (isMounted) fetchList();
     });
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, [fetchList]);
 
   const changeTab = (tab) => {
@@ -114,7 +122,6 @@ export default function ConflictCasesPage() {
     fetchList(nf);
   };
 
-  // ── open detail ────────────────────────────────────────────────────
   const openDetail = async (record) => {
     setDetailOpen(true);
     setDetail(null);
@@ -123,11 +130,9 @@ export default function ConflictCasesPage() {
     try {
       const data = await getConflictCase(record.caseId ?? record.id);
       setDetail(data);
-      // Auto-load staff analysis if available
       if (data.affectedStaffId) {
-        getStaffAllocationAnalysis(data.affectedStaffId)
-          .then((a) => setStaffAnalysis(a))
-          .catch(() => {});
+        const analysisData = await getStaffAllocationAnalysis(data.affectedStaffId);
+        setStaffAnalysis(analysisData);
       }
     } catch {
       message.error('Không thể tải chi tiết conflict case.');
@@ -137,14 +142,14 @@ export default function ConflictCasesPage() {
     }
   };
 
-  // ── analyse ────────────────────────────────────────────────────────
   const handleAnalyse = async () => {
     if (!detail) return;
     setAnalyseLoad(true);
     try {
-      const updated = await analyseConflictCase(detail.caseId ?? detail.id);
+      await analyseConflictCase(detail.caseId ?? detail.id);
       message.success('Phân tích hoàn tất. Case đã chuyển sang IN_REVIEW.');
-      setDetail(updated ?? { ...detail, status: 'IN_REVIEW' });
+      const updated = await getConflictCase(detail.caseId ?? detail.id);
+      setDetail(updated);
       fetchList();
     } catch (err) {
       message.error(err?.response?.data?.message || 'Lỗi khi phân tích.');
@@ -153,7 +158,60 @@ export default function ConflictCasesPage() {
     }
   };
 
-  // ── propose ────────────────────────────────────────────────────────
+  const openUpdateAssignModal = (assignment) => {
+    setAssignTarget(assignment);
+    updateAssignForm.setFieldsValue({
+      allocationPercent: assignment.allocationPercent,
+      dateRange: [dayjs(assignment.startDate), dayjs(assignment.endDate)]
+    });
+    setUpdateAssignOpen(true);
+  };
+
+  const submitUpdateAssignment = async (vals) => {
+    setUpdateAssignLoad(true);
+    try {
+      await updateAssignment(assignTarget.assignmentId, {
+        allocationPercent: vals.allocationPercent,
+        startDate: vals.dateRange[0].format('YYYY-MM-DD'),
+        endDate: vals.dateRange[1].format('YYYY-MM-DD')
+      });
+      message.success('Đã điều chỉnh thông số phân công thành công.');
+      setUpdateAssignOpen(false);
+      if (detail?.affectedStaffId) {
+        const analysisData = await getStaffAllocationAnalysis(detail.affectedStaffId);
+        setStaffAnalysis(analysisData);
+      }
+    } catch {
+      message.error('Lỗi khi cập nhật thông số phân công.');
+    } finally {
+      setUpdateAssignLoad(false);
+    }
+  };
+
+  const openSubstituteModal = (assignment) => {
+    setAssignTarget(assignment);
+    substituteForm.resetFields();
+    setSubstituteOpen(true);
+  };
+
+  const submitSubstitute = async (vals) => {
+    setSubstituteLoad(true);
+    try {
+      await substituteAssignment(assignTarget.assignmentId, {
+        newStaffId: vals.newStaffId,
+        reason: vals.reason
+      });
+      message.success('Đã tiến hành thay thế nhân sự cho hạng mục này.');
+      setSubstituteOpen(false);
+      setDetailOpen(false);
+      fetchList();
+    } catch {
+      message.error('Lỗi khi thực hiện thay thế nhân sự.');
+    } finally {
+      setSubstituteLoad(false);
+    }
+  };
+
   const submitPropose = async (vals) => {
     setProposeLoad(true);
     try {
@@ -164,7 +222,6 @@ export default function ConflictCasesPage() {
       message.success('Đã gửi đề xuất giải quyết đến PM/TL.');
       setProposeOpen(false);
       proposeForm.resetFields();
-      // Reload detail
       const updated = await getConflictCase(detail.caseId ?? detail.id);
       setDetail(updated);
       fetchList();
@@ -175,7 +232,6 @@ export default function ConflictCasesPage() {
     }
   };
 
-  // ── close (resolve / escalate) ─────────────────────────────────────
   const submitClose = async (vals) => {
     setCloseLoad(true);
     try {
@@ -184,12 +240,12 @@ export default function ConflictCasesPage() {
         force:  vals.force,
       });
       if (vals.action === 'ESCALATE') {
-        message.success('Case đã được escalate. Chuyển đến trang Escalation Cases...');
+        message.success('Case đã được escalate lên Giám đốc.');
         setCloseOpen(false);
         setDetailOpen(false);
         navigate('/rm/escalations?conflictId=' + (detail.caseId ?? detail.id));
       } else {
-        message.success('Conflict case đã được đóng thành công.');
+        message.success('Conflict case đã được đóng (Resolved).');
         setCloseOpen(false);
         setDetailOpen(false);
         closeForm.resetFields();
@@ -202,236 +258,77 @@ export default function ConflictCasesPage() {
     }
   };
 
-  // ── badge counts for tabs ──────────────────────────────────────────
-  const openCount = cases.filter((c) => c.status === 'OPEN').length;
-
-  // ── columns ────────────────────────────────────────────────────────
   const columns = [
-    {
-      title: 'Case ID', dataIndex: 'caseId', key: 'caseId', width: 90,
-      render: (v) => <Text code>#{v ?? '—'}</Text>,
-    },
-    {
-      title: 'Nhân viên bị ảnh hưởng', dataIndex: 'affectedStaffName',
-      key: 'affectedStaffName', width: 180,
-      render: (v) => <Text strong>{v ?? '—'}</Text>,
-    },
-    {
-      title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType', width: 170,
-      render: (v) => {
-        const cfg = CONFLICT_TYPE_CONFIG[v] ?? { color: 'default', label: v };
-        return <Tag color={cfg.color}>{cfg.label}</Tag>;
-      },
-    },
-    {
-      title: 'Projects liên quan', dataIndex: 'involvedProjects', key: 'involvedProjects',
-      render: (arr) =>
-        Array.isArray(arr)
-          ? arr.map((p) => <Tag key={p} color="blue">{p}</Tag>)
-          : (arr ?? '—'),
-    },
-    {
-      title: 'Mức độ', dataIndex: 'severity', key: 'severity', width: 130,
-      render: (s) => {
-        const cfg = SEVERITY_CONFIG[s] ?? { color: 'default', label: s };
-        return <Tag color={cfg.color}>{cfg.label}</Tag>;
-      },
-    },
-    {
-      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 155,
-      render: (s) => {
-        const cfg = STATUS_CONFIG[s] ?? { badge: 'default', label: s };
-        return <Badge status={cfg.badge} text={cfg.label} />;
-      },
-    },
-    {
-      title: 'Tạo lúc', dataIndex: 'createdAt', key: 'createdAt', width: 140,
-      render: (v) => v ? dayjs(v).format('DD/MM/YYYY HH:mm') : '—',
-    },
-    {
-      title: 'Hành động', key: 'action', width: 90, fixed: 'right',
-      render: (_, r) => (
-        <Button type="link" icon={<EyeOutlined />} size="small" onClick={() => openDetail(r)}>
-          Xem
-        </Button>
-      ),
-    },
+    { title: 'Case ID', dataIndex: 'caseId', key: 'caseId', width: 110, render: (v) => <Text code>#{v?.substring(0, 8).toUpperCase()}</Text> },
+    { title: 'Nhân viên bị ảnh hưởng', dataIndex: 'affectedStaffName', key: 'affectedStaffName', width: 180, render: (v) => <Text strong>{v}</Text> },
+    { title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType', width: 170, render: (v) => <Tag color={CONFLICT_TYPE_CONFIG[v]?.color || 'default'}>{CONFLICT_TYPE_CONFIG[v]?.label || v}</Tag> },
+    { title: 'Projects liên quan', dataIndex: 'involvedProjects', key: 'involvedProjects', render: (arr) => Array.isArray(arr) ? arr.map((p) => <Tag key={p} color="blue">{p}</Tag>) : '—' },
+    { title: 'Mức độ', dataIndex: 'severity', key: 'severity', width: 130, render: (s) => <Tag color={SEVERITY_CONFIG[s]?.color || 'default'}>{SEVERITY_CONFIG[s]?.label || s}</Tag> },
+    { title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 155, render: (s) => <Badge status={STATUS_CONFIG[s]?.badge || 'default'} text={STATUS_CONFIG[s]?.label || s} /> },
+    { title: 'Hành động', key: 'action', width: 90, fixed: 'right', render: (_, r) => <Button type="link" icon={<EyeOutlined />} size="small" onClick={() => openDetail(r)}>Xem</Button> },
   ];
 
-  // ── render ─────────────────────────────────────────────────────────
   return (
     <div>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <Title level={4} style={{ margin: 0 }}>
-          <WarningOutlined style={{ color: '#ff4d4f', marginRight: 8 }} />
-          Conflict Cases
-        </Title>
-        <Button icon={<ReloadOutlined />} onClick={() => fetchList()} loading={loading}>
-          Làm mới
-        </Button>
-      </div>
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Title level={4} style={{ margin: 0 }}><WarningOutlined style={{ color: '#ff4d4f', marginRight: 8 }} />Conflict Cases Management</Title>
+          <Button icon={<ReloadOutlined />} onClick={() => fetchList()} loading={loading}>Làm mới</Button>
+        </div>
+      </Card>
 
-      {/* Tabs */}
-      <Tabs
-        activeKey={activeTab}
-        onChange={changeTab}
-        style={{ marginBottom: 8 }}
-        items={[
-          {
-            key: 'OPEN', label: (
-              <Space>Mở {openCount > 0 && <Badge count={openCount} size="small" />}</Space>
-            ),
-          },
-          { key: 'IN_REVIEW', label: 'Đang phân tích' },
-          { key: 'PROPOSED',  label: 'Đã đề xuất' },
-          { key: 'RESOLVED',  label: 'Đã giải quyết' },
-          { key: 'ESCALATED', label: 'Escalated' },
-          { key: 'ALL',       label: 'Tất cả' },
-        ]}
-      />
+      <Tabs activeKey={activeTab} onChange={changeTab} style={{ marginBottom: 8 }} items={[
+        { key: 'OPEN', label: 'Mở' },
+        { key: 'IN_REVIEW', label: 'Đang phân tích' },
+        { key: 'PROPOSED',  label: 'Đã đề xuất' },
+        { key: 'RESOLVED',  label: 'Đã giải quyết' },
+        { key: 'ESCALATED', label: 'Escalated' },
+        { key: 'ALL',       label: 'Tất cả' },
+      ]} />
 
-      {/* Search */}
       <div style={{ marginBottom: 12 }}>
-        <Input
-          prefix={<SearchOutlined />}
-          placeholder="Tìm theo tên nhân viên..."
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          onPressEnter={() => {
-            const nf = { ...filters, search: searchText, page: 1 };
-            setFilters(nf);
-            fetchList(nf);
-          }}
-          style={{ width: 260 }}
-          allowClear
-          onClear={() => {
-            setSearchText('');
-            const nf = { ...filters, search: undefined, page: 1 };
-            setFilters(nf);
-            fetchList(nf);
-          }}
-        />
+        <Input prefix={<SearchOutlined />} placeholder="Tìm theo tên nhân viên..." value={searchText} onChange={(e) => setSearchText(e.target.value)} onPressEnter={() => { const nf = { ...filters, search: searchText, page: 1 }; setFilters(nf); fetchList(nf); }} style={{ width: 260 }} allowClear onClear={() => { setSearchText(''); const nf = { ...filters, search: undefined, page: 1 }; setFilters(nf); fetchList(nf); }} />
       </div>
 
       {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 12 }} />}
 
-      <Table
-        rowKey={(r) => r.caseId ?? r.id}
-        columns={columns}
-        dataSource={cases}
-        loading={loading}
-        scroll={{ x: 1000 }}
-        pagination={{
-          total,
-          current:  filters.page,
-          pageSize: filters.size,
-          showSizeChanger: true,
-          showTotal: (t) => `${t} conflict cases`,
-          onChange: (page, size) => {
-            const nf = { ...filters, page, size };
-            setFilters(nf);
-            fetchList(nf);
-          },
-        }}
-        size="small"
-        rowClassName={(r) => r.severity === 'HIGH' ? 'conflict-row-high' : ''}
-      />
+      <Table rowKey="caseId" columns={columns} dataSource={cases} loading={loading} scroll={{ x: 1000 }} pagination={{ total, current: filters.page, pageSize: filters.size, showSizeChanger: true, onChange: (page, size) => { const nf = { ...filters, page, size }; setFilters(nf); fetchList(nf); } }} size="small" />
 
-      {/* ═══ Detail Modal ═══ */}
-      <Modal
-        open={detailOpen}
-        title={
-          <Space>
-            <WarningOutlined style={{ color: '#ff4d4f' }} />
-            Conflict Case #{detail?.caseId}
-          </Space>
-        }
-        onCancel={() => setDetailOpen(false)}
-        footer={null}
-        width={860}
-      >
+      {/* Detail Modal */}
+      <Modal open={detailOpen} title={<Space><WarningOutlined style={{ color: '#ff4d4f' }} />Conflict Case #{detail?.caseId?.substring(0, 8).toUpperCase()}</Space>} onCancel={() => setDetailOpen(false)} footer={null} width={860}>
         {detailLoad && <Spin style={{ display: 'block', margin: '40px auto' }} />}
-
         {!detailLoad && detail && (
           <>
-            {/* Progress steps */}
-            <Steps
-              size="small"
-              current={STATUS_CONFIG[detail.status]?.step ?? 0}
-              status={detail.status === 'ESCALATED' ? 'error' : undefined}
-              style={{ marginBottom: 20 }}
-              items={[
-                { title: 'OPEN',      icon: STATUS_CONFIG.OPEN.icon },
-                { title: 'IN_REVIEW', icon: STATUS_CONFIG.IN_REVIEW.icon },
-                { title: 'PROPOSED',  icon: STATUS_CONFIG.PROPOSED.icon },
-                { title: detail.status === 'ESCALATED' ? 'Escalated' : 'Resolved',
-                  icon: detail.status === 'ESCALATED'
-                    ? STATUS_CONFIG.ESCALATED.icon : STATUS_CONFIG.RESOLVED.icon },
-              ]}
-            />
+            <Steps size="small" current={STATUS_CONFIG[detail.status]?.step ?? 0} status={detail.status === 'ESCALATED' ? 'error' : undefined} style={{ marginBottom: 20 }} items={[{ title: 'OPEN' }, { title: 'IN_REVIEW' }, { title: 'PROPOSED' }, { title: detail.status === 'ESCALATED' ? 'Escalated' : 'Resolved/Closed' }]} />
 
-            {/* Basic info */}
             <Descriptions size="small" bordered column={2}>
-              <Descriptions.Item label="Nhân viên">
-                <Text strong>{detail.affectedStaffName}</Text>
-              </Descriptions.Item>
-              <Descriptions.Item label="Trạng thái">
-                <Badge
-                  status={STATUS_CONFIG[detail.status]?.badge}
-                  text={STATUS_CONFIG[detail.status]?.label}
-                />
-              </Descriptions.Item>
-              <Descriptions.Item label="Loại xung đột">
-                {(() => {
-                  const cfg = CONFLICT_TYPE_CONFIG[detail.conflictType] ?? { color: 'default', label: detail.conflictType };
-                  return <Tag color={cfg.color}>{cfg.label}</Tag>;
-                })()}
-              </Descriptions.Item>
-              <Descriptions.Item label="Mức độ">
-                {(() => {
-                  const cfg = SEVERITY_CONFIG[detail.severity] ?? { color: 'default', label: detail.severity };
-                  return <Tag color={cfg.color}>{cfg.label}</Tag>;
-                })()}
-              </Descriptions.Item>
-              <Descriptions.Item label="Projects liên quan" span={2}>
-                {Array.isArray(detail.involvedProjects)
-                  ? detail.involvedProjects.map((p) => <Tag key={p} color="blue">{p}</Tag>)
-                  : '—'}
-              </Descriptions.Item>
-              <Descriptions.Item label="Mô tả" span={2}>
-                <Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{detail.description ?? '—'}</Paragraph>
-              </Descriptions.Item>
-              <Descriptions.Item label="Tạo lúc">
-                {detail.createdAt ? dayjs(detail.createdAt).format('DD/MM/YYYY HH:mm') : '—'}
-              </Descriptions.Item>
-              <Descriptions.Item label="Cập nhật">
-                {detail.updatedAt ? dayjs(detail.updatedAt).format('DD/MM/YYYY HH:mm') : '—'}
-              </Descriptions.Item>
+              <Descriptions.Item label="Nhân viên"><Text strong>{detail.affectedStaffName}</Text></Descriptions.Item>
+              <Descriptions.Item label="Trạng thái"><Badge status={STATUS_CONFIG[detail.status]?.badge} text={STATUS_CONFIG[detail.status]?.label} /></Descriptions.Item>
+              <Descriptions.Item label="Loại xung đột"><Tag color={CONFLICT_TYPE_CONFIG[detail.conflictType]?.color}>{CONFLICT_TYPE_CONFIG[detail.conflictType]?.label}</Tag></Descriptions.Item>
+              <Descriptions.Item label="Mức độ"><Tag color={SEVERITY_CONFIG[detail.severity]?.color}>{SEVERITY_CONFIG[detail.severity]?.label}</Tag></Descriptions.Item>
+              <Descriptions.Item label="Projects liên quan" span={2}>{Array.isArray(detail.involvedProjects) ? detail.involvedProjects.map((p) => <Tag key={p} color="blue">{p}</Tag>) : '—'}</Descriptions.Item>
+              <Descriptions.Item label="Mô tả" span={2}><Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{detail.rmAnalysis ?? '—'}</Paragraph></Descriptions.Item>
             </Descriptions>
 
-            {/* Staff allocation analysis */}
             {staffAnalysis && (
               <>
-                <Divider>Phân tích Allocation — {detail.affectedStaffName}</Divider>
-                <Row gutter={12}>
-                  <Col span={8}>
-                    <Card size="small" style={{ textAlign: 'center' }}>
-                      <div style={{ fontSize: 11, color: '#888' }}>Tổng Allocation</div>
-                      <div style={{
-                        fontSize: 28, fontWeight: 700,
-                        color: staffAnalysis.totalPercent > 100 ? '#ff4d4f' : '#52c41a',
-                      }}>
-                        {staffAnalysis.totalPercent ?? 0}%
-                      </div>
-                    </Card>
-                  </Col>
-                  {Array.isArray(staffAnalysis.breakdown) && staffAnalysis.breakdown.map((b) => (
-                    <Col key={b.projectId} span={8}>
-                      <Card size="small" style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: 11, color: '#888', marginBottom: 2 }}>{b.projectName}</div>
-                        <div style={{ fontWeight: 600, color: '#1677ff' }}>{b.allocationPercent}%</div>
-                        <div style={{ fontSize: 11, color: '#aaa' }}>{b.startDate} → {b.endDate}</div>
+                <Divider>Phân tích Chi tiết Phân công & Điều phối nhanh</Divider>
+                <div style={{ marginBottom: 12 }}>
+                  <Text strong>Tổng tỉ lệ sử dụng (Total Utilization): </Text>
+                  <Text type={(staffAnalysis.totalAllocation ?? 0) > 100 ? 'danger' : 'success'} strong style={{ fontSize: 16 }}>{staffAnalysis.totalAllocation ?? 0}%</Text>
+                </div>
+                <Row gutter={[12, 12]}>
+                  {Array.isArray(staffAnalysis.assignments) && staffAnalysis.assignments.map((b) => (
+                    <Col key={b.assignmentId} span={12}>
+                      <Card size="small" title={<Text strong style={{ color: '#1677ff' }}>{b.projectName}</Text>} extra={<Tag color="blue">{b.allocationPercent}%</Tag>}>
+                        <div style={{ fontSize: 12, color: '#888', marginBottom: 8 }}>Khoảng thời gian: {b.startDate} → {b.endDate}</div>
+                        <div style={{ fontSize: 12, marginBottom: 8 }}>Trạng thái: <Tag size="small">{b.status}</Tag></div>
+                        {['OPEN', 'IN_REVIEW'].includes(detail.status) && (
+                          <Space size="small">
+                            <Button size="small" icon={<EditOutlined />} onClick={() => openUpdateAssignModal(b)}>Sửa Alloc</Button>
+                            <Button size="small" icon={<UserSwitchOutlined />} danger onClick={() => openSubstituteModal(b)}>Thay người</Button>
+                          </Space>
+                        )}
                       </Card>
                     </Col>
                   ))}
@@ -439,77 +336,32 @@ export default function ConflictCasesPage() {
               </>
             )}
 
-            {/* Proposals history */}
             {Array.isArray(detail.proposals) && detail.proposals.length > 0 && (
               <>
-                <Divider>Lịch sử đề xuất</Divider>
-                <Timeline
-                  items={detail.proposals.map((p) => ({
-                    color: p.status === 'ACCEPTED' ? 'green' : p.status === 'REJECTED' ? 'red' : 'blue',
-                    children: (
-                      <div>
-                        <Text strong>
-                          {RESOLUTION_TYPES.find((r) => r.value === p.resolutionType)?.label ?? p.resolutionType}
-                        </Text>
-                        <Tag style={{ marginLeft: 8 }}>{p.status}</Tag>
-                        <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{p.description}</div>
-                        {p.counterComment && (
-                          <Alert
-                            type="warning" style={{ marginTop: 6, padding: '4px 10px' }}
-                            message={<Text style={{ fontSize: 12 }}>PM/TL phản hồi: {p.counterComment}</Text>}
-                          />
-                        )}
-                        <div style={{ fontSize: 11, color: '#bbb', marginTop: 4 }}>
-                          {p.createdAt ? dayjs(p.createdAt).format('DD/MM/YYYY HH:mm') : ''}
-                        </div>
-                      </div>
-                    ),
-                  }))}
-                />
+                <Divider>Lịch sử đề xuất giải pháp</Divider>
+                <Timeline items={detail.proposals.map((p, i) => ({
+                  key: i,
+                  color: p.status === 'ACCEPTED' ? 'green' : p.status === 'REJECTED' ? 'red' : 'blue',
+                  children: (
+                    <div>
+                      <Text strong>{RESOLUTION_TYPE_LABELS[p.resolutionType] || p.resolutionType}</Text>
+                      <Tag style={{ marginLeft: 8 }}>{p.status}</Tag>
+                      <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{p.description}</div>
+                      {p.counterComment && <Alert type="warning" style={{ marginTop: 6, padding: '4px 10px' }} message={<Text style={{ fontSize: 12 }}>PM/TL Phản hồi: {p.counterComment}</Text>} />}
+                    </div>
+                  ),
+                }))} />
               </>
             )}
 
-            {/* Action buttons */}
             <Divider />
             <Space wrap>
-              {detail.status === 'OPEN' && (
-                <Button
-                  type="primary" icon={<ThunderboltOutlined />}
-                  loading={analyseLoad} onClick={handleAnalyse}
-                >
-                  Phân tích (OPEN → IN_REVIEW)
-                </Button>
-              )}
-
-              {(detail.status === 'IN_REVIEW' || detail.status === 'PROPOSED') && (
-                <Button
-                  type="primary" icon={<CheckCircleOutlined />}
-                  onClick={() => { proposeForm.resetFields(); setProposeOpen(true); }}
-                >
-                  Đề xuất giải quyết
-                </Button>
-              )}
-
+              {detail.status === 'OPEN' && <Button type="primary" icon={<ThunderboltOutlined />} loading={analyseLoad} onClick={handleAnalyse}>Kích hoạt Phân tích (IN_REVIEW)</Button>}
+              {['IN_REVIEW', 'PROPOSED'].includes(detail.status) && <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => { proposeForm.resetFields(); setProposeOpen(true); }}>Tạo đề xuất giải pháp mới</Button>}
               {['IN_REVIEW', 'PROPOSED'].includes(detail.status) && (
                 <>
-                  <Button
-                    danger icon={<ArrowUpOutlined />}
-                    onClick={() => {
-                      closeForm.setFieldsValue({ action: 'ESCALATE' });
-                      setCloseOpen(true);
-                    }}
-                  >
-                    Escalate lên Director
-                  </Button>
-                  <Button
-                    icon={<CheckCircleOutlined />} style={{ color: '#52c41a', borderColor: '#52c41a' }}
-                    onClick={() => {
-                      closeForm.setFieldsValue({ action: 'RESOLVE' });
-                      setCloseOpen(true);
-                    }}
-                  >
-                    Đánh dấu RESOLVED
-                  </Button>
+                  <Button danger icon={<ArrowUpOutlined />} onClick={() => { closeForm.setFieldsValue({ action: 'ESCALATE' }); setCloseOpen(true); }}>Escalate lên Director</Button>
+                  <Button icon={<CheckCircleOutlined />} style={{ color: '#52c41a', borderColor: '#52c41a' }} onClick={() => { closeForm.setFieldsValue({ action: 'RESOLVE' }); setCloseOpen(true); }}>Đánh dấu RESOLVED</Button>
                 </>
               )}
             </Space>
@@ -517,78 +369,52 @@ export default function ConflictCasesPage() {
         )}
       </Modal>
 
-      {/* ═══ Propose Resolution Modal ═══ */}
-      <Modal
-        open={proposeOpen}
-        title={<Space><CheckCircleOutlined />Đề xuất giải quyết → PM/TL</Space>}
-        onCancel={() => { setProposeOpen(false); proposeForm.resetFields(); }}
-        onOk={() => proposeForm.submit()}
-        confirmLoading={proposeLoad}
-        okText="Gửi đề xuất"
-        width={560}
-      >
-        <Alert
-          type="info"
-          message="PM/TL sẽ nhận thông báo và có thể ACCEPT hoặc COUNTER đề xuất này."
-          showIcon style={{ marginBottom: 16 }}
-        />
-        <Form form={proposeForm} layout="vertical" onFinish={submitPropose}>
-          <Form.Item name="resolutionType" label="Loại giải pháp"
-            rules={[{ required: true, message: 'Chọn loại giải pháp' }]}>
-            <Select>
-              {RESOLUTION_TYPES.map((r) => (
-                <Option key={r.value} value={r.value}>{r.label}</Option>
-              ))}
-            </Select>
+      {/* Modal 1: Sửa Allocation trực tiếp */}
+      <Modal open={updateAssignOpen} title="Điều chỉnh thông số phân công" onCancel={() => setUpdateAssignOpen(false)} onOk={() => updateAssignForm.submit()} confirmLoading={updateAssignLoad}>
+        <Form form={updateAssignForm} layout="vertical" onFinish={submitUpdateAssignment}>
+          <Form.Item name="allocationPercent" label="Tỷ lệ phân bổ (%)" rules={[{ required: true, message: 'Nhập tỷ lệ %' }]}>
+            <InputNumber min={0} max={100} addonAfter="%" style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="description" label="Mô tả chi tiết giải pháp"
-            rules={[{ required: true, message: 'Nhập mô tả' }]}
-            extra="Nêu rõ thay đổi cụ thể: ngày tháng, % allocation, nhân sự thay thế...">
-            <TextArea
-              rows={5}
-              placeholder="VD: Giảm allocation của Nguyễn Văn A trên Project B từ 50% xuống 30%, từ 01/07/2026 đến hết Q3. PM của Project B đồng ý điều chỉnh timeline module thanh toán..."
-            />
+          <Form.Item name="dateRange" label="Thời hạn phân công mới" rules={[{ required: true, message: 'Chọn thời gian' }]}>
+            <RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
           </Form.Item>
         </Form>
       </Modal>
 
-      {/* ═══ Close / Escalate Modal ═══ */}
-      <Modal
-        open={closeOpen}
-        title={closeForm.getFieldValue('action') === 'ESCALATE'
-          ? <Space><ArrowUpOutlined style={{ color: '#722ed1' }} />Escalate lên Director</Space>
-          : <Space><CheckCircleOutlined style={{ color: '#52c41a' }} />Đóng — RESOLVED</Space>
-        }
-        onCancel={() => { setCloseOpen(false); closeForm.resetFields(); }}
-        onOk={() => closeForm.submit()}
-        confirmLoading={closeLoad}
-        okText={closeForm.getFieldValue('action') === 'ESCALATE' ? 'Xác nhận Escalate' : 'Xác nhận RESOLVE'}
-        okButtonProps={{
-          danger: closeForm.getFieldValue('action') === 'ESCALATE',
-        }}
-        width={480}
-      >
+      {/* Modal 2: Thay thế nhân sự (Staff Substitution) */}
+      <Modal open={substituteOpen} title="Thay thế nhân sự tham gia dự án" onCancel={() => setSubstituteOpen(false)} onOk={() => substituteForm.submit()} confirmLoading={substituteLoad}>
+        <Form form={substituteForm} layout="vertical" onFinish={submitSubstitute}>
+          <Form.Item name="newStaffId" label="Mã định danh Nhân sự Thay thế (UUID)" rules={[{ required: true, message: 'Nhập mã UUID nhân sự mới' }]}>
+            <Input placeholder="Nhập UUID nhân sự thay thế có bộ kỹ năng tương đương..." />
+          </Form.Item>
+          <Form.Item name="reason" label="Lý do thay đổi cấu trúc nhân sự" rules={[{ required: true, message: 'Nhập lý do thay thế' }]}>
+            <TextArea rows={3} placeholder="Mô tả lý do thay thế để lưu vết hệ thống..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Propose Resolution Modal */}
+      <Modal open={proposeOpen} title={<Space><CheckCircleOutlined />Gửi đề xuất phương án giải quyết giải pháp</Space>} onCancel={() => { setProposeOpen(false); proposeForm.resetFields(); }} onOk={() => proposeForm.submit()} confirmLoading={proposeLoad} okText="Gửi đề xuất">
+        <Form form={proposeForm} layout="vertical" onFinish={submitPropose}>
+          <Form.Item name="resolutionType" label="Loại giải pháp điều phối" rules={[{ required: true, message: 'Chọn loại giải pháp' }]}>
+            <Select>
+              {RESOLUTION_TYPES.map((r) => <Option key={r.value} value={r.value}>{r.label}</Option>)}
+            </Select>
+          </Form.Item>
+          <Form.Item name="description" label="Chi tiết phương án kỹ thuật" rules={[{ required: true, message: 'Nhập mô tả' }]}>
+            <TextArea rows={4} placeholder="Nêu rõ điều chỉnh về thời gian, nhân sự đối ứng..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Close / Escalate Modal */}
+      <Modal open={closeOpen} title={closeForm.getFieldValue('action') === 'ESCALATE' ? 'Xác nhận chuyển tiếp khiếu nại (Escalate)' : 'Xác nhận Đóng vụ việc (RESOLVED)'} onCancel={() => { setCloseOpen(false); closeForm.resetFields(); }} onOk={() => closeForm.submit()} confirmLoading={closeLoad}>
         <Form form={closeForm} layout="vertical" onFinish={submitClose}>
           <Form.Item name="action" hidden><Input /></Form.Item>
-
-          {closeForm.getFieldValue('action') === 'ESCALATE' ? (
-            <Alert
-              type="warning"
-              message="Sau khi escalate, case sẽ được chuyển sang trang Escalation Cases để gửi Director quyết định ràng buộc."
-              showIcon style={{ marginBottom: 12 }}
-            />
-          ) : (
-            <Alert
-              type="success"
-              message="Đánh dấu conflict đã được giải quyết thành công. PM/TL liên quan sẽ được thông báo."
-              showIcon style={{ marginBottom: 12 }}
-            />
-          )}
-
-          <Form.Item name="force" valuePropName="checked">
+          <Form.Item name="force" label="Cơ chế thực thi đóng vụ việc" valuePropName="value">
             <Select defaultValue={false} style={{ width: '100%' }}>
-              <Option value={false}>Bình thường — yêu cầu PM/TL đã ACCEPT proposal</Option>
-              <Option value={true}>Force close — bỏ qua yêu cầu ACCEPT (RM override)</Option>
+              <Option value={false}>Tiêu chuẩn — Yêu cầu các bên đã nhấn ACCEPT phương án</Option>
+              <Option value={true}>Quyền RM Override — Khóa đóng ép buộc không cần đồng thuận</Option>
             </Select>
           </Form.Item>
         </Form>

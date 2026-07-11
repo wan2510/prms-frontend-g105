@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { RoleRoute } from './PrivateRoute';
+import { RoleRoute, PrivateRoute } from './PrivateRoute';
 
 // Layouts
 import AuthLayout from '../components/layout/AuthLayout/AuthLayout';
@@ -44,7 +44,9 @@ import { TeamManagement } from '../features/teamLead';
 
 // Staff
 import StaffDashboard   from '../features/staff/pages/StaffDashboard';
-import StaffProfilePage from '../features/staff/pages/StaffProfilePage';
+import RaiseConflictPage from '../features/staff/pages/RaiseConflictPage';
+import MyAssignmentsPage from '../features/staff/pages/MyAssignmentsPage';
+import MyProfilePage from '../features/shared/pages/MyProfilePage';
 
 function AppRoutes() {
   return (
@@ -94,7 +96,13 @@ function AppRoutes() {
 
         {/* STAFF */}
         <Route path="/staff/dashboard" element={<RoleRoute allowedRoles={['STAFF']}><StaffDashboard /></RoleRoute>} />
-        <Route path="/staff/profile"   element={<RoleRoute allowedRoles={['STAFF', 'TEAM_LEAD']}><StaffProfilePage /></RoleRoute>} />
+        <Route path="/staff/profile"   element={<RoleRoute allowedRoles={['STAFF', 'TEAM_LEAD']}><MyProfilePage /></RoleRoute>} />
+        <Route path="/staff/raise-conflict" element={<RoleRoute allowedRoles={['STAFF']}><RaiseConflictPage /></RoleRoute>} />
+        <Route path="/staff/my-tasks" element={<RoleRoute allowedRoles={['STAFF']}><MyAssignmentsPage /></RoleRoute>} />
+        <Route path="/staff/schedule" element={<RoleRoute allowedRoles={['STAFF']}><MyAssignmentsPage /></RoleRoute>} />
+
+        {/* PROFILE — dùng chung cho MỌI role đã đăng nhập (thay cho /staff/profile chỉ dành riêng Staff/TeamLead) */}
+        <Route path="/profile" element={<PrivateRoute><MyProfilePage /></PrivateRoute>} />
       </Route>
     </Routes>
   );
