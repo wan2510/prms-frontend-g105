@@ -22,3 +22,13 @@ export const getTeamOptions = () => axiosClient.get('/hr/staff/teams');
 export const createStaff = (payload) => axiosClient.post('/hr/staff', payload);
 export const updateStaff = (id, payload) => axiosClient.put(`/hr/staff/${id}`, payload);
 export const toggleStaffStatus = (id) => axiosClient.patch(`/hr/staff/${id}/toggle-status`);
+
+// endpoint Admin nhưng đã mở quyền đọc (GET) cho HR ở BE để đổ vào dropdown khi tạo/sửa nhân viên.
+export const getJobLevels = () =>
+    axiosClient.get('/dictionaries/job-levels');
+
+export const getJobPositions = () =>
+    axiosClient.get('/dictionaries/job-positions');
+
+export const getSkillsets = () =>
+    axiosClient.get('/dictionaries/skillsets');

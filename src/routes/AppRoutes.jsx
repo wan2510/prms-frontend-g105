@@ -19,10 +19,14 @@ import ReportTermPage     from '../features/admin/pages/ReportTermPage';
 // Director
 import DirectorDashboard      from '../features/director/pages/DirectorDashboard';
 import DirectorEscalationPage from '../features/director/pages/DirectorEscalationPage';
+import DirectorHiringRequestsPage from '../features/director/pages/DirectorHiringRequestsPage';
 
 // HR
 import HRDashboard     from '../features/humanResource/pages/HRDashboard';
 import HREmployeesPage from '../features/humanResource/pages/HREmployeesPage';
+import HRSkillRequestsPage from '../features/humanResource/pages/HRSkillRequestsPage';
+import HRHiringRequirementsPage from '../features/humanResource/pages/HRHiringRequirementsPage';
+import HRReportsPage from '../features/humanResource/pages/HRReportsPage';
 
 // Resource Manager
 import ResourceManagerDashboard    from '../features/ResourceManager/pages/ResourceManagerDashboard';
@@ -32,6 +36,7 @@ import ConflictCasesPage          from '../features/ResourceManager/pages/Confli
 import EscalationPage             from '../features/ResourceManager/pages/EscalationPage';
 import ReportsPage                from '../features/ResourceManager/pages/ReportsPage';
 import ResourceRequirementsPage   from '../features/ResourceManager/pages/ResourceRequirementsPage';
+import ResourceRequirementsHiringPage from '../features/ResourceManager/pages/ResourceRequirementsHiringPage';
 
 // Project Manager
 import ProjectManagerDashboard from '../features/projectManager/pages/ProjectManagerDashboard';
@@ -40,12 +45,14 @@ import PMConflictPage          from '../features/projectManager/pages/PMConflict
 // Team Lead
 import TeamLeadDashboard from '../features/teamLead/pages/TeamLeadDashboard';
 import TLConflictPage    from '../features/teamLead/pages/TLConflictPage';
+import SkillRequestReviewPage from '../features/teamLead/pages/SkillRequestReviewPage';
 import { TeamManagement } from '../features/teamLead';
 
 // Staff
 import StaffDashboard   from '../features/staff/pages/StaffDashboard';
 import RaiseConflictPage from '../features/staff/pages/RaiseConflictPage';
 import MyAssignmentsPage from '../features/staff/pages/MyAssignmentsPage';
+import MySkillRequestsPage from '../features/staff/pages/MySkillRequestsPage';
 import MyProfilePage from '../features/shared/pages/MyProfilePage';
 
 function AppRoutes() {
@@ -71,10 +78,14 @@ function AppRoutes() {
         {/* DIRECTOR */}
         <Route path="/director/dashboard"   element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorDashboard /></RoleRoute>} />
         <Route path="/director/escalations" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorEscalationPage /></RoleRoute>} />
+        <Route path="/director/hr-requests" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorHiringRequestsPage /></RoleRoute>} />
 
         {/* HR */}
         <Route path="/hr/dashboard"  element={<RoleRoute allowedRoles={['HR']}><HRDashboard /></RoleRoute>} />
         <Route path="/hr/employees"  element={<RoleRoute allowedRoles={['HR']}><HREmployeesPage /></RoleRoute>} />
+        <Route path="/hr/skill-requests" element={<RoleRoute allowedRoles={['HR']}><HRSkillRequestsPage /></RoleRoute>} />
+        <Route path="/hr/hiring-requirements" element={<RoleRoute allowedRoles={['HR']}><HRHiringRequirementsPage /></RoleRoute>} />
+        <Route path="/hr/reports" element={<RoleRoute allowedRoles={['HR']}><HRReportsPage /></RoleRoute>} />
 
         {/* RESOURCE MANAGER */}
         <Route path="/rm/dashboard"             element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceManagerDashboard /></RoleRoute>} />
@@ -84,6 +95,7 @@ function AppRoutes() {
         <Route path="/rm/escalations"           element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><EscalationPage /></RoleRoute>} />
         <Route path="/rm/reports"               element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ReportsPage /></RoleRoute>} />
         <Route path="/rm/resource-requirements" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequirementsPage /></RoleRoute>} />
+        <Route path="/rm/hiring-requirements" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequirementsHiringPage /></RoleRoute>} />
 
         {/* PROJECT MANAGER */}
         <Route path="/pm/dashboard"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ProjectManagerDashboard /></RoleRoute>} />
@@ -93,6 +105,7 @@ function AppRoutes() {
         <Route path="/tl/dashboard"  element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamLeadDashboard /></RoleRoute>} />
         <Route path="/tl/team"       element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamManagement /></RoleRoute>} />
         <Route path="/tl/conflicts"  element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLConflictPage /></RoleRoute>} />
+        <Route path="/tl/skill-requests" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><SkillRequestReviewPage /></RoleRoute>} />
 
         {/* STAFF */}
         <Route path="/staff/dashboard" element={<RoleRoute allowedRoles={['STAFF']}><StaffDashboard /></RoleRoute>} />
@@ -100,6 +113,7 @@ function AppRoutes() {
         <Route path="/staff/raise-conflict" element={<RoleRoute allowedRoles={['STAFF']}><RaiseConflictPage /></RoleRoute>} />
         <Route path="/staff/my-tasks" element={<RoleRoute allowedRoles={['STAFF']}><MyAssignmentsPage /></RoleRoute>} />
         <Route path="/staff/schedule" element={<RoleRoute allowedRoles={['STAFF']}><MyAssignmentsPage /></RoleRoute>} />
+        <Route path="/staff/skill-requests" element={<RoleRoute allowedRoles={['STAFF']}><MySkillRequestsPage /></RoleRoute>} />
 
         {/* PROFILE — dùng chung cho MỌI role đã đăng nhập (thay cho /staff/profile chỉ dành riêng Staff/TeamLead) */}
         <Route path="/profile" element={<PrivateRoute><MyProfilePage /></PrivateRoute>} />
