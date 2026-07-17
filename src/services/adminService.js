@@ -1,36 +1,29 @@
-import axios from 'axios';
+import axiosClient from './axiosClient';
 
-const api = axios.create({ baseURL: '/api' });
-
-// Inject JWT token vào mọi request
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
-
-// ── Dictionary ────────────────────────────────────────────────
+// Dùng chung axiosClient (JWT + unwrap + xử lý 401) — bỏ instance axios trùng lặp cũ.
+//
+// URL khớp Backend thật:
+//   JobLevel/JobPosition/Skillset  -> /api/dictionaries/... (JobLevelController...)
+//   ProjectType/ReportType         -> /api/admin/...        (ProjectTypeController...)
 
 const DICT_ENDPOINTS = {
-  'job-position': '/admin/job-positions',
-  'skillset':     '/admin/skillsets',
-  'job-level':    '/admin/job-levels',
+  'job-position': '/dictionaries/job-positions',
+  'skillset':     '/dictionaries/skillsets',
+  'job-level':    '/dictionaries/job-levels',
   'project-type': '/admin/project-types',
   'report-type':  '/admin/report-types',
 };
 
 export const dictionaryService = {
-  getAll:  (tabKey)         => api.get(DICT_ENDPOINTS[tabKey]).then(r => r.data),
-  create:  (tabKey, data)   => api.post(DICT_ENDPOINTS[tabKey], data).then(r => r.data),
-  update:  (tabKey, id, data) => api.put(`${DICT_ENDPOINTS[tabKey]}/${id}`, data).then(r => r.data),
-  toggle:  (tabKey, id)     => api.patch(`${DICT_ENDPOINTS[tabKey]}/${id}/toggle`).then(r => r.data),
-  // Chỉ JobLevel dùng delete thay vì toggle
-  delete:  (id)             => api.delete(`/admin/job-levels/${id}`),
+  getAll:  (tabKey)           => axiosClient.get(DICT_ENDPOINTS[tabKey]),
+  create:  (tabKey, data)     => axiosClient.post(DICT_ENDPOINTS[tabKey], data),
+  update:  (tabKey, id, data) => axiosClient.put(`${DICT_ENDPOINTS[tabKey]}/${id}`, data),
+  toggle:  (tabKey, id)       => axiosClient.patch(`${DICT_ENDPOINTS[tabKey]}/${id}/toggle`),
+  // Chỉ JobLevel dùng delete (Backend soft-delete: is_active = false)
+  delete:  (id)               => axiosClient.delete(`/dictionaries/job-levels/${id}`),
 };
 
-// ── Admin Dashboard ───────────────────────────────────────────
-
 export const adminDashboardService = {
-  getStats:     ()                    => api.get('/admin/dashboard/stats').then(r => r.data),
-  getAuditLogs: (page = 0, size = 10) => api.get('/admin/audit-logs', { params: { page, size } }).then(r => r.data),
+  getStats:     ()                    => axiosClient.get('/admin/dashboard/stats'),
+  getAuditLogs: (page = 0, size = 10) => axiosClient.get('/admin/audit-logs', { params: { page, size } }),
 };

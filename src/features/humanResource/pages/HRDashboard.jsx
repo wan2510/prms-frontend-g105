@@ -1,27 +1,27 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
-import { Row, Col, Card, Table, Tag, message, Empty } from 'antd';
+import { Row, Col, Card, Table, message, Empty } from 'antd';
 import { useNavigate } from 'react-router-dom';
-import dayjs from 'dayjs';
 import {
   UserOutlined, TeamOutlined, RiseOutlined, FallOutlined,
 } from '@ant-design/icons';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
 import StatCard from '../../../components/layout/common/StatCard.jsx';
-import { getStaffList } from '../services/hrStaffService';
-
-const API_DATE_FORMAT = 'YYYY-MM-DD';
-const NEW_HIRE_WINDOW_DAYS = 30;
+import { getStaffList, getHrDashboard } from '../services/hrStaffService';
 
 function HRDashboard() {
   const navigate = useNavigate();
   const [staff, setStaff] = useState([]);
+  const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await getStaffList();
-      setStaff(res);
+      // UC-39: số liệu dashboard tính live ở Backend (GET /hr/dashboard);
+      // danh sách staff chỉ dùng cho 2 bảng phân bố (trình bày).
+      const [dashRes, staffRes] = await Promise.all([getHrDashboard(), getStaffList()]);
+      setDashboard(dashRes);
+      setStaff(staffRes);
     } catch (err) {
       message.error(err?.response?.data?.message || 'Không tải được dữ liệu dashboard.');
     } finally {
@@ -32,19 +32,13 @@ function HRDashboard() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
-  const stats = useMemo(() => {
-    const total = staff.length;
-    const active = staff.filter((s) => s.status === 'active').length;
-    const inactive = total - active;
-    const cutoff = dayjs().subtract(NEW_HIRE_WINDOW_DAYS, 'day');
-    const newHires = staff.filter(
-      (s) => s.status === 'active' && s.startDate && dayjs(s.startDate, API_DATE_FORMAT).isAfter(cutoff)
-    ).length;
-    const recentlyInactive = staff.filter(
-      (s) => s.status === 'inactive' && s.endDate && dayjs(s.endDate, API_DATE_FORMAT).isAfter(cutoff)
-    ).length;
-    return { total, active, inactive, newHires, recentlyInactive };
-  }, [staff]);
+  const stats = useMemo(() => ({
+    total: dashboard?.totalStaff ?? 0,
+    active: dashboard?.activeStaff ?? 0,
+    inactive: dashboard?.inactiveStaff ?? 0,
+    newHires: dashboard?.newStaffThisMonth ?? 0,
+    recentlyInactive: dashboard?.staffOnLeaveToday ?? 0,
+  }), [dashboard]);
 
   const byTeam = useMemo(() => {
     const map = new Map();
@@ -89,14 +83,36 @@ function HRDashboard() {
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <StatCard
-            title={`Nhân viên mới (${NEW_HIRE_WINDOW_DAYS} ngày)`}
+            title="Nhân viên mới (tháng này)"
             value={stats.newHires} icon={<RiseOutlined />} color="#fa8c16"
           />
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <StatCard
-            title={`Nghỉ việc (${NEW_HIRE_WINDOW_DAYS} ngày)`}
+            title="Đang nghỉ phép (hôm nay)"
             value={stats.recentlyInactive} icon={<FallOutlined />} color="#ff4d4f"
+          />
+        </Col>
+      </Row>
+
+      {/* widget "skill-request & recruitment summary" — số liệu live từ Backend */}
+      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+        <Col xs={24} sm={12} lg={8}>
+          <StatCard
+            title="Yêu cầu kỹ năng đang mở"
+            value={dashboard?.openSkillRequests ?? 0} icon={<RiseOutlined />} color="#1677ff"
+          />
+        </Col>
+        <Col xs={24} sm={12} lg={8}>
+          <StatCard
+            title="Chờ HR duyệt kết quả đánh giá"
+            value={dashboard?.reviewedAwaitingHrDecision ?? 0} icon={<UserOutlined />} color="#faad14"
+          />
+        </Col>
+        <Col xs={24} sm={12} lg={8}>
+          <StatCard
+            title="Tuyển dụng chờ HR xử lý"
+            value={dashboard?.hiringAwaitingHrAction ?? 0} icon={<TeamOutlined />} color="#722ed1"
           />
         </Col>
       </Row>
@@ -121,17 +137,6 @@ function HRDashboard() {
         </Col>
       </Row>
 
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-        <Col xs={24}>
-          <Card title="Ghi chú">
-            <Tag color="default">
-              Quản lý tuyển dụng (yêu cầu tuyển mới từ RM, danh sách vị trí đang tuyển) và HR Report
-              gửi Director chưa có endpoint dữ liệu ở backend — thuộc phạm vi module Recruitment/Report
-              , sẽ được bổ sung ở một đợt cập nhật riêng thay vì hiển thị số liệu giả.
-            </Tag>
-          </Card>
-        </Col>
-      </Row>
     </div>
   );
 }

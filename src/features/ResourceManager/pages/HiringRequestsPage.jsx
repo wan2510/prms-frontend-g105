@@ -6,26 +6,20 @@ import {
 import { PlusOutlined, StopOutlined, HistoryOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
-import axiosClient from '../../../services/axiosClient';
-import { getTeamOptions, getJobLevels, getJobPositions } from '../../humanResource/services/hrStaffService';
+import { getJobLevels, getJobPositions, getSkillsets } from '../../humanResource/services/hrStaffService';
 import {
-  listHiringRequirements, createHiringRequirement, HIRING_STATUS_LABEL,
+  listHiringRequirements, createHiringRequirement, cancelHiringRequirement, HIRING_STATUS_LABEL,
 } from '../../shared/services/hiringRequirementService';
 
 const { Option } = Select;
-
-// NOTE: chưa có endpoint cancel chính thức trong hiringRequirementService dùng chung
-// với HR, nên RM gọi tạm qua axiosClient. Cần Backend bổ sung
-// PATCH /hiring-requirements/{id}/cancel ở giai đoạn Backend API.
-const cancelHiringRequest = (id) => axiosClient.patch(`/hiring-requirements/${id}/cancel`);
 
 // FT-15: RM lập phiếu xin tuyển thêm nhân sự gửi Director.
 // FT-17: RM xem danh sách yêu cầu tuyển dụng.
 function HiringRequestsPage() {
   const [items, setItems] = useState([]);
-  const [teams, setTeams] = useState([]);
   const [positions, setPositions] = useState([]);
   const [levels, setLevels] = useState([]);
+  const [skillOptions, setSkillOptions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [form] = Form.useForm();
@@ -36,13 +30,13 @@ function HiringRequestsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [reqRes, teamRes, posRes, levelRes] = await Promise.all([
-        listHiringRequirements(), getTeamOptions(), getJobPositions(), getJobLevels(),
+      const [reqRes, posRes, levelRes, skillRes] = await Promise.all([
+        listHiringRequirements(), getJobPositions(), getJobLevels(), getSkillsets(),
       ]);
-      setItems(reqRes.data);
-      setTeams(teamRes.data);
-      setPositions(posRes.data);
-      setLevels(levelRes.data);
+      setItems(reqRes);
+      setPositions(posRes || []);
+      setLevels(levelRes || []);
+      setSkillOptions((skillRes || []).filter((s) => s.active !== false));
     } catch (err) {
       message.error(err?.response?.data?.message || 'Không tải được danh sách yêu cầu tuyển dụng.');
     } finally {
@@ -60,27 +54,50 @@ function HiringRequestsPage() {
     return () => { mounted = false; };
   }, [load]);
 
-  const handleCreate = () => {
-    form.validateFields().then(async (values) => {
-      try {
-        await createHiringRequirement({
-          ...values,
-          targetStartDate: values.targetStartDate ? values.targetStartDate.format('YYYY-MM-DD') : null,
+  const buildPayload = (values, confirmDuplicate) => ({
+    jobPositionId: values.jobPositionId,
+    jobLevelId: values.jobLevelId || null,
+    headcount: values.quantity,
+    justification: values.justification,
+    neededBy: values.targetStartDate ? values.targetStartDate.format('YYYY-MM-DD') : null,
+    // Backend nhận danh sách skill theo TÊN, đối chiếu với dictionary (UC-49 BR-01)
+    skills: (values.skillIds || []).map((id) => ({
+      skillName: skillOptions.find((s) => s.id === id)?.name || '',
+    })),
+    confirmDuplicate,
+  });
+
+  const submitCreate = async (values, confirmDuplicate = false) => {
+    try {
+      await createHiringRequirement(buildPayload(values, confirmDuplicate));
+      message.success('Đã gửi yêu cầu tuyển dụng tới Director.');
+      setCreateOpen(false);
+      form.resetFields();
+      load();
+    } catch (err) {
+      // UC-49 AF-02: trùng yêu cầu PENDING cùng vị trí -> Backend trả 409, RM xác nhận gửi tiếp
+      if (err?.response?.status === 409 && !confirmDuplicate) {
+        Modal.confirm({
+          title: 'Đã có yêu cầu đang chờ cho vị trí này',
+          content: err?.response?.data?.message,
+          okText: 'Vẫn gửi yêu cầu',
+          cancelText: 'Xem lại',
+          onOk: () => submitCreate(values, true),
         });
-        message.success('Đã gửi yêu cầu tuyển dụng tới Director.');
-        setCreateOpen(false);
-        form.resetFields();
-        load();
-      } catch (err) {
-        message.error(err?.response?.data?.message || 'Không gửi được yêu cầu.');
+        return;
       }
-    });
+      message.error(err?.response?.data?.message || 'Không gửi được yêu cầu.');
+    }
+  };
+
+  const handleCreate = () => {
+    form.validateFields().then((values) => submitCreate(values));
   };
 
   const handleCancel = async (record) => {
     setCancelLoadingId(record.id);
     try {
-      await cancelHiringRequest(record.id);
+      await cancelHiringRequirement(record.id);
       message.success('Đã hủy yêu cầu tuyển dụng.');
       load();
     } catch (err) {
@@ -96,12 +113,14 @@ function HiringRequestsPage() {
   };
 
   const columns = [
-    { title: 'Team', dataIndex: 'teamName', key: 'teamName', render: (v) => v || '—' },
     { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', render: (v) => v || '—' },
     { title: 'Level', dataIndex: 'jobLevelName', key: 'jobLevelName', render: (v) => v || '—' },
-    { title: 'Skill mong muốn', dataIndex: 'skills', key: 'skills', render: (v) => v || '—' },
+    {
+      title: 'Skill yêu cầu', dataIndex: 'requiredSkillNames', key: 'requiredSkillNames',
+      render: (v) => v?.length ? v.map((s) => <Tag key={s}>{s}</Tag>) : '—',
+    },
     { title: 'SL', dataIndex: 'quantity', key: 'quantity', width: 60 },
-    { title: 'Lý do', dataIndex: 'justification', key: 'justification', ellipsis: true },
+    { title: 'Lý do', dataIndex: 'reason', key: 'reason', ellipsis: true },
     { title: 'Requested By', dataIndex: 'requestedByName', key: 'requestedByName', render: (v) => v || '—' },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status',
@@ -115,7 +134,7 @@ function HiringRequestsPage() {
           <Button type="text" size="small" icon={<HistoryOutlined />} onClick={() => openHistory(r)}>
             History
           </Button>
-          {['PENDING', 'SUBMITTED'].includes(r.status) && (
+          {r.status === 'PENDING' && (
             <Popconfirm
               title="Hủy yêu cầu tuyển dụng này?"
               onConfirm={() => handleCancel(r)}
@@ -149,13 +168,8 @@ function HiringRequestsPage() {
         okText="Gửi Director"
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="teamId" label="Team cần bổ sung">
-            <Select placeholder="Chọn team" allowClear>
-              {teams.map((t) => <Option key={t.id} value={t.id}>{t.name}</Option>)}
-            </Select>
-          </Form.Item>
-          <Form.Item name="jobPositionId" label="Vị trí cần tuyển">
-            <Select placeholder="Chọn vị trí" allowClear>
+          <Form.Item name="jobPositionId" label="Vị trí cần tuyển" rules={[{ required: true, message: 'Chọn vị trí' }]}>
+            <Select placeholder="Chọn vị trí">
               {positions.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}
             </Select>
           </Form.Item>
@@ -164,8 +178,10 @@ function HiringRequestsPage() {
               {levels.map((l) => <Option key={l.id} value={l.id}>{l.name}</Option>)}
             </Select>
           </Form.Item>
-          <Form.Item name="skills" label="Skill mong muốn">
-            <Input placeholder="VD: React, Spring Boot, SQL Server..." />
+          <Form.Item name="skillIds" label="Skill yêu cầu" rules={[{ required: true, message: 'Chọn ít nhất một kỹ năng' }]}>
+            <Select mode="multiple" placeholder="Chọn kỹ năng" showSearch optionFilterProp="children">
+              {skillOptions.map((s) => <Option key={s.id} value={s.id}>{s.name}</Option>)}
+            </Select>
           </Form.Item>
           <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, message: 'Nhập số lượng' }]} initialValue={1}>
             <InputNumber min={1} style={{ width: '100%' }} />
@@ -189,12 +205,11 @@ function HiringRequestsPage() {
       >
         {historyItem && (
           <Descriptions size="small" bordered column={1}>
-            <Descriptions.Item label="Team">{historyItem.teamName || '—'}</Descriptions.Item>
             <Descriptions.Item label="Vị trí">{historyItem.jobPositionName || '—'}</Descriptions.Item>
             <Descriptions.Item label="Level">{historyItem.jobLevelName || '—'}</Descriptions.Item>
-            <Descriptions.Item label="Skill mong muốn">{historyItem.skills || '—'}</Descriptions.Item>
+            <Descriptions.Item label="Skill yêu cầu">{historyItem.requiredSkillNames?.join(', ') || '—'}</Descriptions.Item>
             <Descriptions.Item label="Số lượng">{historyItem.quantity}</Descriptions.Item>
-            <Descriptions.Item label="Lý do">{historyItem.justification || '—'}</Descriptions.Item>
+            <Descriptions.Item label="Lý do"><span style={{ whiteSpace: 'pre-line' }}>{historyItem.reason || '—'}</span></Descriptions.Item>
             <Descriptions.Item label="Requested By">{historyItem.requestedByName || '—'}</Descriptions.Item>
             <Descriptions.Item label="Ngày gửi">{dayjs(historyItem.createdAt).format('DD/MM/YYYY HH:mm')}</Descriptions.Item>
             <Descriptions.Item label="Trạng thái">
@@ -202,10 +217,10 @@ function HiringRequestsPage() {
                 {HIRING_STATUS_LABEL[historyItem.status]?.text || historyItem.status}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="Ghi chú Director">{historyItem.directorDecisionNote || '—'}</Descriptions.Item>
-            {historyItem.reviewedAt && (
+            <Descriptions.Item label="Ghi chú Director">{historyItem.decisionReason || '—'}</Descriptions.Item>
+            {historyItem.decidedAt && (
               <Descriptions.Item label="Ngày Director duyệt">
-                {dayjs(historyItem.reviewedAt).format('DD/MM/YYYY HH:mm')}
+                {dayjs(historyItem.decidedAt).format('DD/MM/YYYY HH:mm')}
               </Descriptions.Item>
             )}
           </Descriptions>

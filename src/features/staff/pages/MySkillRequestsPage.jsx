@@ -1,36 +1,44 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Card, Table, Tag, Button, Modal, Form, Select, Input, DatePicker,
-  Space, message, Descriptions, Radio,
+  Card, Table, Tag, Button, Modal, Form, Select, Input,
+  message, Descriptions, Radio,
 } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
-import { getSkillsets } from '../../humanResource/services/hrStaffService';
+import { getSkillsets, getJobLevels } from '../../humanResource/services/hrStaffService';
 import {
-  listSkillRequests, createSkillRequest, confirmSchedule, SKILL_REQUEST_STATUS_LABEL,
+  listSkillRequests, createSkillRequest,
+  listEvaluationSchedules, respondEvaluationSchedule,
+  SKILL_REQUEST_STATUS_LABEL, SCHEDULE_STATUS_LABEL,
 } from '../../shared/services/skillRequestService';
 
 const { Option } = Select;
 
-// FT-03: Staff gửi yêu cầu cập nhật kỹ năng mới cho TL.
-// FT-19: Staff xác nhận đồng ý/không đồng ý lịch đánh giá TL gửi.
-// FT-18: Staff xem danh sách yêu cầu của chính mình.
+// UC-05: Staff gửi yêu cầu cập nhật kỹ năng (Backend kiểm tra trùng PENDING theo BR-01).
+// UC-42: Staff chấp nhận / từ chối lịch đánh giá TL gửi.
+// SCR-13: Staff xem danh sách yêu cầu của chính mình (Backend tự lọc theo role).
 function MySkillRequestsPage() {
   const [items, setItems] = useState([]);
+  const [schedules, setSchedules] = useState([]);
   const [skillsets, setSkillsets] = useState([]);
+  const [jobLevels, setJobLevels] = useState([]);
   const [loading, setLoading] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const [confirmTarget, setConfirmTarget] = useState(null);
+  const [respondTarget, setRespondTarget] = useState(null); // EvaluationScheduleDto
   const [form] = Form.useForm();
-  const [confirmForm] = Form.useForm();
+  const [respondForm] = Form.useForm();
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [reqRes, skillRes] = await Promise.all([listSkillRequests(), getSkillsets()]);
-      setItems(reqRes.data);
-      setSkillsets(skillRes.data.filter((s) => s.active !== false));
+      const [reqRes, schedRes, skillRes, levelRes] = await Promise.all([
+        listSkillRequests(), listEvaluationSchedules(), getSkillsets(), getJobLevels(),
+      ]);
+      setItems(reqRes);
+      setSchedules(schedRes);
+      setSkillsets((skillRes || []).filter((s) => s.active !== false));
+      setJobLevels(levelRes || []);
     } catch (err) {
       message.error(err?.response?.data?.message || 'Không tải được danh sách yêu cầu.');
     } finally {
@@ -40,11 +48,15 @@ function MySkillRequestsPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Lịch (mới nhất) gắn với 1 yêu cầu — chỉ để hiển thị, mọi rule ở Backend
+  const scheduleOf = (requestId) =>
+    schedules.find((s) => s.skillRequestId === requestId);
+
   const handleCreate = () => {
     form.validateFields().then(async (values) => {
       try {
         await createSkillRequest(values);
-        message.success('Đã gửi yêu cầu cập nhật kỹ năng tới Team Lead.');
+        message.success('Đã gửi yêu cầu cập nhật kỹ năng.');
         setCreateOpen(false);
         form.resetFields();
         load();
@@ -54,13 +66,18 @@ function MySkillRequestsPage() {
     });
   };
 
-  const handleConfirm = () => {
-    confirmForm.validateFields().then(async (values) => {
+  const handleRespond = () => {
+    respondForm.validateFields().then(async (values) => {
       try {
-        await confirmSchedule(confirmTarget.id, values);
-        message.success(values.agree ? 'Đã xác nhận lịch đánh giá.' : 'Đã từ chối lịch, chờ TL gửi lịch mới.');
-        setConfirmTarget(null);
-        confirmForm.resetFields();
+        await respondEvaluationSchedule(respondTarget.id, {
+          decision: values.decision,
+          reason: values.reason,
+        });
+        message.success(values.decision === 'ACCEPT'
+          ? 'Đã xác nhận lịch đánh giá.'
+          : 'Đã từ chối lịch, TL có thể gửi lịch mới.');
+        setRespondTarget(null);
+        respondForm.resetFields();
         load();
       } catch (err) {
         message.error(err?.response?.data?.message || 'Có lỗi xảy ra.');
@@ -69,24 +86,34 @@ function MySkillRequestsPage() {
   };
 
   const columns = [
-    { title: 'Kỹ năng', dataIndex: 'skillsetName', key: 'skillsetName' },
-    { title: 'Level mong muốn', dataIndex: 'requestedLevel', key: 'requestedLevel', render: (v) => v || '—' },
+    { title: 'Kỹ năng', dataIndex: 'skillName', key: 'skillName' },
+    { title: 'Level mong muốn', dataIndex: 'requestedLevelName', key: 'requestedLevelName', render: (v) => v || '—' },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status',
       render: (s) => <Tag color={SKILL_REQUEST_STATUS_LABEL[s]?.color}>{SKILL_REQUEST_STATUS_LABEL[s]?.text || s}</Tag>,
     },
     {
       title: 'Lịch đánh giá', key: 'schedule',
-      render: (_, r) => r.scheduleAt ? (
-        <span>{dayjs(r.scheduleAt).format('DD/MM/YYYY HH:mm')}{r.scheduleNote ? ` — ${r.scheduleNote}` : ''}</span>
-      ) : <span style={{ color: '#ccc' }}>—</span>,
+      render: (_, r) => {
+        const s = scheduleOf(r.id);
+        if (!s) return <span style={{ color: '#ccc' }}>—</span>;
+        return (
+          <span>
+            {dayjs(s.proposedTime).format('DD/MM/YYYY HH:mm')}{' '}
+            <Tag color={SCHEDULE_STATUS_LABEL[s.status]?.color}>{SCHEDULE_STATUS_LABEL[s.status]?.text || s.status}</Tag>
+          </span>
+        );
+      },
     },
     { title: 'Ngày gửi', dataIndex: 'createdAt', key: 'createdAt', render: (v) => dayjs(v).format('DD/MM/YYYY') },
     {
       title: 'Thao tác', key: 'action',
-      render: (_, r) => r.status === 'ScheduleProposed'
-        ? <Button size="small" type="primary" onClick={() => setConfirmTarget(r)}>Phản hồi lịch</Button>
-        : null,
+      render: (_, r) => {
+        const s = scheduleOf(r.id);
+        return s && s.status === 'PENDING'
+          ? <Button size="small" type="primary" onClick={() => setRespondTarget(s)}>Phản hồi lịch</Button>
+          : null;
+      },
     },
   ];
 
@@ -113,39 +140,48 @@ function MySkillRequestsPage() {
               {skillsets.map((s) => <Option key={s.id} value={s.id}>{s.name}</Option>)}
             </Select>
           </Form.Item>
-          <Form.Item name="requestedLevel" label="Level mong muốn">
-            <Input placeholder="Vd: Junior / Mid / Senior" />
+          <Form.Item name="requestedLevelId" label="Level mong muốn (nếu xin nâng level)">
+            <Select placeholder="Chọn level" allowClear>
+              {jobLevels.map((l) => <Option key={l.id} value={l.id}>{l.name}</Option>)}
+            </Select>
           </Form.Item>
-          <Form.Item name="staffNote" label="Ghi chú">
+          <Form.Item
+            name="justification" label="Lý do"
+            rules={[{ required: true, message: 'Nhập lý do' }, { max: 500, message: 'Tối đa 500 ký tự' }]}
+          >
             <Input.TextArea rows={3} placeholder="Lý do / kinh nghiệm liên quan..." />
+          </Form.Item>
+          <Form.Item name="evidence" label="Bằng chứng (link chứng chỉ, dự án...)" rules={[{ max: 255, message: 'Tối đa 255 ký tự' }]}>
+            <Input placeholder="https://..." />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
         title="Phản hồi lịch đánh giá"
-        open={!!confirmTarget}
-        onOk={handleConfirm}
-        onCancel={() => { setConfirmTarget(null); confirmForm.resetFields(); }}
+        open={!!respondTarget}
+        onOk={handleRespond}
+        onCancel={() => { setRespondTarget(null); respondForm.resetFields(); }}
         okText="Xác nhận"
       >
-        {confirmTarget && (
+        {respondTarget && (
           <>
             <Descriptions column={1} size="small" style={{ marginBottom: 16 }}>
-              <Descriptions.Item label="Kỹ năng">{confirmTarget.skillsetName}</Descriptions.Item>
+              <Descriptions.Item label="Kỹ năng">{respondTarget.skillName || '—'}</Descriptions.Item>
               <Descriptions.Item label="Thời gian">
-                {dayjs(confirmTarget.scheduleAt).format('DD/MM/YYYY HH:mm')}
+                {dayjs(respondTarget.proposedTime).format('DD/MM/YYYY HH:mm')}
               </Descriptions.Item>
-              <Descriptions.Item label="Ghi chú TL">{confirmTarget.scheduleNote || '—'}</Descriptions.Item>
+              <Descriptions.Item label="Phạm vi đánh giá">{respondTarget.scope || '—'}</Descriptions.Item>
+              <Descriptions.Item label="Team Lead">{respondTarget.teamLeadName || '—'}</Descriptions.Item>
             </Descriptions>
-            <Form form={confirmForm} layout="vertical" initialValues={{ agree: true }}>
-              <Form.Item name="agree" label="Bạn có đồng ý với lịch này không?">
+            <Form form={respondForm} layout="vertical" initialValues={{ decision: 'ACCEPT' }}>
+              <Form.Item name="decision" label="Bạn có đồng ý với lịch này không?">
                 <Radio.Group>
-                  <Radio value>Đồng ý</Radio>
-                  <Radio value={false}>Không đồng ý</Radio>
+                  <Radio value="ACCEPT">Đồng ý</Radio>
+                  <Radio value="DECLINE">Không đồng ý</Radio>
                 </Radio.Group>
               </Form.Item>
-              <Form.Item name="note" label="Ghi chú (nếu không đồng ý)">
+              <Form.Item name="reason" label="Lý do (nếu không đồng ý)" rules={[{ max: 300, message: 'Tối đa 300 ký tự' }]}>
                 <Input.TextArea rows={2} />
               </Form.Item>
             </Form>

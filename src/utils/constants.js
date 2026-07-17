@@ -27,3 +27,9 @@ export const ROLE_LABELS = {
   TEAM_LEAD:        'Team Lead',
   STAFF:            'Staff',
 };
+// Danh sách vai trò hệ thống HR được phép gán khi tạo/sửa nhân viên (SCR-06/07).
+// Chỉ dùng cho hiển thị dropdown — Backend xác thực role thật qua RoleRepository.
+export const VALID_SYSTEM_ROLES = ['STAFF', 'TEAM_LEAD', 'PROJECT_MANAGER', 'RESOURCE_MANAGER', 'HR'];
+
+// Nhãn hiển thị loại hợp đồng (ánh xạ sang giá trị DB trong hrStaffService).
+export const VALID_CONTRACT_TYPES = ['Full-time', 'Part-time', 'Internship', 'Contractor'];

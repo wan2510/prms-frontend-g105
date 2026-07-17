@@ -1,34 +1,38 @@
 import { useState } from 'react';
-import { Modal, Button, Upload, Table, Tag, Alert, Space, Steps, Empty, message } from 'antd';
+import { Modal, Button, Upload, Table, Tag, Alert, Space, Steps, Statistic, Row, Col, message } from 'antd';
 import {
   DownloadOutlined, InboxOutlined, FileExcelOutlined,
-  CheckCircleOutlined, CloseCircleOutlined,
 } from '@ant-design/icons';
 import {
-  downloadStaffTemplate,
-  parseStaffExcelFile,
-  validateStaffRow,
-} from '../utils/staffExcelTemplate';
+  downloadImportTemplate, importStaff, saveBlob,
+} from '../services/hrStaffService';
 
 const { Dragger } = Upload;
 
-const STATUS_TAG = {
-  valid:     <Tag icon={<CheckCircleOutlined />} color="success">Hợp lệ</Tag>,
-  duplicate: <Tag color="warning">Trùng lặp</Tag>,
-  error:     <Tag icon={<CloseCircleOutlined />} color="error">Lỗi</Tag>,
-};
-
-function ImportExcelModal({ open, onClose, existingEmployees, onImport }) {
-  const [step, setStep] = useState(0); // 0: upload, 1: preview
-  const [parsing, setParsing] = useState(false);
-  const [fileName, setFileName] = useState('');
-  const [rows, setRows] = useState([]); // { ...parsedRow, status, errors }
+/**
+ * UC-14 (Import List Staff) — thin client.
+ *
+ * Toàn bộ parse/validate/duplicate-check/dictionary-check nằm ở Backend:
+ *   1. Tải template:            GET  /hr/staff/import/template
+ *   2. Upload file gốc (preview): POST /hr/staff/import?dryRun=true  (multipart)
+ *   3. Backend trả preview + lỗi từng dòng + thống kê -> FE chỉ hiển thị
+ *   4. Người dùng xác nhận:      POST /hr/staff/import?dryRun=false
+ *
+ * FE không còn chứa bất kỳ business rule import nào.
+ */
+function ImportExcelModal({ open, onClose, onImported }) {
+  const [step, setStep] = useState(0); // 0: upload, 1: preview, 2: done
+  const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null); // StaffImportResultDto (dryRun)
+  const [result, setResult] = useState(null);   // StaffImportResultDto (confirmed)
 
   const reset = () => {
     setStep(0);
-    setParsing(false);
-    setFileName('');
-    setRows([]);
+    setBusy(false);
+    setFile(null);
+    setPreview(null);
+    setResult(null);
   };
 
   const handleClose = () => {
@@ -36,86 +40,117 @@ function ImportExcelModal({ open, onClose, existingEmployees, onImport }) {
     onClose();
   };
 
-  const handleFile = async (file) => {
-    setParsing(true);
-    setFileName(file.name);
+  const handleDownloadTemplate = async () => {
     try {
-      const parsed = await parseStaffExcelFile(file);
-      if (parsed.length === 0) {
-        message.warning('File không có dữ liệu nào ở các dòng bên dưới tiêu đề.');
-        setParsing(false);
-        return false;
-      }
-      const validated = parsed.map((row) => {
-        const { status, errors } = validateStaffRow(row, existingEmployees);
-        return { ...row, status, errors };
-      });
-      setRows(validated);
+      const blob = await downloadImportTemplate();
+      saveBlob(blob, 'staff-import-template.csv');
+    } catch {
+      message.error('Không tải được file mẫu từ hệ thống.');
+    }
+  };
+
+  // Bước preview: Backend validate toàn bộ, KHÔNG lưu gì (dryRun=true)
+  const handleFile = async (selected) => {
+    setBusy(true);
+    try {
+      const res = await importStaff(selected, true);
+      setFile(selected);
+      setPreview(res);
       setStep(1);
     } catch (err) {
-      message.error(err.message || 'Không đọc được file Excel.');
+      message.error(err?.response?.data?.message || 'File không hợp lệ. Vui lòng dùng đúng file mẫu.');
     } finally {
-      setParsing(false);
+      setBusy(false);
     }
-    return false; // ngăn antd Upload tự động gửi request lên server
+    return false; // chặn antd Upload tự gửi request riêng
   };
 
-  const validCount = rows.filter((r) => r.status === 'valid').length;
-  const duplicateCount = rows.filter((r) => r.status === 'duplicate').length;
-  const errorCount = rows.filter((r) => r.status === 'error').length;
-
-  const handleConfirmImport = () => {
-    const validRows = rows.filter((r) => r.status === 'valid');
-    onImport(validRows);
-    message.success(`Đã import ${validRows.length} nhân viên vào hệ thống.`);
-    handleClose();
+  // Bước xác nhận: Backend lưu các dòng hợp lệ (dryRun=false, per-row atomic)
+  const handleConfirmImport = async () => {
+    setBusy(true);
+    try {
+      const res = await importStaff(file, false);
+      setResult(res);
+      setStep(2);
+      onImported?.();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Import thất bại, vui lòng thử lại.');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const previewColumns = [
-    { title: 'Dòng', dataIndex: 'rowIndex', width: 60 },
-    { title: 'Họ và tên', dataIndex: 'fullName', width: 150 },
-    { title: 'Email', dataIndex: 'email', width: 180 },
-    { title: 'Username', dataIndex: 'username', width: 120 },
-    { title: 'Team', dataIndex: 'team', width: 110 },
-    { title: 'Vai trò HT', dataIndex: 'systemRole', width: 110 },
+  const errorColumns = [
+    { title: 'Dòng', dataIndex: 'row', width: 70 },
+    { title: 'Mã NV', dataIndex: 'employeeCode', width: 110, render: (v) => v || '—' },
     {
-      title: 'Trạng thái', dataIndex: 'status', width: 110,
-      render: (s) => STATUS_TAG[s],
-    },
-    {
-      title: 'Ghi chú', dataIndex: 'errors', width: 220,
-      render: (errs) => errs?.length ? (
-        <span style={{ color: '#ff4d4f', fontSize: 12 }}>{errs.join('; ')}</span>
-      ) : '—',
+      title: 'Lỗi (Backend trả về)', dataIndex: 'error',
+      render: (v) => <span style={{ color: '#ff4d4f', fontSize: 12 }}>{v}</span>,
     },
   ];
 
+  const renderStats = (data, isPreview) => (
+    <>
+      <Row gutter={16} style={{ marginBottom: 12 }}>
+        <Col span={6}><Statistic title="Tổng dòng" value={data.totalRows} /></Col>
+        <Col span={6}><Statistic title={isPreview ? 'Sẽ tạo mới' : 'Đã tạo mới'} value={data.createdCount} valueStyle={{ color: '#52c41a' }} /></Col>
+        <Col span={6}><Statistic title={isPreview ? 'Sẽ cập nhật' : 'Đã cập nhật'} value={data.updatedCount} valueStyle={{ color: '#1677ff' }} /></Col>
+        <Col span={6}><Statistic title={isPreview ? 'Dòng lỗi (bỏ qua)' : 'Dòng lỗi (đã bỏ qua)'} value={data.failedCount} valueStyle={{ color: data.failedCount ? '#ff4d4f' : undefined }} /></Col>
+      </Row>
+      {data.failedCount > 0 && (
+        <>
+          <Alert
+            style={{ marginBottom: 12 }}
+            type="warning"
+            showIcon
+            message={isPreview
+              ? 'Các dòng lỗi sẽ bị bỏ qua khi xác nhận import'
+              : 'Các dòng lỗi đã bị bỏ qua'}
+            description="Sửa các dòng bên dưới trong file Excel/CSV rồi import lại nếu cần bổ sung."
+          />
+          <Table
+            dataSource={data.errors}
+            columns={errorColumns}
+            rowKey="row"
+            size="small"
+            pagination={{ pageSize: 8 }}
+            scroll={{ y: 260 }}
+          />
+        </>
+      )}
+    </>
+  );
+
+  const okRows = preview ? preview.createdCount + preview.updatedCount : 0;
+
   return (
     <Modal
-      title={<><FileExcelOutlined style={{ color: '#13c2c2', marginRight: 8 }} />Import nhân viên từ Excel</>}
+      title={<><FileExcelOutlined style={{ color: '#13c2c2', marginRight: 8 }} />Import nhân viên từ Excel/CSV</>}
       open={open}
       onCancel={handleClose}
-      width={step === 1 ? 900 : 560}
+      width={step === 0 ? 560 : 800}
       footer={
         step === 0
           ? [<Button key="cancel" onClick={handleClose}>Đóng</Button>]
-          : [
-              <Button key="back" onClick={reset}>Chọn lại file</Button>,
-              <Button key="cancel" onClick={handleClose}>Hủy</Button>,
-              <Button
-                key="confirm" type="primary" disabled={validCount === 0}
-                onClick={handleConfirmImport}
-              >
-                Xác nhận Import ({validCount} bản ghi hợp lệ)
-              </Button>,
-            ]
+          : step === 1
+            ? [
+                <Button key="back" onClick={reset} disabled={busy}>Chọn lại file</Button>,
+                <Button key="cancel" onClick={handleClose} disabled={busy}>Hủy</Button>,
+                <Button
+                  key="confirm" type="primary" loading={busy} disabled={okRows === 0}
+                  onClick={handleConfirmImport}
+                >
+                  Xác nhận Import ({okRows} dòng hợp lệ)
+                </Button>,
+              ]
+            : [<Button key="done" type="primary" onClick={handleClose}>Đóng</Button>]
       }
       destroyOnClose
     >
       <Steps
         size="small"
         current={step}
-        items={[{ title: 'Tải file' }, { title: 'Kiểm tra & Import' }]}
+        items={[{ title: 'Tải file' }, { title: 'Kiểm tra (Backend)' }, { title: 'Kết quả' }]}
         style={{ marginBottom: 20 }}
       />
 
@@ -125,67 +160,51 @@ function ImportExcelModal({ open, onClose, existingEmployees, onImport }) {
             type="info"
             showIcon
             message="Quy trình import"
-            description="Tải file mẫu → điền thông tin nhân viên theo đúng định dạng → upload lại file đã điền để hệ thống kiểm tra và import."
+            description="Tải file mẫu → điền thông tin nhân viên → upload lại. Hệ thống (Backend) sẽ kiểm tra toàn bộ dữ liệu và hiển thị kết quả trước khi bạn xác nhận."
           />
-          <Button icon={<DownloadOutlined />} onClick={downloadStaffTemplate} block>
-            Tải mẫu Excel (Download Template)
+          <Button icon={<DownloadOutlined />} onClick={handleDownloadTemplate} block>
+            Tải mẫu import (từ hệ thống)
           </Button>
           <Dragger
-            accept=".xlsx,.xls"
+            accept=".xlsx,.csv"
             multiple={false}
             showUploadList={false}
             beforeUpload={handleFile}
-            disabled={parsing}
+            disabled={busy}
           >
             <p className="ant-upload-drag-icon"><InboxOutlined /></p>
             <p className="ant-upload-text">
-              {parsing ? 'Đang xử lý file...' : 'Kéo thả file Excel vào đây, hoặc bấm để chọn file'}
+              {busy ? 'Đang gửi file lên hệ thống kiểm tra...' : 'Kéo thả file vào đây, hoặc bấm để chọn file'}
             </p>
             <p className="ant-upload-hint" style={{ fontSize: 12, color: '#999' }}>
-              Chỉ chấp nhận file .xlsx / .xls theo đúng mẫu đã tải ở trên
+              Chấp nhận .xlsx / .csv theo đúng file mẫu
             </p>
           </Dragger>
         </Space>
       )}
 
-      {step === 1 && (
+      {step === 1 && preview && (
         <>
           <Space style={{ marginBottom: 12 }} wrap>
-            <Tag color="default">{fileName}</Tag>
-            <Tag color="success">{validCount} hợp lệ</Tag>
-            <Tag color="warning">{duplicateCount} trùng lặp</Tag>
-            <Tag color="error">{errorCount} lỗi</Tag>
+            <Tag color="default">{file?.name}</Tag>
+            <Tag color="processing">Kết quả kiểm tra từ Backend — chưa có dữ liệu nào được lưu</Tag>
           </Space>
-
-          {(duplicateCount > 0 || errorCount > 0) && (
-            <Alert
-              style={{ marginBottom: 12 }}
-              type="warning"
-              showIcon
-              message="Một số dòng sẽ không được import"
-              description="Dòng 'Trùng lặp' (cùng họ tên + team với nhân viên có sẵn) và dòng 'Lỗi' sẽ bị bỏ qua. Sửa lại trong file Excel và import lại nếu cần thêm các dòng này."
-            />
-          )}
-
-          {rows.length === 0 ? (
-            <Empty description="Không có dữ liệu" />
-          ) : (
-            <Table
-              dataSource={rows}
-              columns={previewColumns}
-              rowKey="rowIndex"
-              size="small"
-              scroll={{ x: 900, y: 320 }}
-              pagination={{ pageSize: 10 }}
-              rowClassName={(r) => r.status !== 'valid' ? 'import-row-flagged' : ''}
-            />
-          )}
+          {renderStats(preview, true)}
         </>
       )}
 
-      <style>{`
-        .import-row-flagged td { background: #fffbe6; }
-      `}</style>
+      {step === 2 && result && (
+        <>
+          <Alert
+            style={{ marginBottom: 12 }}
+            type={result.failedCount === 0 ? 'success' : 'warning'}
+            showIcon
+            message={`Import hoàn tất: ${result.createdCount} tạo mới, ${result.updatedCount} cập nhật${result.failedCount ? `, ${result.failedCount} dòng bị bỏ qua` : ''}.`}
+            description="Tài khoản mới được tạo với mật khẩu tạm sinh ngẫu nhiên — dùng chức năng “Xuất tài khoản nhân viên mới” để bàn giao danh sách."
+          />
+          {renderStats(result, false)}
+        </>
+      )}
     </Modal>
   );
 }

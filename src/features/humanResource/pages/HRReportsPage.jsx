@@ -4,9 +4,8 @@ import {
 } from 'antd';
 import { DownloadOutlined, FileSearchOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import * as XLSX from 'xlsx';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
-import axiosClient from '../../../services/axiosClient';
+import { getHrReport, exportHrReport, saveBlob } from '../services/hrStaffService';
 
 const { RangePicker } = DatePicker;
 
@@ -24,10 +23,8 @@ function HRReportsPage() {
     }
     setLoading(true);
     try {
-      const res = await axiosClient.get('/hr/reports', {
-        params: { from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD') },
-      });
-      setReport(res.data);
+      const res = await getHrReport(range[0].format('YYYY-MM-DD'), range[1].format('YYYY-MM-DD'));
+      setReport(res);
     } catch (err) {
       message.error(err?.response?.data?.message || 'Không tạo được báo cáo.');
     } finally {
@@ -35,34 +32,15 @@ function HRReportsPage() {
     }
   };
 
-  const handleExport = () => {
+  // UC-40 step 5 — file Excel do Backend sinh (GET /hr/reports/export), FE chỉ tải Blob.
+  const handleExport = async () => {
     if (!report) return;
-    const wb = XLSX.utils.book_new();
-
-    const summarySheet = XLSX.utils.json_to_sheet([
-      { 'Chỉ số': 'Từ ngày', 'Giá trị': report.fromDate },
-      { 'Chỉ số': 'Đến ngày', 'Giá trị': report.toDate },
-      { 'Chỉ số': 'Số nhân viên mới', 'Giá trị': report.newHiresCount },
-      { 'Chỉ số': 'Số nhân viên nghỉ việc', 'Giá trị': report.resignationsCount },
-      ...Object.entries(report.recruitmentByStatus || {}).map(([status, count]) => (
-        { 'Chỉ số': `Yêu cầu tuyển dụng - ${status}`, 'Giá trị': count }
-      )),
-      { 'Chỉ số': 'Đào tạo', 'Giá trị': report.trainingNote },
-    ]);
-    XLSX.utils.book_append_sheet(wb, summarySheet, 'Tong_Quan');
-
-    if (report.newHires?.length) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
-        report.newHires.map((h) => ({ 'Họ tên': h.fullName, 'Team': h.team || '', 'Ngày bắt đầu': h.date }))
-      ), 'Nhan_Vien_Moi');
+    try {
+      const blob = await exportHrReport(report.fromDate, report.toDate);
+      saveBlob(blob, `HR_Report_${report.fromDate}_${report.toDate}.xlsx`);
+    } catch {
+      message.error('Xuất file thất bại, vui lòng thử lại.');
     }
-    if (report.resignations?.length) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
-        report.resignations.map((h) => ({ 'Họ tên': h.fullName, 'Team': h.team || '', 'Ngày kết thúc': h.date }))
-      ), 'Nghi_Viec');
-    }
-
-    XLSX.writeFile(wb, `HR_Report_${report.fromDate}_${report.toDate}.xlsx`);
   };
 
   const changeColumns = (dateLabel) => [

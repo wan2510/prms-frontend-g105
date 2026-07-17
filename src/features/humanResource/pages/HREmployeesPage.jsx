@@ -10,14 +10,11 @@ import {
   TeamOutlined, FileExcelOutlined, DownloadOutlined, InfoCircleOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import * as XLSX from 'xlsx';
 import ImportExcelModal from '../components/ImportExcelModal';
-import {
-  VALID_SYSTEM_ROLES, VALID_CONTRACT_TYPES,
-} from '../utils/staffExcelTemplate';
+import { VALID_SYSTEM_ROLES, VALID_CONTRACT_TYPES } from '../../../utils/constants';
 import {
   getStaffList, getTeamOptions, createStaff, updateStaff, toggleStaffStatus,
-  toDbContractType, toFeContractType,
+  toDbContractType, toFeContractType, exportNewStaff, saveBlob,
   getJobLevels, getJobPositions, getSkillsets,
 } from '../services/hrStaffService';
 
@@ -39,9 +36,11 @@ const ROLE_COLORS = {
 function fromDto(dto) {
   return {
     id: dto.id,
+    employeeCode: dto.employeeCode || '',
     fullName: dto.fullName,
     email: dto.email,
     username: dto.username,
+    phone: dto.phone || '',
     team: dto.team,
     teamId: dto.teamId,
     contractType: toFeContractType(dto.contractType),
@@ -135,16 +134,19 @@ function HREmployeesPage() {
   const handleSave = () => {
     form.validateFields().then(async (values) => {
       const payload = {
+        // UC-01 BR-01: Employee Code bắt buộc & duy nhất (Backend kiểm tra trùng)
+        employeeCode: values.employeeCode,
         fullName: values.fullName,
         email: values.email,
+        phone: values.phone || null,
         systemRole: values.systemRole,
         contractType: toDbContractType(values.contractType),
         teamId: values.teamId || null,
         startDate: values.startDate ? values.startDate.format(API_DATE_FORMAT) : null,
         endDate:   values.endDate   ? values.endDate.format(API_DATE_FORMAT)   : null,
-        // FT-01 completion (BUG-018/019)
-        jobLevelId: values.jobLevelId || null,
-        jobPositionId: values.jobPositionId || null,
+        // UC-01 BR-02: bắt buộc 1 JobLevel + 1 JobPosition + >=1 Skillset
+        jobLevelId: values.jobLevelId,
+        jobPositionId: values.jobPositionId,
         department: values.department || null,
         skillIds: values.skillIds || [],
       };
@@ -152,11 +154,25 @@ function HREmployeesPage() {
       setSaving(true);
       try {
         if (modalMode === 'add') {
-          await createStaff({ ...payload, username: values.username });
-          message.success(
-            `Đã tạo nhân viên "${payload.fullName}" và tài khoản "${values.username}". ` +
-            'Mật khẩu tạm thời đã được sinh ngẫu nhiên — vui lòng cấp cho nhân viên qua kênh nội bộ (không hiển thị trên hệ thống vì lý do bảo mật).'
-          );
+          const created = await createStaff({ ...payload, username: values.username });
+          // Backend trả mật khẩu tạm DUY NHẤT MỘT LẦN trong response tạo mới
+          Modal.success({
+            title: `Đã tạo nhân viên "${payload.fullName}"`,
+            content: (
+              <div>
+                <p>Tài khoản: <b style={{ fontFamily: 'monospace' }}>{values.username}</b></p>
+                <p>
+                  Mật khẩu tạm thời:{' '}
+                  <b style={{ fontFamily: 'monospace', fontSize: 16 }}>
+                    {created?.temporaryPassword || '(không nhận được — dùng chức năng reset mật khẩu)'}
+                  </b>
+                </p>
+                <p style={{ color: '#888', fontSize: 12 }}>
+                  Mật khẩu chỉ hiển thị một lần — hãy bàn giao cho nhân viên qua kênh nội bộ ngay.
+                </p>
+              </div>
+            ),
+          });
         } else {
           await updateStaff(selected.id, payload);
           message.success('Cập nhật thông tin nhân viên thành công!');
@@ -186,77 +202,43 @@ function HREmployeesPage() {
     }
   };
 
-  // ── Handler: Import Excel ───────────────────────────────────────
-  // Backend hiện chưa có endpoint import hàng loạt riêng -> gọi tuần tự API create có sẵn,
-  // báo cáo lại số dòng thành công/thất bại (không đổi hợp đồng API tạo mới).
-  // "Vị trí công việc" / "Skill Level" trong file Excel là text tự do -> đối chiếu (không phân
-  // biệt hoa/thường) với danh mục JobPosition/JobLevel thật để lấy ID; không khớp thì bỏ qua
-  // (không chặn import, HR có thể vào sửa tay sau).
-  const handleImportRows = async (validRows) => {
-    let success = 0, failed = 0;
-    for (const row of validRows) {
-      try {
-        const team = teamOptions.find((t) => t.name === row.team);
-        const position = jobPositions.find(
-          (p) => p.name.toLowerCase() === row.jobTitle.toLowerCase() || p.code.toLowerCase() === row.jobTitle.toLowerCase()
-        );
-        const level = jobLevels.find(
-          (l) => l.name.toLowerCase() === row.skillLevel.toLowerCase() || l.code.toLowerCase() === row.skillLevel.toLowerCase()
-        );
-        await createStaff({
-          fullName: row.fullName,
-          email: row.email,
-          username: row.username,
-          systemRole: VALID_SYSTEM_ROLES.includes(row.systemRole) ? row.systemRole : 'STAFF',
-          contractType: toDbContractType(row.contractType),
-          teamId: team ? team.id : null,
-          jobPositionId: position ? position.id : null,
-          jobLevelId: level ? level.id : null,
-          startDate: row.startDate ? dayjs(row.startDate, DATE_FORMAT).format(API_DATE_FORMAT) : null,
-          endDate: row.endDate ? dayjs(row.endDate, DATE_FORMAT).format(API_DATE_FORMAT) : null,
-        });
-        success++;
-      } catch {
-        failed++;
-      }
-    }
-    message[failed === 0 ? 'success' : 'warning'](
-      `Import hoàn tất: ${success} thành công${failed ? `, ${failed} thất bại (trùng email/username hoặc thiếu dữ liệu)` : ''}.`
-    );
-    loadData();
-  };
+  // ── Handler: Export (UC-13) ─────────────────────────────────────
+  // File được sinh HOÀN TOÀN ở Backend (GET /hr/staff/export) — FE chỉ tải Blob.
+  // UC-13: xuất danh sách TÀI KHOẢN NHÂN VIÊN MỚI theo khoảng ngày tạo tài khoản.
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportRange, setExportRange] = useState([dayjs().subtract(30, 'day'), dayjs()]);
+  const [exporting, setExporting] = useState(false);
 
-  // ── Handler: Export Excel ───────────────────────────────
-  const handleExport = () => {
-    if (filtered.length === 0) {
-      message.warning('Không có dữ liệu để xuất (kiểm tra lại bộ lọc).');
+  const handleExport = async () => {
+    if (!exportRange || exportRange.length !== 2) {
+      message.warning('Chọn khoảng thời gian tạo tài khoản.');
       return;
     }
-    const rows = filtered.map((e) => ({
-      'Họ và tên': e.fullName,
-      'Username': e.username,
-      'Email': e.email,
-      'Team': e.team || '',
-      'Vị trí công việc': e.jobPositionName || '',
-      'Level': e.jobLevelName || '',
-      'Bộ phận': e.department || '',
-      'Kỹ năng': (e.skillNames || []).join(', '),
-      'Loại hợp đồng': e.contractType || '',
-      'Vai trò hệ thống': e.systemRole || '',
-      'Ngày bắt đầu': e.startDate || '',
-      'Ngày kết thúc': e.endDate || '',
-      'Trạng thái': e.status === 'active' ? 'Active' : 'Inactive',
-    }));
-    const ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = Object.keys(rows[0] || {}).map(() => ({ wch: 20 }));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Nhan_Vien');
-    XLSX.writeFile(wb, `PRMS_Danh_Sach_Nhan_Vien_${dayjs().format('YYYYMMDD')}.xlsx`);
+    const from = exportRange[0].format(API_DATE_FORMAT);
+    const to = exportRange[1].format(API_DATE_FORMAT);
+    setExporting(true);
+    try {
+      const blob = await exportNewStaff(from, to, 'xlsx');
+      saveBlob(blob, `new-staff-accounts_${from}_${to}.xlsx`);
+      setExportOpen(false);
+    } catch (err) {
+      if (err?.response?.status === 404) {
+        message.warning('Không có tài khoản nhân viên mới nào trong khoảng thời gian đã chọn.');
+      } else {
+        message.error('Xuất file thất bại, vui lòng thử lại.');
+      }
+    } finally {
+      setExporting(false);
+    }
   };
 
   // ── Columns ───────────────────────────────────────────────────
   const columns = [
     { title: 'STT', width: 50, render: (_, __, i) => i + 1 },
+    {
+      title: 'Mã NV', dataIndex: 'employeeCode', key: 'employeeCode', width: 100,
+      render: (v) => v ? <span style={{ fontFamily: 'monospace' }}>{v}</span> : <span style={{ color: '#ccc' }}>—</span>,
+    },
     { title: 'Họ và tên', dataIndex: 'fullName', key: 'fullName', width: 160 },
     {
       title: 'Username', dataIndex: 'username', key: 'username', width: 110,
@@ -366,8 +348,8 @@ function HREmployeesPage() {
             </Select>
           </Space>
           <Space>
-            <Button icon={<DownloadOutlined />} onClick={handleExport}>
-              Xuất Excel
+            <Button icon={<DownloadOutlined />} onClick={() => setExportOpen(true)}>
+              Xuất tài khoản NV mới
             </Button>
             <Button icon={<FileExcelOutlined />} onClick={() => setImportOpen(true)}>
               Import Excel
@@ -408,6 +390,21 @@ function HREmployeesPage() {
         <Form form={form} layout="vertical" style={{ marginTop: 8 }}>
           <Row gutter={16}>
             <Col span={12}>
+              <Form.Item
+                name="employeeCode" label="Mã nhân viên"
+                rules={[{ required: true, message: 'Vui lòng nhập mã nhân viên' }, { max: 20, message: 'Tối đa 20 ký tự' }]}
+              >
+                <Input placeholder="EMP-001" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="phone" label="Số điện thoại" rules={[{ max: 20, message: 'Tối đa 20 ký tự' }]}>
+                <Input placeholder="0900000000" />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
               <Form.Item name="fullName" label="Họ và tên" rules={[{ required: true, message: 'Vui lòng nhập họ tên' }]}>
                 <Input placeholder="Nguyen Van A" />
               </Form.Item>
@@ -436,8 +433,8 @@ function HREmployeesPage() {
           </Row>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="jobPositionId" label="Vị trí công việc">
-                <Select placeholder="Chọn vị trí công việc" allowClear showSearch optionFilterProp="children">
+              <Form.Item name="jobPositionId" label="Vị trí công việc" rules={[{ required: true, message: 'Vui lòng chọn vị trí công việc' }]}>
+                <Select placeholder="Chọn vị trí công việc" showSearch optionFilterProp="children">
                   {jobPositions.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}
                 </Select>
               </Form.Item>
@@ -452,15 +449,15 @@ function HREmployeesPage() {
           </Row>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="jobLevelId" label="Level">
-                <Select placeholder="Chọn level" allowClear>
+              <Form.Item name="jobLevelId" label="Level" rules={[{ required: true, message: 'Vui lòng chọn level' }]}>
+                <Select placeholder="Chọn level">
                   {jobLevels.map((l) => <Option key={l.id} value={l.id}>{l.name}</Option>)}
                 </Select>
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="contractType" label="Loại hợp đồng">
-                <Select placeholder="Chọn loại hợp đồng" allowClear>
+              <Form.Item name="contractType" label="Loại hợp đồng" rules={[{ required: true, message: 'Vui lòng chọn loại hợp đồng' }]}>
+                <Select placeholder="Chọn loại hợp đồng">
                   {VALID_CONTRACT_TYPES.map((c) => <Option key={c} value={c}>{c}</Option>)}
                 </Select>
               </Form.Item>
@@ -473,8 +470,8 @@ function HREmployeesPage() {
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="skillIds" label="Kỹ năng">
-                <Select mode="multiple" placeholder="Chọn kỹ năng" allowClear showSearch optionFilterProp="children">
+              <Form.Item name="skillIds" label="Kỹ năng" rules={[{ required: true, message: 'Chọn ít nhất một kỹ năng' }]}>
+                <Select mode="multiple" placeholder="Chọn kỹ năng" showSearch optionFilterProp="children">
                   {skillsets.map((s) => <Option key={s.id} value={s.id}>{s.name}</Option>)}
                 </Select>
               </Form.Item>
@@ -495,19 +492,41 @@ function HREmployeesPage() {
           {modalMode === 'add' && (
             <p style={{ color: '#888', fontSize: 13, marginTop: -8 }}>
               <InfoCircleOutlined style={{ marginRight: 4 }} />
-              Hệ thống sẽ tự sinh một mật khẩu tạm thời ngẫu nhiên cho tài khoản mới — vui lòng cấp cho nhân viên qua kênh nội bộ (email/trực tiếp), hệ thống không hiển thị lại mật khẩu vì lý do bảo mật.
+              Hệ thống sẽ tự sinh một mật khẩu tạm thời ngẫu nhiên cho tài khoản mới và hiển thị DUY NHẤT MỘT LẦN sau khi tạo — hãy bàn giao cho nhân viên qua kênh nội bộ ngay.
             </p>
           )}
         </Form>
       </Modal>
 
-      {/* Modal Import Excel */}
+      {/* Modal Import Excel — toàn bộ parse/validate ở Backend (UC-14) */}
       <ImportExcelModal
         open={importOpen}
         onClose={() => setImportOpen(false)}
-        existingEmployees={employees}
-        onImport={handleImportRows}
+        onImported={loadData}
       />
+
+      {/* Modal Export tài khoản NV mới (UC-13) — file sinh ở Backend */}
+      <Modal
+        title="Xuất danh sách tài khoản nhân viên mới"
+        open={exportOpen}
+        onOk={handleExport}
+        confirmLoading={exporting}
+        onCancel={() => setExportOpen(false)}
+        okText="Tải file Excel"
+        cancelText="Hủy"
+        width={440}
+      >
+        <p style={{ color: '#888', fontSize: 13 }}>
+          Xuất các tài khoản được tạo trong khoảng thời gian dưới đây (mã NV, họ tên,
+          username, email, level, vị trí, trạng thái tài khoản). File do hệ thống sinh.
+        </p>
+        <DatePicker.RangePicker
+          value={exportRange}
+          onChange={setExportRange}
+          format={DATE_FORMAT}
+          style={{ width: '100%' }}
+        />
+      </Modal>
 
       <style>{`
         .row-inactive td { opacity: 0.45; }
