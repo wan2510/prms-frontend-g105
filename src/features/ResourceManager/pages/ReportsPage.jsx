@@ -2,13 +2,15 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Table, Tag, Button, Modal, Form, Input, Space, Alert,
   Spin, message, Descriptions, Divider, Typography, Badge, Tabs,
+  Card, Row, Col, Segmented, Empty,
 } from 'antd';
 import {
   FileTextOutlined, CheckCircleOutlined, CloseCircleOutlined,
-  EyeOutlined, ReloadOutlined,
+  EyeOutlined, ReloadOutlined, BarChartOutlined, TeamOutlined,
+  ClockCircleOutlined, WarningOutlined, ScheduleOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { getReports, getReport, approveReport, rejectReport } from '../services/rmService';
+import { getReports, getReport, approveReport, rejectReport, getAnalyticsReport } from '../services/rmService';
 
 const { Title, Text, Paragraph } = Typography;
 const { TextArea } = Input;
@@ -26,6 +28,20 @@ const TYPE_CONFIG = {
   ISSUE:            { color: 'red',    label: 'Vấn đề / rủi ro'   },
 };
 
+// RM chỉ cần 5 báo cáo phân tích này (không có Employee List / HR Report — của HR)
+const ANALYTICS_REPORTS = [
+  { key: 'capacity',     title: 'Capacity Report',     icon: <TeamOutlined />,        color: '#1677ff',
+    desc: 'Tổng năng lực nguồn lực theo team / level.' },
+  { key: 'availability', title: 'Availability Report', icon: <ScheduleOutlined />,     color: '#52c41a',
+    desc: 'Nhân sự khả dụng hiện tại và sắp tới.' },
+  { key: 'utilization',  title: 'Utilization Report',  icon: <BarChartOutlined />,     color: '#fa8c16',
+    desc: 'Tỉ lệ sử dụng nguồn lực theo thời gian.' },
+  { key: 'conflict',     title: 'Conflict Report',     icon: <WarningOutlined />,      color: '#ff4d4f',
+    desc: 'Thống kê conflict case theo loại / mức độ.' },
+  { key: 'allocation',   title: 'Allocation Report',   icon: <ClockCircleOutlined />,  color: '#722ed1',
+    desc: 'Lịch sử phân bổ nguồn lực theo project.' },
+];
+
 // ═════════════════════════════════════════════════════════════════════
 export default function ReportsPage() {
   const [reports,    setReports]    = useState([]);
@@ -34,6 +50,13 @@ export default function ReportsPage() {
   const [error,      setError]      = useState(null);
   const [activeTab,  setActiveTab]  = useState('PENDING');
   const [filters,    setFilters]    = useState({ status: 'PENDING', page: 1, size: 15 });
+  const [viewMode,   setViewMode]   = useState('review'); // 'review' | 'analytics'
+
+  // ── analytics report modal
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [analyticsLoad, setAnalyticsLoad] = useState(false);
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [analyticsMeta, setAnalyticsMeta] = useState(null);
 
   // ── detail modal
   const [detailOpen, setDetailOpen] = useState(false);
@@ -136,6 +159,23 @@ export default function ReportsPage() {
     }
   };
 
+  // ── mở báo cáo phân tích ───────────────────────────────────────────
+  const openAnalyticsReport = async (cfg) => {
+    setAnalyticsMeta(cfg);
+    setAnalyticsOpen(true);
+    setAnalyticsLoad(true);
+    setAnalyticsData(null);
+    try {
+      const data = await getAnalyticsReport(cfg.key);
+      setAnalyticsData(data);
+    } catch {
+      // Backend chưa triển khai /reports/analytics/{type} — không chặn UI, chỉ báo rõ cho RM
+      setAnalyticsData(null);
+    } finally {
+      setAnalyticsLoad(false);
+    }
+  };
+
   // ── summary count helpers ──────────────────────────────────────────
   const pendingCount = reports.filter((r) => r.status === 'PENDING').length;
 
@@ -207,13 +247,49 @@ export default function ReportsPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <Title level={4} style={{ margin: 0 }}>
           <FileTextOutlined style={{ color: '#1677ff', marginRight: 8 }} />
-          Reports từ TL/PM
+          Reports
         </Title>
-        <Button icon={<ReloadOutlined />} onClick={() => fetchList()} loading={loading}>
-          Làm mới
-        </Button>
+        <Space>
+          <Segmented
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { label: 'Reports từ TL/PM', value: 'review' },
+              { label: 'Analytics Reports', value: 'analytics' },
+            ]}
+          />
+          {viewMode === 'review' && (
+            <Button icon={<ReloadOutlined />} onClick={() => fetchList()} loading={loading}>
+              Làm mới
+            </Button>
+          )}
+        </Space>
       </div>
 
+      {viewMode === 'analytics' && (
+        <Row gutter={[16, 16]}>
+          {ANALYTICS_REPORTS.map((cfg) => (
+            <Col xs={24} sm={12} lg={8} key={cfg.key}>
+              <Card
+                hoverable
+                onClick={() => openAnalyticsReport(cfg)}
+                style={{ borderTop: `3px solid ${cfg.color}` }}
+              >
+                <Space align="start">
+                  <span style={{ fontSize: 22, color: cfg.color }}>{cfg.icon}</span>
+                  <div>
+                    <Text strong>{cfg.title}</Text>
+                    <div style={{ fontSize: 12, color: '#888' }}>{cfg.desc}</div>
+                  </div>
+                </Space>
+              </Card>
+            </Col>
+          ))}
+        </Row>
+      )}
+
+      {viewMode === 'review' && (
+        <>
       {/* Tabs by status */}
       <Tabs
         activeKey={activeTab}
@@ -258,6 +334,8 @@ export default function ReportsPage() {
         size="small"
         rowClassName={(r) => r.status === 'PENDING' ? 'report-row-pending' : ''}
       />
+        </>
+      )}
 
       {/* Detail Modal */}
       <Modal
@@ -367,6 +445,36 @@ export default function ReportsPage() {
             />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* Analytics Report Modal */}
+      <Modal
+        open={analyticsOpen}
+        title={
+          analyticsMeta && (
+            <Space><span style={{ color: analyticsMeta.color }}>{analyticsMeta.icon}</span>{analyticsMeta.title}</Space>
+          )
+        }
+        onCancel={() => setAnalyticsOpen(false)}
+        footer={<Button onClick={() => setAnalyticsOpen(false)}>Đóng</Button>}
+        width={720}
+      >
+        {analyticsLoad && <Spin style={{ display: 'block', margin: '40px auto' }} />}
+        {!analyticsLoad && !analyticsData && (
+          <Empty
+            description={
+              <span>
+                Backend chưa triển khai endpoint <Text code>/reports/analytics/{analyticsMeta?.key}</Text>.
+                <br />Màn hình đã sẵn sàng, chỉ cần API trả dữ liệu là hiển thị được ngay.
+              </span>
+            }
+          />
+        )}
+        {!analyticsLoad && analyticsData && (
+          <pre style={{ background: '#fafafa', padding: 16, borderRadius: 6, maxHeight: 420, overflow: 'auto' }}>
+            {JSON.stringify(analyticsData, null, 2)}
+          </pre>
+        )}
       </Modal>
     </div>
   );

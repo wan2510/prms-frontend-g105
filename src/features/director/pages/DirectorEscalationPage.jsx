@@ -13,7 +13,7 @@ import {
   getEscalationCases,
   getEscalationCase,
   recordDirectorDecision,
-} from '../../ResourceManager/services/conflictService';
+} from '../services/directorService';
 
 const { TextArea } = Input;
 const { Title, Text, Paragraph } = Typography;
@@ -39,7 +39,7 @@ export default function DirectorEscalationPage() {
   const fetchList = useCallback(async () => {
     try {
       const data = await getEscalationCases();
-      setCases(Array.isArray(data) ? data : (data?.content ?? []));
+      setCases(data);
     } catch {
       setError('Không thể tải danh sách hồ sơ khiếu nại leo thang.');
     } finally {

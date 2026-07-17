@@ -3,8 +3,10 @@ import { Card, Table, Tag, Button, Modal, Form, Radio, Input, message } from 'an
 import dayjs from 'dayjs';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
 import {
-  listHiringRequirements, decideHiringRequirement, HIRING_STATUS_LABEL,
-} from '../../shared/services/hiringRequirementService';
+  getHiringRequirements as listHiringRequirements,
+  approveOrRejectHiringRequirement as decideHiringRequirement,
+  HIRING_STATUS_LABEL,
+} from '../services/directorService';
 
 // FT-16 — SCR-26: Director duyệt/từ chối các yêu cầu tuyển dụng đang Pending.
 // FT-17: Director xem toàn bộ danh sách.
@@ -17,8 +19,8 @@ function DirectorHiringRequestsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await listHiringRequirements();
-      setItems(res.data);
+      const data = await listHiringRequirements();
+      setItems(data);
     } catch (err) {
       message.error(err?.response?.data?.message || 'Không tải được danh sách yêu cầu tuyển dụng.');
     } finally {
@@ -32,7 +34,7 @@ function DirectorHiringRequestsPage() {
     form.validateFields().then(async (values) => {
       try {
         await decideHiringRequirement(target.id, values);
-        message.success(values.decision === 'Approved' ? 'Đã duyệt yêu cầu tuyển dụng.' : 'Đã từ chối yêu cầu.');
+        message.success(values.decision === 'APPROVED' ? 'Đã duyệt yêu cầu tuyển dụng.' : 'Đã từ chối yêu cầu.');
         setTarget(null);
         form.resetFields();
         load();
@@ -44,10 +46,10 @@ function DirectorHiringRequestsPage() {
 
   const columns = [
     { title: 'RM đề xuất', dataIndex: 'requestedByName', key: 'requestedByName' },
-    { title: 'Team', dataIndex: 'teamName', key: 'teamName', render: (v) => v || '—' },
     { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', render: (v) => v || '—' },
+    { title: 'Cấp bậc', dataIndex: 'jobLevelName', key: 'jobLevelName', render: (v) => v || '—' },
     { title: 'SL', dataIndex: 'quantity', key: 'quantity', width: 60 },
-    { title: 'Lý do', dataIndex: 'justification', key: 'justification', ellipsis: true },
+    { title: 'Lý do', dataIndex: 'reason', key: 'reason', ellipsis: true },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status',
       render: (s) => <Tag color={HIRING_STATUS_LABEL[s]?.color}>{HIRING_STATUS_LABEL[s]?.text || s}</Tag>,
@@ -55,7 +57,7 @@ function DirectorHiringRequestsPage() {
     { title: 'Ngày gửi', dataIndex: 'createdAt', key: 'createdAt', render: (v) => dayjs(v).format('DD/MM/YYYY') },
     {
       title: 'Thao tác', key: 'action',
-      render: (_, r) => r.status === 'Pending'
+      render: (_, r) => r.status === 'PENDING'
         ? <Button size="small" type="primary" onClick={() => setTarget(r)}>Xem xét & Duyệt</Button>
         : null,
     },
@@ -76,16 +78,16 @@ function DirectorHiringRequestsPage() {
         okText="Xác nhận"
       >
         {target && (
-          <Form form={form} layout="vertical" initialValues={{ decision: 'Approved' }}>
-            <p><b>{target.jobPositionName || 'Vị trí chưa xác định'}</b> — Team {target.teamName || '—'} — SL: {target.quantity}</p>
-            <p style={{ color: '#888' }}>{target.justification}</p>
+          <Form form={form} layout="vertical" initialValues={{ decision: 'APPROVED' }}>
+            <p><b>{target.jobPositionName || 'Vị trí chưa xác định'}</b> — SL: {target.quantity}</p>
+            <p style={{ color: '#888' }}>{target.reason}</p>
             <Form.Item name="decision" label="Quyết định" rules={[{ required: true }]}>
               <Radio.Group>
-                <Radio value="Approved">Duyệt</Radio>
-                <Radio value="Rejected">Từ chối</Radio>
+                <Radio value="APPROVED">Duyệt</Radio>
+                <Radio value="REJECTED">Từ chối</Radio>
               </Radio.Group>
             </Form.Item>
-            <Form.Item name="note" label="Ghi chú">
+            <Form.Item name="reason" label="Ghi chú">
               <Input.TextArea rows={3} />
             </Form.Item>
           </Form>

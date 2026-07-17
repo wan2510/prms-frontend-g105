@@ -2,13 +2,14 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Table, Tag, Button, Modal, Form, Input, Select, Space, Alert,
   Spin, message, Descriptions, Divider, Typography, Badge, Avatar,
-  Drawer, Row, Col, Card, Progress, Tooltip,} from 'antd';
+  Drawer, Row, Col, Card, Progress, Tooltip, InputNumber, DatePicker,} from 'antd';
 import {
-  SearchOutlined, FilterOutlined, EditOutlined,
+  SearchOutlined, FilterOutlined, PlusCircleOutlined,
   ReloadOutlined, EyeOutlined, TeamOutlined,
 } from '@ant-design/icons';
 import {
-  getResources, getResource, updateResource, getSkills, getDepartments,
+  getResources, getResource, getSkills, getDepartments, getPositions,
+  getProjects, createAllocation,
 } from '../services/rmService';
 
 const { Title, Paragraph } = Typography;
@@ -44,16 +45,18 @@ export default function ResourceInventoryPage() {
   // ── meta
   const [skills,      setSkills]      = useState([]);
   const [departments, setDepartments] = useState([]);
+  const [positions,   setPositions]   = useState([]);
+  const [projects,    setProjects]    = useState([]);
 
   // ── detail drawer
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [detail,     setDetail]     = useState(null);
   const [detailLoad, setDetailLoad] = useState(false);
 
-  // ── edit modal
-  const [editOpen, setEditOpen] = useState(false);
-  const [editLoad, setEditLoad] = useState(false);
-  const [editForm]              = Form.useForm();
+  // ── allocate modal (RM chỉ được TẠO PHÂN BỔ, không sửa hồ sơ nhân viên)
+  const [allocateOpen, setAllocateOpen] = useState(false);
+  const [allocateLoad, setAllocateLoad] = useState(false);
+  const [allocateForm]                  = Form.useForm();
 
   // ── filter form
   const [filterForm] = Form.useForm();
@@ -83,11 +86,13 @@ export default function ResourceInventoryPage() {
       if (isMounted) fetchList();
     });
 
-    Promise.all([getSkills(), getDepartments()])
-      .then(([s, d]) => {
+    Promise.all([getSkills(), getDepartments(), getPositions(), getProjects()])
+      .then(([s, d, p, pr]) => {
         if (isMounted) {
           setSkills(Array.isArray(s) ? s : []);
           setDepartments(Array.isArray(d) ? d : []);
+          setPositions(Array.isArray(p) ? p : []);
+          setProjects(Array.isArray(pr) ? pr : (pr?.content ?? []));
         }
       })
       .catch(() => {});
@@ -113,36 +118,37 @@ export default function ResourceInventoryPage() {
     }
   };
 
-  // ── open edit ──────────────────────────────────────────────────────
-  const openEdit = (record) => {
-    editForm.setFieldsValue({
-      level:      record.level,
-      department: record.department,
-      skills:     record.skills ?? [],
-      note:       record.note ?? '',
-    });
+  // ── open allocate (RM tạo phân bổ mới cho nhân sự, không sửa hồ sơ) ──
+  const openAllocate = (record) => {
+    allocateForm.resetFields();
     setDetail(record);
-    setEditOpen(true);
+    setAllocateOpen(true);
   };
 
-  // ── submit edit ────────────────────────────────────────────────────
-  const submitEdit = async (values) => {
-    setEditLoad(true);
+  // ── submit allocate ───────────────────────────────────────────────
+  const submitAllocate = async (values) => {
+    setAllocateLoad(true);
     try {
-      await updateResource(detail.id ?? detail.staffId, values);
-      message.success('Đã cập nhật thông tin nhân sự.');
-      setEditOpen(false);
-      editForm.resetFields();
+      await createAllocation({
+        staffId: detail.id ?? detail.staffId,
+        projectId: values.projectId,
+        role: values.role,
+        allocationPercent: values.allocationPercent,
+        startDate: values.startDate?.format('YYYY-MM-DD'),
+        endDate: values.endDate?.format('YYYY-MM-DD'),
+      });
+      message.success('Đã tạo phân bổ cho nhân sự.');
+      setAllocateOpen(false);
+      allocateForm.resetFields();
       fetchList();
-      // refresh drawer nếu đang mở
       if (drawerOpen && detail) {
         const fresh = await getResource(detail.id ?? detail.staffId);
         setDetail(fresh);
       }
     } catch (err) {
-      message.error(err?.response?.data?.message || 'Lỗi khi cập nhật.');
+      message.error(err?.response?.data?.message || 'Lỗi khi tạo phân bổ.');
     } finally {
-      setEditLoad(false);
+      setAllocateLoad(false);
     }
   };
 
@@ -182,10 +188,11 @@ export default function ResourceInventoryPage() {
         </Space>
       ),
     },
-    { title: 'Phòng ban', dataIndex: 'department', key: 'department', width: 140 },
-    { title: 'Level',     dataIndex: 'level',      key: 'level',      width: 110 },
+    { title: 'Team',      dataIndex: 'department', key: 'department', width: 130 },
+    { title: 'Position',  dataIndex: 'position',   key: 'position',   width: 130 },
+    { title: 'Level',     dataIndex: 'level',      key: 'level',      width: 100 },
     {
-      title: 'Kỹ năng', dataIndex: 'skills', key: 'skills',
+      title: 'Skill', dataIndex: 'skills', key: 'skills',
       render: (skills) =>
         Array.isArray(skills)
           ? skills.slice(0, 3).map((s) => (
@@ -194,32 +201,51 @@ export default function ResourceInventoryPage() {
           : '—',
     },
     {
-      title: 'Utilization', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 150,
+      title: 'Allocation %', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 150,
       render: (v) => (
         <Progress
           percent={v ?? 0}
           size="small"
           status={v > 100 ? 'exception' : v > 80 ? 'active' : 'normal'}
+          strokeColor={v > 100 ? '#ff4d4f' : v >= 80 ? '#fa8c16' : '#52c41a'}
           format={(p) => `${p}%`}
         />
       ),
     },
     {
-      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 140,
-      render: (s) => {
-        const cfg = STATUS_CONFIG[s] ?? { color: 'default', label: s };
-        return <Badge status={cfg.color} text={cfg.label} />;
+      title: 'Available %', key: 'availablePercent', width: 110,
+      render: (_, r) => {
+        const avail = Math.max(0, 100 - (r.allocationPercent ?? 0));
+        return avail === 0
+          ? <Tag color="red">Unavailable</Tag>
+          : <span>{avail}%</span>;
       },
     },
     {
-      title: 'Hành động', key: 'action', width: 120, fixed: 'right',
+      title: 'Current Project', dataIndex: 'currentProject', key: 'currentProject', width: 140,
+      render: (p) => p ? <Tag color="blue">{p}</Tag> : <Tag>Available</Tag>,
+    },
+    {
+      title: 'Trạng thái', key: 'status', width: 150,
+      render: (_, r) => (
+        <Space direction="vertical" size={2}>
+          <Badge
+            status={(STATUS_CONFIG[r.status] ?? { color: 'default' }).color}
+            text={(STATUS_CONFIG[r.status] ?? { label: r.status }).label}
+          />
+          {r.allocationPercent > 100 && <Tag color="red">⚠ Overallocation</Tag>}
+        </Space>
+      ),
+    },
+    {
+      title: 'Hành động', key: 'action', width: 110, fixed: 'right',
       render: (_, r) => (
         <Space>
           <Tooltip title="Xem chi tiết">
             <Button type="text" icon={<EyeOutlined />} size="small" onClick={() => openDetail(r)} />
           </Tooltip>
-          <Tooltip title="Chỉnh sửa">
-            <Button type="text" icon={<EditOutlined />} size="small" onClick={() => openEdit(r)} />
+          <Tooltip title="Phân bổ (Allocate)">
+            <Button type="text" icon={<PlusCircleOutlined />} size="small" onClick={() => openAllocate(r)} />
           </Tooltip>
         </Space>
       ),
@@ -260,21 +286,31 @@ export default function ResourceInventoryPage() {
           <Form.Item name="search" style={{ marginBottom: 0 }}>
             <Input prefix={<SearchOutlined />} placeholder="Tên / email..." allowClear style={{ width: 200 }} />
           </Form.Item>
-          <Form.Item name="status" style={{ marginBottom: 0 }}>
-            <Select placeholder="Trạng thái" allowClear style={{ width: 150 }}>
-              {Object.entries(STATUS_CONFIG).map(([k, v]) => (
-                <Option key={k} value={k}>{v.label}</Option>
-              ))}
+          <Form.Item name="department" style={{ marginBottom: 0 }}>
+            <Select placeholder="Team" allowClear style={{ width: 140 }}>
+              {departments.map((d) => <Option key={d} value={d}>{d}</Option>)}
+            </Select>
+          </Form.Item>
+          <Form.Item name="position" style={{ marginBottom: 0 }}>
+            <Select placeholder="Position" allowClear style={{ width: 140 }}>
+              {positions.map((p) => <Option key={p} value={p}>{p}</Option>)}
+            </Select>
+          </Form.Item>
+          <Form.Item name="level" style={{ marginBottom: 0 }}>
+            <Select placeholder="Level" allowClear style={{ width: 120 }}>
+              {LEVEL_OPTIONS.map((l) => <Option key={l} value={l}>{l}</Option>)}
             </Select>
           </Form.Item>
           <Form.Item name="skill" style={{ marginBottom: 0 }}>
-            <Select placeholder="Kỹ năng" allowClear style={{ width: 140 }} showSearch>
+            <Select placeholder="Skill" allowClear style={{ width: 140 }} showSearch>
               {skills.map((s) => <Option key={s} value={s}>{s}</Option>)}
             </Select>
           </Form.Item>
-          <Form.Item name="department" style={{ marginBottom: 0 }}>
-            <Select placeholder="Phòng ban" allowClear style={{ width: 150 }}>
-              {departments.map((d) => <Option key={d} value={d}>{d}</Option>)}
+          <Form.Item name="status" style={{ marginBottom: 0 }}>
+            <Select placeholder="Availability" allowClear style={{ width: 150 }}>
+              {Object.entries(STATUS_CONFIG).map(([k, v]) => (
+                <Option key={k} value={k}>{v.label}</Option>
+              ))}
             </Select>
           </Form.Item>
           <Form.Item style={{ marginBottom: 0 }}>
@@ -318,8 +354,8 @@ export default function ResourceInventoryPage() {
         width={520}
         extra={
           detail && (
-            <Button icon={<EditOutlined />} onClick={() => openEdit(detail)}>
-              Chỉnh sửa
+            <Button type="primary" icon={<PlusCircleOutlined />} onClick={() => openAllocate(detail)}>
+              Phân bổ (Allocate)
             </Button>
           )
         }
@@ -380,34 +416,37 @@ export default function ResourceInventoryPage() {
         )}
       </Drawer>
 
-      {/* Edit Modal */}
+      {/* Allocate Modal — RM chỉ tạo phân bổ, KHÔNG sửa hồ sơ nhân viên */}
       <Modal
-        open={editOpen}
-        title={<Space><EditOutlined />Chỉnh sửa: {detail?.name}</Space>}
-        onCancel={() => { setEditOpen(false); editForm.resetFields(); }}
-        onOk={() => editForm.submit()}
-        confirmLoading={editLoad}
-        okText="Lưu thay đổi"
+        open={allocateOpen}
+        title={<Space><PlusCircleOutlined />Phân bổ: {detail?.name}</Space>}
+        onCancel={() => { setAllocateOpen(false); allocateForm.resetFields(); }}
+        onOk={() => allocateForm.submit()}
+        confirmLoading={allocateLoad}
+        okText="Tạo phân bổ"
         width={520}
       >
-        <Form form={editForm} layout="vertical" onFinish={submitEdit} style={{ marginTop: 8 }}>
-          <Form.Item name="level" label="Level">
-            <Select>
-              {LEVEL_OPTIONS.map((l) => <Option key={l} value={l}>{l}</Option>)}
+        <Form form={allocateForm} layout="vertical" onFinish={submitAllocate} style={{ marginTop: 8 }}>
+          <Form.Item name="projectId" label="Project" rules={[{ required: true, message: 'Chọn project' }]}>
+            <Select showSearch placeholder="Chọn project" optionFilterProp="children">
+              {projects.map((p) => (
+                <Option key={p.id ?? p.projectId} value={p.id ?? p.projectId}>
+                  {p.name ?? p.projectName}
+                </Option>
+              ))}
             </Select>
           </Form.Item>
-          <Form.Item name="department" label="Phòng ban">
-            <Select showSearch allowClear>
-              {departments.map((d) => <Option key={d} value={d}>{d}</Option>)}
-            </Select>
+          <Form.Item name="role" label="Role trong dự án">
+            <Input placeholder="VD: Backend Developer" />
           </Form.Item>
-          <Form.Item name="skills" label="Kỹ năng">
-            <Select mode="multiple" placeholder="Chọn hoặc nhập kỹ năng" allowClear>
-              {skills.map((s) => <Option key={s} value={s}>{s}</Option>)}
-            </Select>
+          <Form.Item name="allocationPercent" label="Allocation %" rules={[{ required: true, message: 'Nhập % phân bổ' }]}>
+            <InputNumber min={1} max={100} style={{ width: '100%' }} addonAfter="%" />
           </Form.Item>
-          <Form.Item name="note" label="Ghi chú">
-            <Input.TextArea rows={3} placeholder="Ghi chú thêm về nhân sự..." />
+          <Form.Item name="startDate" label="Ngày bắt đầu" rules={[{ required: true }]}>
+            <DatePicker style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="endDate" label="Ngày kết thúc">
+            <DatePicker style={{ width: '100%' }} />
           </Form.Item>
         </Form>
       </Modal>

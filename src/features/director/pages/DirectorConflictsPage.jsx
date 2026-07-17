@@ -1,0 +1,119 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Card, Table, Tag, Button, Alert, Typography } from 'antd';
+import { EyeOutlined, ReloadOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { useNavigate } from 'react-router-dom';
+import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
+import { getConflictCases } from '../services/directorService';
+
+const { Text } = Typography;
+
+// SCR-20 — List Conflict. Who Can See: TL, RM, PM, Director (view-only cho
+// Director). DTO thật từ ConflictController/ConflictService.toDto():
+//   { caseId, affectedStaffName, affectedStaffId, conflictType,
+//     involvedProjects: string[], status, detectedAt, rmAnalysis,
+//     currentAllocationPercent, proposals: [...] }
+const CONFLICT_STATUS_CONFIG = {
+  Open: { color: 'gold', label: 'Mới phát hiện' },
+  InReview: { color: 'blue', label: 'Đang xử lý' },
+  Resolved: { color: 'green', label: 'Đã giải quyết' },
+  Escalated: { color: 'red', label: 'Đã leo thang' },
+  Closed: { color: 'default', label: 'Đã đóng' },
+};
+
+export default function DirectorConflictsPage() {
+  const navigate = useNavigate();
+  const [cases, setCases] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const fetchList = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getConflictCases();
+      setCases(data);
+    } catch {
+      setError('Không thể tải danh sách conflict case.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchList();
+  }, [fetchList]);
+
+  const columns = [
+    {
+      title: 'Conflict ID',
+      dataIndex: 'caseId',
+      key: 'caseId',
+      render: (v) => <Text code>#{v}</Text>,
+    },
+    { title: 'Nhân sự liên quan', dataIndex: 'affectedStaffName', key: 'affectedStaffName', render: (v) => v || '—' },
+    { title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType', render: (v) => v || '—' },
+    {
+      title: 'Dự án liên quan',
+      dataIndex: 'involvedProjects',
+      key: 'involvedProjects',
+      render: (v) => (Array.isArray(v) && v.length ? v.join(', ') : '—'),
+    },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'status',
+      key: 'status',
+      render: (v) => {
+        const cfg = CONFLICT_STATUS_CONFIG[v] || { color: 'default', label: v };
+        return <Tag color={cfg.color}>{cfg.label}</Tag>;
+      },
+    },
+    {
+      title: 'Ngày phát hiện',
+      dataIndex: 'detectedAt',
+      key: 'detectedAt',
+      render: (v) => (v ? dayjs(v).format('DD/MM/YYYY HH:mm') : '—'),
+    },
+    {
+      title: 'Hành động',
+      key: 'action',
+      render: (_, r) => (
+        <Button
+          type="link"
+          icon={<EyeOutlined />}
+          onClick={() => navigate(`/director/conflicts/${r.caseId}/resolve-ways`)}
+        >
+          Xem phương án giải quyết
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      <DashboardHeader
+        role="DIRECTOR"
+        description="Toàn bộ conflict case đang mở trong trung tâm (chỉ xem)"
+      />
+      <Card
+        size="small"
+        title="Danh sách Conflict Case"
+        extra={
+          <Button icon={<ReloadOutlined />} onClick={fetchList} loading={loading}>
+            Làm mới
+          </Button>
+        }
+      >
+        {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
+        <Table
+          rowKey={(r) => r.caseId}
+          columns={columns}
+          dataSource={cases}
+          loading={loading}
+          size="small"
+          locale={{ emptyText: 'Không có conflict case nào' }}
+        />
+      </Card>
+    </div>
+  );
+}

@@ -10,12 +10,12 @@ import {
   ClockCircleOutlined, SyncOutlined, CloseCircleOutlined, EditOutlined, UserSwitchOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { useNavigate } from 'react-router-dom';
 import {
   getConflictCases, getConflictCase,
   analyseConflictCase, proposeResolution,
   closeConflictCase, getStaffAllocationAnalysis,
-  updateAssignment, substituteAssignment
+  updateAssignment, substituteAssignment,
+  createEscalationCase,
 } from '../services/conflictService';
 
 const { Title, Text, Paragraph } = Typography;
@@ -29,6 +29,7 @@ const STATUS_CONFIG = {
   PROPOSED:   { badge: 'processing', label: 'Đã đề xuất',     step: 2, icon: <SyncOutlined /> },
   RESOLVED:   { badge: 'success',    label: 'Đã giải quyết',  step: 3, icon: <CheckCircleOutlined /> },
   ESCALATED:  { badge: 'error',      label: 'Đã escalate',    step: 3, icon: <ArrowUpOutlined /> },
+  REJECTED:   { badge: 'default',    label: 'Đã từ chối',     step: 3, icon: <CloseCircleOutlined /> },
   CLOSED:     { badge: 'default',    label: 'Đã đóng',        step: 3, icon: <CloseCircleOutlined /> },
 };
 
@@ -58,8 +59,6 @@ const RESOLUTION_TYPES = [
 ];
 
 export default function ConflictCasesPage() {
-  const navigate = useNavigate();
-
   const [cases,       setCases]      = useState([]);
   const [total,       setTotal]      = useState(0);
   const [loading,     setLoading]    = useState(false);
@@ -240,10 +239,22 @@ export default function ConflictCasesPage() {
         force:  vals.force,
       });
       if (vals.action === 'ESCALATE') {
-        message.success('Case đã được escalate lên Giám đốc.');
+        // RM tự đóng gói escalation ngay tại đây, không cần màn hình riêng nữa
+        await createEscalationCase(detail.caseId ?? detail.id, {
+          recommendedOption: vals.recommendedOption || '',
+          finalAnalysis:     vals.description || '',
+        });
+        message.success('Case đã được escalate lên Director.');
         setCloseOpen(false);
         setDetailOpen(false);
-        navigate('/rm/escalations?conflictId=' + (detail.caseId ?? detail.id));
+        closeForm.resetFields();
+        fetchList();
+      } else if (vals.action === 'REJECT') {
+        message.success('Conflict case đã bị từ chối (Rejected).');
+        setCloseOpen(false);
+        setDetailOpen(false);
+        closeForm.resetFields();
+        fetchList();
       } else {
         message.success('Conflict case đã được đóng (Resolved).');
         setCloseOpen(false);
@@ -264,6 +275,10 @@ export default function ConflictCasesPage() {
     { title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType', width: 170, render: (v) => <Tag color={CONFLICT_TYPE_CONFIG[v]?.color || 'default'}>{CONFLICT_TYPE_CONFIG[v]?.label || v}</Tag> },
     { title: 'Projects liên quan', dataIndex: 'involvedProjects', key: 'involvedProjects', render: (arr) => Array.isArray(arr) ? arr.map((p) => <Tag key={p} color="blue">{p}</Tag>) : '—' },
     { title: 'Mức độ', dataIndex: 'severity', key: 'severity', width: 130, render: (s) => <Tag color={SEVERITY_CONFIG[s]?.color || 'default'}>{SEVERITY_CONFIG[s]?.label || s}</Tag> },
+    { title: 'Recommendation', key: 'recommendation', width: 200, render: (_, r) => {
+        const rec = r.recommendedOption ?? r.rmAnalysis ?? r.latestProposalType;
+        return rec ? <Text style={{ fontSize: 12 }}>{RESOLUTION_TYPE_LABELS[rec] ?? rec}</Text> : <Text type="secondary" style={{ fontSize: 12 }}>—</Text>;
+      } },
     { title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 155, render: (s) => <Badge status={STATUS_CONFIG[s]?.badge || 'default'} text={STATUS_CONFIG[s]?.label || s} /> },
     { title: 'Hành động', key: 'action', width: 90, fixed: 'right', render: (_, r) => <Button type="link" icon={<EyeOutlined />} size="small" onClick={() => openDetail(r)}>Xem</Button> },
   ];
@@ -283,6 +298,7 @@ export default function ConflictCasesPage() {
         { key: 'PROPOSED',  label: 'Đã đề xuất' },
         { key: 'RESOLVED',  label: 'Đã giải quyết' },
         { key: 'ESCALATED', label: 'Escalated' },
+        { key: 'REJECTED',  label: 'Rejected' },
         { key: 'ALL',       label: 'Tất cả' },
       ]} />
 
@@ -361,6 +377,7 @@ export default function ConflictCasesPage() {
               {['IN_REVIEW', 'PROPOSED'].includes(detail.status) && (
                 <>
                   <Button danger icon={<ArrowUpOutlined />} onClick={() => { closeForm.setFieldsValue({ action: 'ESCALATE' }); setCloseOpen(true); }}>Escalate lên Director</Button>
+                  <Button icon={<CloseCircleOutlined />} onClick={() => { closeForm.setFieldsValue({ action: 'REJECT' }); setCloseOpen(true); }}>Reject</Button>
                   <Button icon={<CheckCircleOutlined />} style={{ color: '#52c41a', borderColor: '#52c41a' }} onClick={() => { closeForm.setFieldsValue({ action: 'RESOLVE' }); setCloseOpen(true); }}>Đánh dấu RESOLVED</Button>
                 </>
               )}
@@ -408,15 +425,40 @@ export default function ConflictCasesPage() {
       </Modal>
 
       {/* Close / Escalate Modal */}
-      <Modal open={closeOpen} title={closeForm.getFieldValue('action') === 'ESCALATE' ? 'Xác nhận chuyển tiếp khiếu nại (Escalate)' : 'Xác nhận Đóng vụ việc (RESOLVED)'} onCancel={() => { setCloseOpen(false); closeForm.resetFields(); }} onOk={() => closeForm.submit()} confirmLoading={closeLoad}>
+      <Modal
+        open={closeOpen}
+        title={
+          closeForm.getFieldValue('action') === 'ESCALATE' ? 'Xác nhận chuyển tiếp khiếu nại (Escalate)'
+          : closeForm.getFieldValue('action') === 'REJECT'  ? 'Xác nhận Reject conflict case'
+          : 'Xác nhận Đóng vụ việc (RESOLVED)'
+        }
+        onCancel={() => { setCloseOpen(false); closeForm.resetFields(); }}
+        onOk={() => closeForm.submit()}
+        confirmLoading={closeLoad}
+      >
         <Form form={closeForm} layout="vertical" onFinish={submitClose}>
           <Form.Item name="action" hidden><Input /></Form.Item>
-          <Form.Item name="force" label="Cơ chế thực thi đóng vụ việc" valuePropName="value">
-            <Select defaultValue={false} style={{ width: '100%' }}>
-              <Option value={false}>Tiêu chuẩn — Yêu cầu các bên đã nhấn ACCEPT phương án</Option>
-              <Option value={true}>Quyền RM Override — Khóa đóng ép buộc không cần đồng thuận</Option>
-            </Select>
-          </Form.Item>
+          {closeForm.getFieldValue('action') === 'ESCALATE' ? (
+            <>
+              <Form.Item name="recommendedOption" label="Phương án đề xuất" rules={[{ required: true, message: 'Nhập phương án đề xuất' }]}>
+                <Input placeholder="VD: Điều chuyển nhân sự từ team B sang team A" />
+              </Form.Item>
+              <Form.Item name="description" label="Phân tích cuối cùng gửi Director" rules={[{ required: true, message: 'Nhập phân tích' }]}>
+                <TextArea rows={4} placeholder="Tóm tắt bối cảnh, các phương án đã thử, lý do cần Director quyết định..." />
+              </Form.Item>
+            </>
+          ) : closeForm.getFieldValue('action') === 'REJECT' ? (
+            <Form.Item name="description" label="Lý do reject" rules={[{ required: true, message: 'Nhập lý do reject' }]}>
+              <TextArea rows={4} placeholder="VD: Case không hợp lệ, đã được xử lý ở nơi khác, trùng lặp..." />
+            </Form.Item>
+          ) : (
+            <Form.Item name="force" label="Cơ chế thực thi đóng vụ việc" valuePropName="value">
+              <Select defaultValue={false} style={{ width: '100%' }}>
+                <Option value={false}>Tiêu chuẩn — Yêu cầu các bên đã nhấn ACCEPT phương án</Option>
+                <Option value={true}>Quyền RM Override — Khóa đóng ép buộc không cần đồng thuận</Option>
+              </Select>
+            </Form.Item>
+          )}
         </Form>
       </Modal>
     </div>

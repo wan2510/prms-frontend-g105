@@ -1,149 +1,97 @@
-import { useState, useEffect } from 'react';
-import { Row, Col, Card, Table, Tag, Badge, Spin, Alert, Typography } from 'antd';
+import { useState, useEffect } from "react";
+import { Row, Col, Card, Table, Tag, Badge, Spin, Alert, Typography } from "antd";
 import {
-  ProjectOutlined, TeamOutlined, BarChartOutlined,
-  WarningOutlined, FileTextOutlined, SolutionOutlined,
-} from '@ant-design/icons';
-import dayjs from 'dayjs';
-import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
-import StatCard from '../../../components/layout/common/StatCard.jsx';
-import { getEscalationCases } from '../../ResourceManager/services/conflictService';
-import { getProjects, getResources, getReports, getResourceRequirements } from '../../ResourceManager/services/rmService';
+  ProjectOutlined, TeamOutlined, BarChartOutlined, WarningOutlined,
+  FileTextOutlined, SolutionOutlined,
+} from "@ant-design/icons";
+import dayjs from "dayjs";
+import DashboardHeader from "../../../components/layout/common/DashboardHeader.jsx";
+import StatCard from "../../../components/layout/common/StatCard.jsx";
+import { getDashboard, HIRING_STATUS_LABEL } from "../services/directorService";
 
 const { Text } = Typography;
 
-// ── Cấu hình hiển thị loại báo cáo theo đặc tả hệ thống ─────────────────
 const REPORT_TYPE_CONFIG = {
-  PROGRESS:         { color: 'blue',   label: 'Tiến độ'           },
-  RESOURCE_REQUEST: { color: 'purple', label: 'Yêu cầu nhân sự'   },
-  ISSUE:            { color: 'red',    label: 'Vấn đề / rủi ro'   },
-};
-
-const PRIORITY_CONFIG = {
-  HIGH:   { color: 'red',    label: 'Cao' },
-  MEDIUM: { color: 'orange', label: 'Trung bình' },
-  LOW:    { color: 'green',  label: 'Thấp' },
+  PROGRESS: { color: "blue", label: "Tiến độ" },
+  RESOURCE_REQUEST: { color: "purple", label: "Yêu cầu nhân sự" },
+  ISSUE: { color: "red", label: "Vấn đề / rủi ro" },
 };
 
 export default function DirectorDashboard() {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  // Tổng hợp số liệu các thẻ thống kê (Counters)
-  const [stats, setStats] = useState({
-    projectsCount: 0,
-    resourcesCount: 0,
-    escalationsCount: 0,
-    avgUtilization: 0
-  });
-
-  // Dữ liệu danh sách hiển thị các bảng
-  const [pendingReports, setPendingReports] = useState([]);
-  const [hrRequests, setHrRequests] = useState([]);
+  const [data, setData] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
-
-    const loadDashboardData = async () => {
-      try {
-        // Bọc .catch() độc lập cho từng API để cô lập hoàn toàn lỗi phát sinh
-        const [projectsRes, resourcesRes, escalationsRes, reportsRes, requirementsRes] = await Promise.all([
-          getProjects().catch(() => []),
-          getResources({ size: 1000 }).catch(() => []),
-          getEscalationCases().catch(() => []),
-          getReports({ status: 'PENDING' }).catch(() => []),
-          getResourceRequirements({ status: 'SUBMITTED' }).catch(() => [])
-        ]);
-
-        if (!isMounted) return;
-
-        // 1. Xử lý Projects
-        const projList = Array.isArray(projectsRes) ? projectsRes : (projectsRes?.content ?? []);
-        
-        // 2. Xử lý Resources
-        const resourceList = Array.isArray(resourcesRes) ? resourcesRes : (resourcesRes?.content ?? []);
-        
-        // 3. Xử lý Escalations
-        const escList = Array.isArray(escalationsRes) ? escalationsRes : (escalationsRes?.content ?? []);
-        const activeEscalations = escList.filter(e => e?.status === 'PENDING' || e?.status === 'Pending').length;
-
-        // Tính toán tỉ lệ % utilization thực tế
-        let totalUtilizationScore = 0;
-        if (resourceList.length > 0) {
-          const allocatedStaff = resourceList.filter(r => r?.status === 'allocated' || r?.status === 'over');
-          totalUtilizationScore = Math.round((allocatedStaff.length / resourceList.length) * 100);
-        }
-
-        // Cập nhật State số liệu tổng hợp
-        setStats({
-          projectsCount: projList.length,
-          resourcesCount: resourceList.length,
-          escalationsCount: activeEscalations,
-          avgUtilization: totalUtilizationScore || 75 
-        });
-
-        // 4. Cập nhật bảng Báo cáo tiến độ
-        setPendingReports(Array.isArray(reportsRes) ? reportsRes : (reportsRes?.content ?? []));
-
-        // 5. Cập nhật bảng Nhu cầu nhân sự
-        setHrRequests(Array.isArray(requirementsRes) ? requirementsRes : (requirementsRes?.content ?? []));
-
-      } catch {
-        if (isMounted) {
-          setError('Không thể kết nối máy chủ để đồng bộ số liệu Dashboard quản trị.');
-        }
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    Promise.resolve().then(() => {
-      if (isMounted) {
-        setLoading(true);
-        setError(null);
-        loadDashboardData();
-      }
-    });
-
+    setLoading(true);
+    setError(null);
+    getDashboard()
+      .then((res) => { if (isMounted) setData(res); })
+      .catch(() => { if (isMounted) setError("Không thể kết nối máy chủ để đồng bộ số liệu Dashboard quản trị."); })
+      .finally(() => { if (isMounted) setLoading(false); });
     return () => { isMounted = false; };
   }, []);
 
-  // ── Cấu hình cấu trúc cột bảng biểu (Columns Mappings) ──────────────────
+  const stats = {
+    projectsCount: data?.projectsCount ?? 0,
+    resourcesCount: data?.resourcesCount ?? 0,
+    avgUtilization: data?.avgUtilization ?? 0,
+    escalationsCount: data?.escalationsCount ?? 0,
+  };
+  const recentReports = data?.recentReports ?? [];
+  const pendingHiringRequests = data?.pendingHiringRequests ?? [];
+
   const reportColumns = [
-    { title: 'Dự án / Nhóm', dataIndex: 'projectName', key: 'projectName', render: (v, r) => <Text strong>{v || r.teamName || 'Chung'}</Text> },
-    { 
-      title: 'Phân loại', dataIndex: 'reportType', key: 'reportType',
-      render: (type) => {
-        const cfg = REPORT_TYPE_CONFIG[type] || { color: 'default', label: type };
-        return <Tag color={cfg.color}>{cfg.label}</Tag>;
-      }
+    {
+      title: "Dự án", dataIndex: "projectName", key: "projectName",
+      render: (v) => <Text strong>{v || "Chung"}</Text>,
     },
-    { title: 'Người gửi báo cáo', dataIndex: 'senderName', key: 'senderName' },
-    { title: 'Ngày nộp', dataIndex: 'createdAt', key: 'createdAt', render: (date) => date ? dayjs(date).format('DD/MM/YYYY HH:mm') : '—' },
-    { title: 'Trạng thái', key: 'status', render: () => <Badge status="warning" text="Chờ duyệt" /> }
+    {
+      title: "Phân loại", dataIndex: "type", key: "type",
+      render: (type) => {
+        const cfg = REPORT_TYPE_CONFIG[type] || { color: "default", label: type };
+        return <Tag color={cfg.color}>{cfg.label}</Tag>;
+      },
+    },
+    { title: "Người gửi báo cáo", dataIndex: "senderName", key: "senderName" },
+    {
+      title: "Ngày nộp", dataIndex: "createdAt", key: "createdAt",
+      render: (date) => (date ? dayjs(date).format("DD/MM/YYYY HH:mm") : "—"),
+    },
   ];
 
-  const hrColumns = [
-    { title: 'Tiêu đề yêu cầu', dataIndex: 'title', key: 'title', render: (v) => <Text strong>{v}</Text> },
-    { title: 'Số lượng (Headcount)', dataIndex: 'headcount', key: 'headcount', align: 'center', render: (v) => <Tag color="blue">{v} người</Tag> },
-    { 
-      title: 'Độ ưu tiên', dataIndex: 'priority', key: 'priority',
-      render: (p) => {
-        const cfg = PRIORITY_CONFIG[p] || { color: 'default', label: p };
-        return <Tag color={cfg.color}>{cfg.label}</Tag>;
-      }
+  const hiringColumns = [
+    {
+      title: "Vị trí", dataIndex: "jobPositionName", key: "jobPositionName",
+      render: (v) => <Text strong>{v || "—"}</Text>,
     },
-    { title: 'Hạn cần đáp ứng', dataIndex: 'neededBy', key: 'neededBy', render: (date) => date ? dayjs(date).format('DD/MM/YYYY') : '—' }
+    {
+      title: "Số lượng", dataIndex: "quantity", key: "quantity", align: "center",
+      render: (v) => <Tag color="blue">{v} người</Tag>,
+    },
+    {
+      title: "Trạng thái", dataIndex: "status", key: "status",
+      render: (s) => (
+        <Tag color={HIRING_STATUS_LABEL[s]?.color}>{HIRING_STATUS_LABEL[s]?.text || s}</Tag>
+      ),
+    },
+    {
+      title: "Ngày gửi", dataIndex: "createdAt", key: "createdAt",
+      render: (date) => (date ? dayjs(date).format("DD/MM/YYYY") : "—"),
+    },
   ];
 
   return (
     <Spin spinning={loading} size="large">
-      <div style={{ padding: '4px' }}>
-        <DashboardHeader role="DIRECTOR" description="Hệ thống báo cáo chỉ số quản trị chiến lược và phán quyết điều phối toàn trung tâm" />
-        
+      <div style={{ padding: "4px" }}>
+        <DashboardHeader
+          role="DIRECTOR"
+          description="Hệ thống báo cáo chỉ số quản trị chiến lược và phán quyết điều phối toàn trung tâm"
+        />
+
         {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
 
-        {/* Các thẻ chỉ số Counters tự động đồng bộ từ Database */}
         <Row gutter={[16, 16]}>
           <Col xs={24} sm={12} lg={6}>
             <StatCard title="Tổng số dự án" value={stats.projectsCount} icon={<ProjectOutlined />} color="#1677ff" />
@@ -155,21 +103,47 @@ export default function DirectorDashboard() {
             <StatCard title="Utilization trung bình" value={stats.avgUtilization} suffix="%" icon={<BarChartOutlined />} color="#52c41a" />
           </Col>
           <Col xs={24} sm={12} lg={6}>
-            <StatCard title="Đơn khiếu nại chờ quyết định" value={stats.escalationsCount} icon={<WarningOutlined />} color={stats.escalationsCount > 0 ? '#ff4d4f' : '#d9d9d9'} />
+            <StatCard
+              title="Hồ sơ leo thang chờ phán quyết"
+              value={stats.escalationsCount}
+              icon={<WarningOutlined />}
+              color={stats.escalationsCount > 0 ? "#ff4d4f" : "#d9d9d9"}
+            />
           </Col>
         </Row>
 
-        {/* Khu vực bảng biểu dữ liệu chi tiết */}
         <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
           <Col xs={24} lg={13}>
-            <Card title={<span><FileTextOutlined style={{ marginRight: 8, color: '#1677ff' }} />Báo cáo tiến độ phân hệ chờ duyệt <Badge count={pendingReports.length} style={{ marginLeft: 8, backgroundColor: '#faad14' }} /></span>} size="small" bodyStyle={{ padding: 0 }}>
-              <Table dataSource={pendingReports} columns={reportColumns} rowKey={(r) => r.reportId || r.id} pagination={{ pageSize: 5 }} size="small" locale={{ emptyText: 'Không có báo cáo nào cần duyệt' }} />
+            <Card
+              title={<span><FileTextOutlined style={{ marginRight: 8, color: "#1677ff" }} />Báo cáo gần đây (xem — không duyệt tại đây)</span>}
+              size="small" bodyStyle={{ padding: 0 }}
+              extra={<a href="/director/reports">Xem tất cả →</a>}
+            >
+              <Table
+                dataSource={recentReports} columns={reportColumns}
+                rowKey={(r) => r.reportId} pagination={false} size="small"
+                locale={{ emptyText: "Chưa có báo cáo nào" }}
+              />
             </Card>
           </Col>
-          
+
           <Col xs={24} lg={11}>
-            <Card title={<span><SolutionOutlined style={{ marginRight: 8, color: '#722ed1' }} />Nhu cầu tuyển dụng / Bổ sung tài nguyên chờ duyệt <Badge count={hrRequests.length} style={{ marginLeft: 8, backgroundColor: '#722ed1' }} /></span>} size="small" bodyStyle={{ padding: 0 }}>
-              <Table dataSource={hrRequests} columns={hrColumns} rowKey={(r) => r.requirementId || r.id} pagination={{ pageSize: 5 }} size="small" locale={{ emptyText: 'Không có yêu cầu nhân sự nào đang chờ' }} />
+            <Card
+              title={
+                <span>
+                  <SolutionOutlined style={{ marginRight: 8, color: "#722ed1" }} />
+                  Yêu cầu tuyển dụng chờ duyệt{" "}
+                  <Badge count={pendingHiringRequests.length} style={{ marginLeft: 8, backgroundColor: "#722ed1" }} />
+                </span>
+              }
+              size="small" bodyStyle={{ padding: 0 }}
+              extra={<a href="/director/hr-requests">Xem tất cả →</a>}
+            >
+              <Table
+                dataSource={pendingHiringRequests} columns={hiringColumns}
+                rowKey={(r) => r.id} pagination={{ pageSize: 5 }} size="small"
+                locale={{ emptyText: "Không có yêu cầu nào đang chờ" }}
+              />
             </Card>
           </Col>
         </Row>

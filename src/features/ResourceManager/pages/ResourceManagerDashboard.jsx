@@ -87,7 +87,12 @@ function ResourceManagerDashboard() {
     allocatedCount: 0,
     overCount: 0,
     pendingReportsCount: 0,
-    totalUtilization: 0
+    totalUtilization: 0,
+    // Các số liệu dưới đây cần backend bổ sung ở /conflicts/dashboard/stats
+    // (xem giai đoạn Backend API). Mặc định 0 để không vỡ UI khi chưa có.
+    pendingRequestsCount: 0,
+    activeAllocationPlansCount: 0,
+    hiringWaitingCount: 0,
   });
   const [resourcePool, setResourcePool] = useState([]);
   const [conflicts, setConflicts] = useState([]);
@@ -131,19 +136,25 @@ function ResourceManagerDashboard() {
           description="Quản lý nguồn lực — inventory, allocation, conflict và reports"
         />
         
-        {/* Khối thẻ thống kê (Stat Cards) */}
+        {/* Khối thẻ thống kê (Stat Cards) — theo đúng nghiệp vụ RM trong SRS */}
         <Row gutter={[16, 16]}>
-          <Col xs={24} sm={12} lg={6}>
-            <StatCard title="Khả dụng" value={stats.availableCount} icon={<TeamOutlined />} color="#52c41a" />
+          <Col xs={24} sm={12} lg={8} xl={4}>
+            <StatCard title="Pending Resource Requests" value={stats.pendingRequestsCount} icon={<SolutionOutlined />} color="#722ed1" />
           </Col>
-          <Col xs={24} sm={12} lg={6}>
-            <StatCard title="Đang phân bổ" value={stats.allocatedCount} icon={<BarChartOutlined />} color="#fa8c16" />
+          <Col xs={24} sm={12} lg={8} xl={4}>
+            <StatCard title="Active Allocation Plans" value={stats.activeAllocationPlansCount} icon={<BarChartOutlined />} color="#fa8c16" />
           </Col>
-          <Col xs={24} sm={12} lg={6}>
-            <StatCard title="Over-allocated" value={stats.overCount} icon={<WarningOutlined />} color="#ff4d4f" />
+          <Col xs={24} sm={12} lg={8} xl={4}>
+            <StatCard title="Conflict Cases" value={conflicts.length} icon={<WarningOutlined />} color="#ff4d4f" />
           </Col>
-          <Col xs={24} sm={12} lg={6}>
-            <StatCard title="Reports chờ xem" value={stats.pendingReportsCount || pendingReports.length} icon={<FileTextOutlined />} color="#1677ff" />
+          <Col xs={24} sm={12} lg={8} xl={4}>
+            <StatCard title="Resources Available" value={stats.availableCount} icon={<TeamOutlined />} color="#52c41a" />
+          </Col>
+          <Col xs={24} sm={12} lg={8} xl={4}>
+            <StatCard title="Overallocated Staff" value={stats.overCount} icon={<WarningOutlined />} color="#ff4d4f" />
+          </Col>
+          <Col xs={24} sm={12} lg={8} xl={4}>
+            <StatCard title="Hiring Requests Waiting" value={stats.hiringWaitingCount} icon={<FileTextOutlined />} color="#1677ff" />
           </Col>
         </Row>
 
@@ -247,18 +258,18 @@ function ResourceManagerDashboard() {
               title={
                 <span>
                   <SolutionOutlined style={{ marginRight: 8, color: '#722ed1' }} />
-                  Resource Requirements
+                  Resource Requests
                 </span>
               }
             >
               <div style={{ color: '#888', fontSize: 13, marginBottom: 12 }}>
-                Tạo báo cáo nhu cầu nguồn lực và gửi lên Director phê duyệt.
+                Xử lý các Resource Request từ PM và gửi yêu cầu lên Director khi cần.
               </div>
               <Button
                 type="primary" block icon={<SolutionOutlined />}
-                onClick={() => navigate('/rm/resource-requirements')}
+                onClick={() => navigate('/rm/resource-requests')}
               >
-                Tạo Resource Requirements → Director
+                Xem Resource Requests
               </Button>
             </Card>
           </Col>

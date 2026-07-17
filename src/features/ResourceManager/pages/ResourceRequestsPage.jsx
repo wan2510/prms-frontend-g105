@@ -11,10 +11,10 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
-  getResourceRequirements,
-  createResourceRequirement,
-  submitResourceRequirement,
-  recallResourceRequirement,
+  getResourceRequests,
+  createResourceRequest,
+  submitResourceRequest,
+  recallResourceRequest,
   getProjects
 } from '../services/rmService';
 
@@ -35,8 +35,8 @@ const PRIORITY_CONFIG = {
   LOW:    { color: 'green',  label: 'Thấp' },
 };
 
-export default function ResourceRequirementsPage() {
-  const [requirements, setRequirements] = useState([]);
+export default function ResourceRequestsPage() {
+  const [requests, setRequests] = useState([]);
   const [loading,      setLoading]      = useState(false);
   const [error,        setError]        = useState(null);
   const [activeTab,    setActiveTab]    = useState('DRAFT');
@@ -52,11 +52,11 @@ export default function ResourceRequirementsPage() {
   const [reqForm] = Form.useForm();
 
   // ── 1. Tải danh sách Nhu cầu từ Database theo Trạng thái ─────────────────
-  const fetchRequirements = useCallback(async () => {
+  const fetchRequests = useCallback(async () => {
     try {
       const params = activeTab === 'ALL' ? {} : { status: activeTab };
-      const res = await getResourceRequirements(params);
-      setRequirements(Array.isArray(res) ? res : (res?.content ?? []));
+      const res = await getResourceRequests(params);
+      setRequests(Array.isArray(res) ? res : (res?.content ?? []));
     } catch {
       setError('Không thể kết nối máy chủ để lấy danh sách nhu cầu nguồn lực.');
     } finally {
@@ -70,7 +70,7 @@ export default function ResourceRequirementsPage() {
       if (isMounted) {
         setLoading(true);
         setError(null);
-        fetchRequirements();
+        fetchRequests();
       }
     });
 
@@ -82,16 +82,16 @@ export default function ResourceRequirementsPage() {
       .catch(() => {});
 
     return () => { isMounted = false; };
-  }, [refreshKey, fetchRequirements]);
+  }, [refreshKey, fetchRequests]);
 
   const changeTab = (key) => {
     setActiveTab(key);
   };
 
   // ── 2. Xử lý Gửi Nhu cầu lên Giám đốc (DRAFT → SUBMITTED) ────────────────
-  const handleSubmitRequirement = async (id) => {
+  const handleSubmitRequest = async (id) => {
     try {
-      await submitResourceRequirement(id);
+      await submitResourceRequest(id);
       message.success('Đã gửi yêu cầu bổ sung nhân sự lên ban Giám đốc phê duyệt.');
       setRefreshKey(p => p + 1);
     } catch {
@@ -100,9 +100,9 @@ export default function ResourceRequirementsPage() {
   };
 
   // ── 3. Xử lý Thu hồi Nhu cầu (SUBMITTED → DRAFT) ──────────────────────────
-  const handleRecallRequirement = async (id) => {
+  const handleRecallRequest = async (id) => {
     try {
-      await recallResourceRequirement(id);
+      await recallResourceRequest(id);
       message.warning('Đã thu hồi hồ sơ yêu cầu về trạng thái Bản nháp.');
       setRefreshKey(p => p + 1);
     } catch {
@@ -111,7 +111,7 @@ export default function ResourceRequirementsPage() {
   };
 
   // ── 4. Xử lý Tạo mới Hồ sơ Yêu cầu Nhân sự ──────────────────────────────
-  const handleCreateRequirement = async (values) => {
+  const handleCreateRequest = async (values) => {
     setFormLoading(true);
     try {
       const payload = {
@@ -125,7 +125,7 @@ export default function ResourceRequirementsPage() {
           { skillName: values.skillName, level: values.level, quantity: values.headcount }
         ]
       };
-      await createResourceRequirement(payload);
+      await createResourceRequest(payload);
       message.success('Đã lưu thành công bản nháp nhu cầu nguồn lực.');
       setFormOpen(false);
       reqForm.resetFields();
@@ -138,7 +138,7 @@ export default function ResourceRequirementsPage() {
   };
 
   const columns = [
-    { title: 'Mã Yêu Cầu', dataIndex: 'requirementId', key: 'requirementId', width: 110, render: (v, r) => <Text code>#REQ-{(v ?? r.id)?.substring(0, 8).toUpperCase()}</Text> },
+    { title: 'Mã Yêu Cầu', dataIndex: 'requestId', key: 'requestId', width: 110, render: (v, r) => <Text code>#REQ-{(v ?? r.id)?.substring(0, 8).toUpperCase()}</Text> },
     { title: 'Tiêu đề yêu cầu', dataIndex: 'title', key: 'title', render: (v) => <Text strong>{v}</Text> },
     { title: 'Số lượng cần', dataIndex: 'headcount', key: 'headcount', align: 'center', render: (v) => <Tag color="blue">{v} người</Tag> },
     { 
@@ -156,12 +156,12 @@ export default function ResourceRequirementsPage() {
         <Space size="small">
           <Button type="text" icon={<EyeOutlined />} size="small" onClick={() => { setDetail(r); setDetailOpen(true); }}>Xem</Button>
           {r.status === 'DRAFT' && (
-            <Popconfirm title="Gửi chính thức lên Giám đốc?" onConfirm={() => handleSubmitRequirement(r.requirementId ?? r.id)} okText="Gửi" cancelText="Hủy">
+            <Popconfirm title="Gửi chính thức lên Giám đốc?" onConfirm={() => handleSubmitRequest(r.requestId ?? r.id)} okText="Gửi" cancelText="Hủy">
               <Button type="text" icon={<SendOutlined />} size="small" style={{ color: '#fa8c16' }}>Gửi đi</Button>
             </Popconfirm>
           )}
           {r.status === 'SUBMITTED' && (
-            <Popconfirm title="Thu hồi hồ sơ yêu cầu này?" onConfirm={() => handleRecallRequirement(r.requirementId ?? r.id)} okText="Thu hồi" cancelText="Hủy">
+            <Popconfirm title="Thu hồi hồ sơ yêu cầu này?" onConfirm={() => handleRecallRequest(r.requestId ?? r.id)} okText="Thu hồi" cancelText="Hủy">
               <Button type="text" icon={<UndoOutlined />} size="small" danger>Thu hồi</Button>
             </Popconfirm>
           )}
@@ -174,7 +174,7 @@ export default function ResourceRequirementsPage() {
     <div>
       <Card size="small" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Title level={4} style={{ margin: 0 }}><SolutionOutlined style={{ color: '#722ed1', marginRight: 8 }} />Quản lý Nhu cầu Nguồn lực (Resource Requirements)</Title>
+          <Title level={4} style={{ margin: 0 }}><SolutionOutlined style={{ color: '#722ed1', marginRight: 8 }} />Quản lý Nhu cầu Nguồn lực (Resource Requests)</Title>
           <Space>
             <Button icon={<ReloadOutlined />} onClick={() => setRefreshKey(p => p + 1)} loading={loading}>Làm mới</Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={() => setFormOpen(true)} style={{ background: '#722ed1', borderColor: '#722ed1' }}>Lập yêu cầu bổ sung nhân sự</Button>
@@ -192,11 +192,11 @@ export default function ResourceRequirementsPage() {
 
       {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
 
-      <Table rowKey={(record) => record.requirementId ?? record.id} columns={columns} dataSource={requirements} loading={loading} size="small" />
+      <Table rowKey={(record) => record.requestId ?? record.id} columns={columns} dataSource={requests} loading={loading} size="small" />
 
       {/* Modal 1: Biểu mẫu tạo mới Yêu cầu nhân sự */}
       <Modal open={formOpen} title={<Space><SolutionOutlined style={{ color: '#722ed1' }} />Lập phiếu yêu cầu bổ sung nguồn lực</Space>} onCancel={() => setFormOpen(false)} onOk={() => reqForm.submit()} confirmLoading={formLoading} width={560}>
-        <Form form={reqForm} layout="vertical" onFinish={handleCreateRequirement} style={{ marginTop: 12 }}>
+        <Form form={reqForm} layout="vertical" onFinish={handleCreateRequest} style={{ marginTop: 12 }}>
           <Form.Item name="title" label="Tiêu đề / Vị trí cần tuyển dụng bổ sung" rules={[{ required: true, message: 'Nhập tiêu đề' }]}>
             <Input placeholder="VD: Cần bổ sung gấp 2 vị trí Senior React Developer..." />
           </Form.Item>

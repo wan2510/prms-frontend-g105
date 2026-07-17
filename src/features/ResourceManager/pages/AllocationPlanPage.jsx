@@ -7,12 +7,14 @@ import {
 import {
   ScheduleOutlined, PlusOutlined, EditOutlined, DeleteOutlined,
   ReloadOutlined, UnorderedListOutlined, BarChartOutlined,
+  SwapOutlined, WarningOutlined, FilterOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
   getAllocations, createAllocation, updateAllocation, deleteAllocation,
   getAllocationTimeline, getProjects, getResources,
 } from '../services/rmService';
+import { substituteAssignment } from '../services/conflictService';
 
 const { Title, Text } = Typography;
 const { Option }      = Select;
@@ -190,6 +192,13 @@ export default function AllocationPlanPage() {
   const [loading,     setLoading]     = useState(false);
   const [error,       setError]       = useState(null);
   const [listFilters, setListFilters] = useState({ page: 1, size: 15 });
+  const [filterForm]  = Form.useForm();
+
+  // ── swap (substitute staff) modal ────────────────────────────────
+  const [swapOpen,   setSwapOpen]   = useState(false);
+  const [swapLoad,   setSwapLoad]   = useState(false);
+  const [swapTarget, setSwapTarget] = useState(null);
+  const [swapForm]                  = Form.useForm();
 
   // ── gantt state
   const [timelineData,  setTimelineData]  = useState([]);
@@ -316,6 +325,46 @@ export default function AllocationPlanPage() {
     }
   };
 
+  // ── swap staff (thay thế nhân sự trên 1 assignment) ──────────────────
+  const openSwap = (record) => {
+    setSwapTarget(record);
+    swapForm.resetFields();
+    setSwapOpen(true);
+  };
+
+  const submitSwap = async (vals) => {
+    setSwapLoad(true);
+    try {
+      await substituteAssignment(swapTarget.assignmentId ?? swapTarget.id, {
+        newStaffId: vals.newStaffId,
+        reason:     vals.reason,
+      });
+      message.success('Đã thay thế nhân sự trên phân bổ (Swap).');
+      setSwapOpen(false);
+      swapForm.resetFields();
+      fetchList();
+      fetchGantt();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Lỗi khi swap nhân sự.');
+    } finally {
+      setSwapLoad(false);
+    }
+  };
+
+  // ── filter theo Project / Staff ───────────────────────────────────────
+  const applyFilters = (vals) => {
+    const nf = { ...listFilters, page: 1, ...vals };
+    setListFilters(nf);
+    fetchList(nf);
+  };
+
+  const resetFilters = () => {
+    filterForm.resetFields();
+    const nf = { page: 1, size: 15 };
+    setListFilters(nf);
+    fetchList(nf);
+  };
+
   // ── delete ─────────────────────────────────────────────────────────
   const handleDelete = async (record) => {
     try {
@@ -330,9 +379,9 @@ export default function AllocationPlanPage() {
 
   // ── columns ────────────────────────────────────────────────────────
   const columns = [
-    { title: 'Nhân viên', dataIndex: 'staffName',  key: 'staffName',  width: 160 },
     { title: 'Project',   dataIndex: 'projectName', key: 'projectName', width: 180,
       render: (v) => <Tag color="blue">{v}</Tag> },
+    { title: 'Staff', dataIndex: 'staffName',  key: 'staffName',  width: 160 },
     { title: 'Role',      dataIndex: 'role',        key: 'role',        width: 130 },
     {
       title: 'Thời gian', key: 'dates', width: 210,
@@ -343,7 +392,7 @@ export default function AllocationPlanPage() {
       ),
     },
     {
-      title: 'Allocation', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 130,
+      title: 'New Allocation', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 130,
       render: (v) => (
         <Progress
           percent={v}
@@ -351,6 +400,23 @@ export default function AllocationPlanPage() {
           strokeColor={UTIL_COLOR(v)}
           format={(p) => `${p}%`}
         />
+      ),
+    },
+    {
+      title: 'Capacity', key: 'capacity', width: 100,
+      render: (_, r) => {
+        const remain = Math.max(0, 100 - (r.allocationPercent ?? 0));
+        return remain === 0
+          ? <Tag color="red">Full</Tag>
+          : <span>{remain}% free</span>;
+      },
+    },
+    {
+      title: 'Conflict', key: 'conflict', width: 130,
+      render: (_, r) => (
+        (r.allocationPercent ?? 0) > 100
+          ? <Tag icon={<WarningOutlined />} color="red">Overallocated</Tag>
+          : <Tag color="green">OK</Tag>
       ),
     },
     {
@@ -363,19 +429,24 @@ export default function AllocationPlanPage() {
       },
     },
     {
-      title: 'Hành động', key: 'action', width: 100, fixed: 'right',
+      title: 'Hành động', key: 'action', width: 130, fixed: 'right',
       render: (_, r) => (
         <Space>
-          <Tooltip title="Chỉnh sửa">
+          <Tooltip title="Assign / Điều chỉnh phân bổ">
             <Button type="text" icon={<EditOutlined />} size="small" onClick={() => openEdit(r)} />
           </Tooltip>
+          <Tooltip title="Swap — thay thế nhân sự">
+            <Button type="text" icon={<SwapOutlined />} size="small" onClick={() => openSwap(r)} />
+          </Tooltip>
           <Popconfirm
-            title="Xóa phân bổ này?"
+            title="Remove phân bổ này?"
             description="Hành động không thể hoàn tác."
             onConfirm={() => handleDelete(r)}
-            okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }}
+            okText="Remove" cancelText="Hủy" okButtonProps={{ danger: true }}
           >
-            <Button type="text" icon={<DeleteOutlined />} size="small" danger />
+            <Tooltip title="Remove">
+              <Button type="text" icon={<DeleteOutlined />} size="small" danger />
+            </Tooltip>
           </Popconfirm>
         </Space>
       ),
@@ -401,7 +472,7 @@ export default function AllocationPlanPage() {
             ]}
           />
           <Button icon={<PlusOutlined />} type="primary" onClick={openCreate}>
-            Tạo phân bổ mới
+            Assign nhân sự mới
           </Button>
         </Space>
       </div>
@@ -410,26 +481,59 @@ export default function AllocationPlanPage() {
 
       {/* ── List View ── */}
       {viewMode === 'list' && (
-        <Table
-          rowKey={(r) => r.assignmentId ?? r.id}
-          columns={columns}
-          dataSource={allocations}
-          loading={loading}
-          scroll={{ x: 950 }}
-          pagination={{
-            total,
-            current:  listFilters.page,
-            pageSize: listFilters.size,
-            showSizeChanger: true,
-            showTotal: (t) => `${t} phân bổ`,
-            onChange: (page, size) => {
-              const nf = { ...listFilters, page, size };
-              setListFilters(nf);
-              fetchList(nf);
-            },
-          }}
-          size="small"
-        />
+        <>
+          <Card size="small" style={{ marginBottom: 12 }} bodyStyle={{ padding: '10px 16px' }}>
+            <Form form={filterForm} layout="inline" onFinish={applyFilters}>
+              <Form.Item name="projectId" style={{ marginBottom: 0 }}>
+                <Select placeholder="Project" allowClear showSearch style={{ width: 180 }} optionFilterProp="children">
+                  {projects.map((p) => (
+                    <Option key={p.id ?? p.projectId} value={p.id ?? p.projectId}>{p.name}</Option>
+                  ))}
+                </Select>
+              </Form.Item>
+              <Form.Item name="staffId" style={{ marginBottom: 0 }}>
+                <Select placeholder="Staff" allowClear showSearch style={{ width: 180 }} optionFilterProp="children">
+                  {staff.map((s) => (
+                    <Option key={s.id ?? s.staffId} value={s.id ?? s.staffId}>{s.name}</Option>
+                  ))}
+                </Select>
+              </Form.Item>
+              <Form.Item name="status" style={{ marginBottom: 0 }}>
+                <Select placeholder="Trạng thái" allowClear style={{ width: 140 }}>
+                  <Option value="ACTIVE">Đang chạy</Option>
+                  <Option value="UPCOMING">Sắp tới</Option>
+                  <Option value="ENDED">Đã kết thúc</Option>
+                </Select>
+              </Form.Item>
+              <Form.Item style={{ marginBottom: 0 }}>
+                <Space>
+                  <Button type="primary" htmlType="submit" icon={<FilterOutlined />}>Lọc</Button>
+                  <Button onClick={resetFilters}>Reset</Button>
+                </Space>
+              </Form.Item>
+            </Form>
+          </Card>
+          <Table
+            rowKey={(r) => r.assignmentId ?? r.id}
+            columns={columns}
+            dataSource={allocations}
+            loading={loading}
+            scroll={{ x: 1050 }}
+            pagination={{
+              total,
+              current:  listFilters.page,
+              pageSize: listFilters.size,
+              showSizeChanger: true,
+              showTotal: (t) => `${t} phân bổ`,
+              onChange: (page, size) => {
+                const nf = { ...listFilters, page, size };
+                setListFilters(nf);
+                fetchList(nf);
+              },
+            }}
+            size="small"
+          />
+        </>
       )}
 
       {/* ── Gantt View ── */}
@@ -467,11 +571,11 @@ export default function AllocationPlanPage() {
       <Modal
         open={formOpen}
         title={<Space>{editTarget ? <EditOutlined /> : <PlusOutlined />}
-          {editTarget ? 'Chỉnh sửa phân bổ' : 'Tạo phân bổ mới'}</Space>}
+          {editTarget ? 'Save Plan — chỉnh sửa phân bổ' : 'Assign — tạo phân bổ mới'}</Space>}
         onCancel={() => { setFormOpen(false); allocForm.resetFields(); }}
         onOk={() => allocForm.submit()}
         confirmLoading={formLoad}
-        okText={editTarget ? 'Lưu thay đổi' : 'Tạo phân bổ'}
+        okText={editTarget ? 'Save Plan' : 'Assign'}
         width={540}
       >
         <Form form={allocForm} layout="vertical" onFinish={submitForm} style={{ marginTop: 8 }}>
@@ -508,6 +612,34 @@ export default function AllocationPlanPage() {
               </Form.Item>
             </Col>
           </Row>
+        </Form>
+      </Modal>
+
+      {/* Swap Modal — thay thế nhân sự trên 1 assignment mà không hủy plan */}
+      <Modal
+        open={swapOpen}
+        title={<Space><SwapOutlined />Swap nhân sự: {swapTarget?.staffName} → {swapTarget?.projectName}</Space>}
+        onCancel={() => { setSwapOpen(false); swapForm.resetFields(); }}
+        onOk={() => swapForm.submit()}
+        confirmLoading={swapLoad}
+        okText="Xác nhận Swap"
+        width={480}
+      >
+        <Form form={swapForm} layout="vertical" onFinish={submitSwap} style={{ marginTop: 8 }}>
+          <Form.Item name="newStaffId" label="Nhân sự thay thế"
+            rules={[{ required: true, message: 'Chọn nhân sự thay thế' }]}>
+            <Select showSearch placeholder="Chọn nhân sự..." optionFilterProp="children">
+              {staff
+                .filter((s) => (s.id ?? s.staffId) !== (swapTarget?.staffId))
+                .map((s) => (
+                  <Option key={s.id ?? s.staffId} value={s.id ?? s.staffId}>{s.name}</Option>
+                ))}
+            </Select>
+          </Form.Item>
+          <Form.Item name="reason" label="Lý do swap"
+            rules={[{ required: true, message: 'Nhập lý do' }]}>
+            <Input.TextArea rows={3} placeholder="VD: Nhân sự cũ bị overallocated / nghỉ phép / skill mismatch..." />
+          </Form.Item>
         </Form>
       </Modal>
     </div>

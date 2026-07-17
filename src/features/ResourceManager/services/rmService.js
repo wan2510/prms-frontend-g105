@@ -14,18 +14,20 @@ export const getResources = (params = {}) =>
 export const getResource = (resourceId) =>
   axiosClient.get(`/resources/${resourceId}`);
 
-/** Cập nhật thông tin nhân sự (RM edit) */
-export const updateResource = (resourceId, payload) =>
-  axiosClient.patch(`/resources/${resourceId}`, payload);
-// payload: { skills?, level?, department?, note? }
+// NOTE: RM không được sửa hồ sơ nhân viên (PUT/PATCH/DELETE /staff là quyền của HR).
+// Hàm updateResource(...) đã bị loại bỏ theo đúng phân quyền RM trong SRS/UCS.
 
 /** Danh sách kỹ năng (dùng cho filter/form) */
 export const getSkills = () =>
   axiosClient.get('/resources/meta/skills');
 
-/** Danh sách phòng ban */
+/** Danh sách phòng ban / team */
 export const getDepartments = () =>
   axiosClient.get('/resources/meta/departments');
+
+/** Danh sách vị trí (position) — dùng cho filter Position */
+export const getPositions = () =>
+  axiosClient.get('/resources/meta/positions');
 
 // ────────────────────────────────────────────────
 // ALLOCATION PLAN
@@ -87,22 +89,27 @@ export const rejectReport = (reportId, payload) =>
   axiosClient.patch(`/reports/${reportId}/review`, { action: 'REJECT', ...payload });
 // payload: { reviewNote } — bắt buộc khi reject
 
+export const getAnalyticsReport = (type, params = {}) =>
+  axiosClient.get(`/reports/analytics/${type}`, { params });
+// type: 'capacity' | 'availability' | 'utilization' | 'conflict' | 'allocation'
+// params: { from?, to?, department?, projectId? }
+
 // ────────────────────────────────────────────────
-// RESOURCE REQUIREMENTS
+// RESOURCE REQUESTS (PM gửi yêu cầu nguồn lực, RM xử lý)
 // ────────────────────────────────────────────────
 
-/** Danh sách resource requirement đã gửi */
-export const getResourceRequirements = (params = {}) =>
+/** Danh sách resource request đã gửi */
+export const getResourceRequests = (params = {}) =>
   axiosClient.get('/resource-requirements', { params });
 // params: { status, page, size }
 // status: 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED'
 
 /** Chi tiết một requirement */
-export const getResourceRequirement = (requirementId) =>
+export const getResourceRequest = (requirementId) =>
   axiosClient.get(`/resource-requirements/${requirementId}`);
 
 /** RM tạo mới và gửi lên Director */
-export const createResourceRequirement = (payload) =>
+export const createResourceRequest = (payload) =>
   axiosClient.post('/resource-requirements', payload);
 // payload: {
 //   title, projectId, neededBy (date),
@@ -111,13 +118,13 @@ export const createResourceRequirement = (payload) =>
 // }
 
 /** RM cập nhật requirement còn DRAFT */
-export const updateResourceRequirement = (requirementId, payload) =>
+export const updateResourceRequest = (requirementId, payload) =>
   axiosClient.patch(`/resource-requirements/${requirementId}`, payload);
 
 /** RM gửi chính thức lên Director (DRAFT → SUBMITTED) */
-export const submitResourceRequirement = (requirementId) =>
+export const submitResourceRequest = (requirementId) =>
   axiosClient.post(`/resource-requirements/${requirementId}/submit`);
 
 /** RM thu hồi requirement (SUBMITTED → DRAFT) */
-export const recallResourceRequirement = (requirementId) =>
+export const recallResourceRequest = (requirementId) =>
   axiosClient.post(`/resource-requirements/${requirementId}/recall`);

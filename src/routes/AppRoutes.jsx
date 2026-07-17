@@ -17,9 +17,12 @@ import ProjectTermPage    from '../features/admin/pages/ProjectTermPage';
 import ReportTermPage     from '../features/admin/pages/ReportTermPage';
 
 // Director
-import DirectorDashboard      from '../features/director/pages/DirectorDashboard';
-import DirectorEscalationPage from '../features/director/pages/DirectorEscalationPage';
-import DirectorHiringRequestsPage from '../features/director/pages/DirectorHiringRequestsPage';
+import DirectorDashboard          from '../features/director/pages/DirectorDashboard.jsx';
+import DirectorConflictsPage      from '../features/director/pages/DirectorConflictsPage.jsx';
+import DirectorResolveWaysPage    from '../features/director/pages/DirectorResolveWaysPage.jsx';
+import DirectorEscalationPage     from '../features/director/pages/DirectorEscalationPage.jsx';
+import DirectorHiringRequestsPage from '../features/director/pages/DirectorHiringRequestsPage.jsx';
+import DirectorReportsPage        from '../features/director/pages/DirectorReportsPage.jsx';
 
 // HR
 import HRDashboard     from '../features/humanResource/pages/HRDashboard';
@@ -33,10 +36,9 @@ import ResourceManagerDashboard    from '../features/ResourceManager/pages/Resou
 import ResourceInventoryPage      from '../features/ResourceManager/pages/ResourceInventoryPage';
 import AllocationPlanPage         from '../features/ResourceManager/pages/AllocationPlanPage';
 import ConflictCasesPage          from '../features/ResourceManager/pages/ConflictCasesPage';
-import EscalationPage             from '../features/ResourceManager/pages/EscalationPage';
 import ReportsPage                from '../features/ResourceManager/pages/ReportsPage';
-import ResourceRequirementsPage   from '../features/ResourceManager/pages/ResourceRequirementsPage';
-import ResourceRequirementsHiringPage from '../features/ResourceManager/pages/ResourceRequirementsHiringPage';
+import ResourceRequestsPage       from '../features/ResourceManager/pages/ResourceRequestsPage';
+import HiringRequestsPage         from '../features/ResourceManager/pages/HiringRequestsPage';
 
 // Project Manager
 import ProjectManagerDashboard from '../features/projectManager/pages/ProjectManagerDashboard';
@@ -77,8 +79,11 @@ function AppRoutes() {
 
         {/* DIRECTOR */}
         <Route path="/director/dashboard"   element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorDashboard /></RoleRoute>} />
+        <Route path="/director/conflicts"   element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorConflictsPage /></RoleRoute>} />
+        <Route path="/director/conflicts/:caseId/resolve-ways" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorResolveWaysPage /></RoleRoute>} />
         <Route path="/director/escalations" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorEscalationPage /></RoleRoute>} />
         <Route path="/director/hr-requests" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorHiringRequestsPage /></RoleRoute>} />
+        <Route path="/director/reports"     element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorReportsPage /></RoleRoute>} />
 
         {/* HR */}
         <Route path="/hr/dashboard"  element={<RoleRoute allowedRoles={['HR']}><HRDashboard /></RoleRoute>} />
@@ -88,14 +93,14 @@ function AppRoutes() {
         <Route path="/hr/reports" element={<RoleRoute allowedRoles={['HR']}><HRReportsPage /></RoleRoute>} />
 
         {/* RESOURCE MANAGER */}
-        <Route path="/rm/dashboard"             element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceManagerDashboard /></RoleRoute>} />
-        <Route path="/rm/resources"             element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceInventoryPage /></RoleRoute>} />
-        <Route path="/rm/allocation"           element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><AllocationPlanPage /></RoleRoute>} />
-        <Route path="/rm/conflicts"             element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ConflictCasesPage /></RoleRoute>} />
-        <Route path="/rm/escalations"           element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><EscalationPage /></RoleRoute>} />
-        <Route path="/rm/reports"               element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ReportsPage /></RoleRoute>} />
-        <Route path="/rm/resource-requirements" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequirementsPage /></RoleRoute>} />
-        <Route path="/rm/hiring-requirements" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequirementsHiringPage /></RoleRoute>} />
+        <Route path="/rm/dashboard"          element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceManagerDashboard /></RoleRoute>} />
+        <Route path="/rm/resources"          element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceInventoryPage /></RoleRoute>} />
+        <Route path="/rm/allocation-plan"    element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><AllocationPlanPage /></RoleRoute>} />
+        <Route path="/rm/conflicts"          element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ConflictCasesPage /></RoleRoute>} />
+        <Route path="/rm/reports"            element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ReportsPage /></RoleRoute>} />
+        <Route path="/rm/resource-requests"  element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequestsPage /></RoleRoute>} />
+        <Route path="/rm/hiring-requests"    element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><HiringRequestsPage /></RoleRoute>} />
+        {/* Đã bỏ /rm/escalations — escalate xử lý ngay trong ConflictCasesPage */}
 
         {/* PROJECT MANAGER */}
         <Route path="/pm/dashboard"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ProjectManagerDashboard /></RoleRoute>} />

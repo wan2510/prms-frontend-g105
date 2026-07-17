@@ -27,12 +27,10 @@ const MENU_BY_ROLE = {
 
     DIRECTOR: [
         { key: '/director/dashboard',     icon: <DashboardOutlined />,  label: 'Dashboard' },
-        { key: '/director/projects',      icon: <ProjectOutlined />,    label: 'Projects' },
-        { key: '/director/milestone',     icon: <ScheduleOutlined />,   label: 'Milestone Plans' },
-        { key: '/director/allocation',    icon: <TeamOutlined />,       label: 'Allocation Plan' },
-        { key: '/director/escalations',   icon: <WarningOutlined />,    label: 'Escalation Cases' },
-        { key: '/director/reports',       icon: <FileTextOutlined />,   label: 'Review Reports' },
+        { key: '/director/conflicts',     icon: <WarningOutlined />,    label: 'Conflict Cases' },
+        { key: '/director/escalations',   icon: <AuditOutlined />,      label: 'Escalation Cases' },
         { key: '/director/hr-requests',   icon: <SolutionOutlined />,   label: 'HR Requirements' },
+        { key: '/director/reports',       icon: <FileTextOutlined />,   label: 'Review Reports' },
     ],
 
     HR: [
@@ -43,13 +41,13 @@ const MENU_BY_ROLE = {
     ],
 
     RESOURCE_MANAGER: [
-        { key: '/rm/dashboard',             icon: <DashboardOutlined />, label: 'Dashboard' },
-        { key: '/rm/resources',             icon: <TeamOutlined />,      label: 'Resource Inventory' },
-        { key: '/rm/allocation',            icon: <ScheduleOutlined />,  label: 'Allocation Plan' },
-        { key: '/rm/conflicts',             icon: <WarningOutlined />,   label: 'Conflict Cases' },
-        { key: '/rm/escalations',           icon: <AuditOutlined />,     label: 'Escalation Cases' },
-        { key: '/rm/reports',               icon: <FileTextOutlined />,  label: 'Reports' },
-        { key: '/rm/resource-requirements', icon: <SolutionOutlined />,  label: 'Resource Requirements' },
+        { key: '/rm/dashboard',            icon: <DashboardOutlined />, label: 'Dashboard' },
+        { key: '/rm/resources',            icon: <TeamOutlined />,      label: 'Resource Inventory' },
+        { key: '/rm/resource-requests',    icon: <SolutionOutlined />,  label: 'Resource Requests' },
+        { key: '/rm/allocation-plan',      icon: <ScheduleOutlined />,  label: 'Allocation Plan' },
+        { key: '/rm/conflicts',            icon: <WarningOutlined />,   label: 'Conflict Cases' },
+        { key: '/rm/hiring-requests',      icon: <SolutionOutlined />,  label: 'Hiring Requests' },
+        { key: '/rm/reports',              icon: <FileTextOutlined />,  label: 'Reports' },
     ],
 
     PROJECT_MANAGER: [
