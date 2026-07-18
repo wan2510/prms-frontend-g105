@@ -13,25 +13,17 @@ import {
   getConflictCase,
   respondToProposal,
 } from '../../ResourceManager/services/conflictService';
+import { CONFLICT_STATUS, RESOLUTION_TYPE } from '../../../utils/enums';
 
 const { TextArea } = Input;
 const { Title, Text, Paragraph } = Typography;
 
-const RESOLUTION_TYPE_LABELS = {
-  ADJUST_TIMELINE:      'Điều chỉnh timeline',
-  REBALANCE_ALLOCATION: 'Cân bằng lại % phân bổ',
-  SUBSTITUTE_STAFF:     'Thay thế nhân sự',
-  INITIATE_TRAINING:    'Kế hoạch đào tạo',
-};
-
-const STATUS_MAP = {
-  OPEN:      { status: 'warning', text: 'Mở' },
-  IN_REVIEW: { status: 'processing', text: 'Đang phân tích' },
-  PROPOSED:  { status: 'processing', text: 'Đã đề xuất' },
-  RESOLVED:  { status: 'success', text: 'Đã giải quyết' },
-  ESCALATED: { status: 'error', text: 'Đang khiếu nại' },
-  CLOSED:    { status: 'default', text: 'Đã đóng' },
-};
+// Enum tập trung — Backend là nguồn chuẩn (src/utils/enums.js).
+const RESOLUTION_TYPE_LABELS = Object.fromEntries(
+  Object.entries(RESOLUTION_TYPE).map(([k, v]) => [k, v.label]),
+);
+// CONFLICT_STATUS: { badge, label } theo key BE Open|InReview|Resolved|Escalated|Closed
+const STATUS_MAP = CONFLICT_STATUS;
 
 export default function PMConflictPage({ actorLabel = 'Project Manager' }) {
   const [cases,          setCases]          = useState([]);
@@ -76,7 +68,7 @@ export default function PMConflictPage({ actorLabel = 'Project Manager' }) {
     try {
       const data = await getConflictCase(record.caseId ?? record.id);
       setDetail(data);
-      const pending = (data.proposals ?? []).find(p => p.status === 'Pending' || p.status === 'PENDING');
+      const pending = (data.proposals ?? []).find(p => p.responseStatus === 'Pending');
       setActiveProposal(pending || null);
     } catch {
       message.error('Không thể tải thông tin chi tiết xung đột.');
@@ -105,15 +97,15 @@ export default function PMConflictPage({ actorLabel = 'Project Manager' }) {
   };
 
   const columns = [
-    { title: 'Case ID', dataIndex: 'caseId', key: 'caseId', render: (v) => <Text code>#{v?.substring(0, 8).toUpperCase()}</Text> },
+    { title: 'Case ID', dataIndex: 'caseId', key: 'caseId', render: (v) => <Text code>#{v}</Text> },
     { title: 'Nhân viên bị ảnh hưởng', dataIndex: 'affectedStaffName', key: 'affectedStaffName' },
     { title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType', render: (v) => <Tag color="red">{v}</Tag> },
     { title: 'Mức độ', dataIndex: 'severity', key: 'severity', render: (v) => <Tag color={v === 'HIGH' ? 'volcano' : 'orange'}>{v}</Tag> },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status',
       render: (s) => {
-        const cfg = STATUS_MAP[s] || { status: 'default', text: s };
-        return <Badge status={cfg.status} text={cfg.text} />;
+        const cfg = STATUS_MAP[s] || { badge: 'default', label: s };
+        return <Badge status={cfg.badge} text={cfg.label} />;
       }
     },
     { title: 'Hành động', key: 'action', render: (_, r) => <Button type="link" icon={<EyeOutlined />} onClick={() => openDetail(r)}>Xem chi tiết</Button> },
@@ -135,7 +127,7 @@ export default function PMConflictPage({ actorLabel = 'Project Manager' }) {
 
       <Table rowKey={(r) => r.caseId ?? r.id} columns={columns} dataSource={cases} loading={loading} size="small" />
 
-      <Modal open={detailOpen} title={`Chi tiết Xung đột vụ việc #${detail?.caseId?.substring(0, 8).toUpperCase()}`} onCancel={() => setDetailOpen(false)} footer={null} width={700}>
+      <Modal open={detailOpen} title={`Chi tiết Xung đột vụ việc #${detail?.caseId ?? ''}`} onCancel={() => setDetailOpen(false)} footer={null} width={700}>
         {detailLoad ? <Spin style={{ display: 'block', margin: '40px auto' }} /> : detail && (
           <>
             <Descriptions size="small" bordered column={2} style={{ marginTop: 12 }}>
@@ -149,7 +141,7 @@ export default function PMConflictPage({ actorLabel = 'Project Manager' }) {
             {activeProposal ? (
               <Alert
                 type="warning"
-                message={<Text strong>Phương án đề xuất: {RESOLUTION_TYPE_LABELS[activeProposal.resolutionType] || activeProposal.resolutionType}</Text>}
+                message={<Text strong>Phương án đề xuất: {RESOLUTION_TYPE_LABELS[activeProposal.optionType] || activeProposal.optionType}</Text>}
                 description={
                   <div style={{ marginTop: 6 }}>
                     <Paragraph type="secondary">{activeProposal.description}</Paragraph>
@@ -166,10 +158,10 @@ export default function PMConflictPage({ actorLabel = 'Project Manager' }) {
                 <div style={{ fontWeight: 600, marginTop: 16, marginBottom: 8 }}>Lịch sử thương lượng phương án:</div>
                 <Timeline size="small" items={detail.proposals.map((p, i) => ({
                   key: i,
-                  color: p.status === 'Accepted' || p.status === 'ACCEPTED' ? 'green' : p.status === 'Rejected' || p.status === 'REJECTED' ? 'red' : 'blue',
+                  color: p.responseStatus === 'Accepted' ? 'green' : p.responseStatus === 'Rejected' ? 'red' : 'blue',
                   children: (
                     <div>
-                      <Text strong>{RESOLUTION_TYPE_LABELS[p.resolutionType] || p.resolutionType}</Text> - <Tag>{p.status}</Tag>
+                      <Text strong>{RESOLUTION_TYPE_LABELS[p.optionType] || p.optionType}</Text> - <Tag>{p.responseStatus}</Tag>
                       <div>{p.description}</div>
                     </div>
                   )

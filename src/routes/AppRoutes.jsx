@@ -1,5 +1,12 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { RoleRoute, PrivateRoute } from './PrivateRoute';
+import { ROLE_DASHBOARD_MAP } from '../utils/constants';
+
+// Điều hướng path lạ về dashboard theo role nếu đã đăng nhập, ngược lại về /login.
+const resolveHome = () => {
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  return (localStorage.getItem('token') && ROLE_DASHBOARD_MAP[user.role]) || '/login';
+};
 
 // Layouts
 import AuthLayout from '../components/layout/AuthLayout/AuthLayout';
@@ -43,11 +50,14 @@ import HiringRequestsPage         from '../features/ResourceManager/pages/Hiring
 // Project Manager
 import ProjectManagerDashboard from '../features/projectManager/pages/ProjectManagerDashboard';
 import PMConflictPage          from '../features/projectManager/pages/PMConflictPage';
+import PMTasksPage             from '../features/projectManager/pages/PMTasksPage';
+import PMProjectsPage          from '../features/projectManager/pages/PMProjectsPage';
 
 // Team Lead
 import TeamLeadDashboard from '../features/teamLead/pages/TeamLeadDashboard';
 import TLConflictPage    from '../features/teamLead/pages/TLConflictPage';
 import SkillRequestReviewPage from '../features/teamLead/pages/SkillRequestReviewPage';
+import TimesheetApprovalPage from '../features/teamLead/pages/TimesheetApprovalPage';
 import { TeamManagement } from '../features/teamLead';
 
 // Staff
@@ -55,6 +65,7 @@ import StaffDashboard   from '../features/staff/pages/StaffDashboard';
 import RaiseConflictPage from '../features/staff/pages/RaiseConflictPage';
 import MyAssignmentsPage from '../features/staff/pages/MyAssignmentsPage';
 import MySkillRequestsPage from '../features/staff/pages/MySkillRequestsPage';
+import MyTimesheetPage from '../features/staff/pages/MyTimesheetPage';
 import MyProfilePage from '../features/shared/pages/MyProfilePage';
 
 function AppRoutes() {
@@ -104,6 +115,8 @@ function AppRoutes() {
 
         {/* PROJECT MANAGER */}
         <Route path="/pm/dashboard"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ProjectManagerDashboard /></RoleRoute>} />
+        <Route path="/pm/projects"   element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMProjectsPage /></RoleRoute>} />
+        <Route path="/pm/tasks"      element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMTasksPage /></RoleRoute>} />
         <Route path="/pm/conflicts"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMConflictPage /></RoleRoute>} />
 
         {/* TEAM LEAD */}
@@ -111,6 +124,7 @@ function AppRoutes() {
         <Route path="/tl/team"       element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamManagement /></RoleRoute>} />
         <Route path="/tl/conflicts"  element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLConflictPage /></RoleRoute>} />
         <Route path="/tl/skill-requests" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><SkillRequestReviewPage /></RoleRoute>} />
+        <Route path="/tl/timesheets" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TimesheetApprovalPage /></RoleRoute>} />
 
         {/* STAFF */}
         <Route path="/staff/dashboard" element={<RoleRoute allowedRoles={['STAFF']}><StaffDashboard /></RoleRoute>} />
@@ -119,10 +133,14 @@ function AppRoutes() {
         <Route path="/staff/my-tasks" element={<RoleRoute allowedRoles={['STAFF']}><MyAssignmentsPage /></RoleRoute>} />
         <Route path="/staff/schedule" element={<RoleRoute allowedRoles={['STAFF']}><MyAssignmentsPage /></RoleRoute>} />
         <Route path="/staff/skill-requests" element={<RoleRoute allowedRoles={['STAFF']}><MySkillRequestsPage /></RoleRoute>} />
+        <Route path="/staff/timesheet" element={<RoleRoute allowedRoles={['STAFF']}><MyTimesheetPage /></RoleRoute>} />
 
         {/* PROFILE — dùng chung cho MỌI role đã đăng nhập (thay cho /staff/profile chỉ dành riêng Staff/TeamLead) */}
         <Route path="/profile" element={<PrivateRoute><MyProfilePage /></PrivateRoute>} />
       </Route>
+
+      {/* Catch-all: path không khớp -> dashboard theo role (nếu đã đăng nhập) hoặc /login */}
+      <Route path="*" element={<Navigate to={resolveHome()} replace />} />
     </Routes>
   );
 }

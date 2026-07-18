@@ -6,7 +6,7 @@ import {
     ScheduleOutlined, FileTextOutlined,
     UserOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined,
     CalendarOutlined, BookOutlined, AuditOutlined, SolutionOutlined,
-    WarningOutlined
+    WarningOutlined, ClockCircleOutlined
 } from '@ant-design/icons';
 import { ROLE_COLORS, ROLE_LABELS } from '../../../utils/constants';
 import useLogin from '../../../features/auth/hooks/useLogin';
@@ -36,6 +36,7 @@ const MENU_BY_ROLE = {
     HR: [
         { key: '/hr/dashboard',           icon: <DashboardOutlined />,  label: 'Dashboard' },
         { key: '/hr/employees',           icon: <UserOutlined />,       label: 'Employees' },
+        { key: '/hr/skill-requests',      icon: <BookOutlined />,       label: 'Skill Requests' },
         { key: '/hr/hiring-requirements', icon: <SolutionOutlined />,   label: 'Hiring Requirements' },
         { key: '/hr/reports',             icon: <FileTextOutlined />,   label: 'HR Reports' },
     ],
@@ -50,27 +51,33 @@ const MENU_BY_ROLE = {
         { key: '/rm/reports',              icon: <FileTextOutlined />,  label: 'Reports' },
     ],
 
+    // PM chỉ có 2 màn được hiện thực (Dashboard, Conflict Cases). Đã bỏ 4 mục
+    // menu chết trỏ tới route/page chưa tồn tại: /pm/projects, /pm/team,
+    // /pm/requests, /pm/reports.
     PROJECT_MANAGER: [
         { key: '/pm/dashboard',  icon: <DashboardOutlined />, label: 'Dashboard' },
         { key: '/pm/projects',   icon: <ProjectOutlined />,   label: 'Projects của tôi' },
-        { key: '/pm/team',       icon: <TeamOutlined />,      label: 'Team' },
-        { key: '/pm/requests',   icon: <FileTextOutlined />,  label: 'Resource Requests' },
+        { key: '/pm/tasks',      icon: <ScheduleOutlined />,  label: 'Task Management' },
         { key: '/pm/conflicts',  icon: <WarningOutlined />,   label: 'Conflict Cases' },
-        { key: '/pm/reports',    icon: <ScheduleOutlined />,  label: 'Báo cáo' },
     ],
 
+    // Bỏ 2 mục menu chết (/tl/tasks, /tl/reports — chưa có route/page); bổ sung
+    // '/tl/skill-requests' (SkillRequestReviewPage đã có route nhưng thiếu menu).
     TEAM_LEAD: [
-        { key: '/tl/dashboard',  icon: <DashboardOutlined />, label: 'Dashboard' },
-        { key: '/tl/team',       icon: <TeamOutlined />,      label: 'Team của tôi' },
-        { key: '/tl/conflicts',  icon: <WarningOutlined />,   label: 'Conflict Cases' },
-        { key: '/tl/tasks',      icon: <ScheduleOutlined />,  label: 'Công việc' },
-        { key: '/tl/reports',    icon: <FileTextOutlined />,  label: 'Báo cáo' },
+        { key: '/tl/dashboard',      icon: <DashboardOutlined />, label: 'Dashboard' },
+        { key: '/tl/team',           icon: <TeamOutlined />,      label: 'Team của tôi' },
+        { key: '/tl/skill-requests', icon: <BookOutlined />,      label: 'Skill Requests' },
+        { key: '/tl/timesheets',     icon: <ClockCircleOutlined />, label: 'Duyệt Timesheet' },
+        { key: '/tl/conflicts',      icon: <WarningOutlined />,   label: 'Conflict Cases' },
     ],
 
+    // Bổ sung '/staff/skill-requests' (MySkillRequestsPage đã có route nhưng thiếu menu).
     STAFF: [
         { key: '/staff/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
         { key: '/staff/my-tasks',  icon: <ScheduleOutlined />,  label: 'Công việc của tôi' },
         { key: '/staff/schedule',  icon: <CalendarOutlined />,  label: 'Lịch phân công' },
+        { key: '/staff/skill-requests', icon: <BookOutlined />, label: 'Yêu cầu kỹ năng' },
+        { key: '/staff/timesheet', icon: <ClockCircleOutlined />, label: 'Timesheet' },
         { key: '/staff/raise-conflict', icon: <WarningOutlined />, label: 'Báo cáo vấn đề phân bổ' },
     ],
 };

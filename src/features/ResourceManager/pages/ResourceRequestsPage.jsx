@@ -1,45 +1,36 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Table, Tag, Button, Modal, Form, Input, Select, Space, Alert,
-   message, Descriptions, Divider, Typography, Badge, Tabs,
+   message, Descriptions, Typography, Badge, Tabs,
   DatePicker, InputNumber, Card, Popconfirm, Row, Col
 } from 'antd';
 import {
-  SolutionOutlined, PlusOutlined, SendOutlined,
-  ReloadOutlined, UndoOutlined, FileTextOutlined,
+  SolutionOutlined, PlusOutlined,
+  ReloadOutlined, UndoOutlined,
   EyeOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
   getResourceRequests,
   createResourceRequest,
-  submitResourceRequest,
   recallResourceRequest,
   getProjects
 } from '../services/rmService';
+import { HIRING_STATUS } from '../../../utils/enums';
 
 const { Title, Text, Paragraph } = Typography;
 const { Option } = Select;
 const { TextArea } = Input;
 
-const STATUS_CONFIG = {
-  DRAFT:     { color: 'default', label: 'Bản nháp' },
-  SUBMITTED: { color: 'orange',  label: 'Đang chờ duyệt' },
-  APPROVED:  { color: 'green',   label: 'Đã phê duyệt' },
-  REJECTED:  { color: 'red',     label: 'Bị từ chối' },
-};
-
-const PRIORITY_CONFIG = {
-  HIGH:   { color: 'red',    label: 'Cao' },
-  MEDIUM: { color: 'orange', label: 'Trung bình' },
-  LOW:    { color: 'green',  label: 'Thấp' },
-};
+// Trạng thái CHUẨN từ Backend (bảng hiring_request) — xem src/utils/enums.js
+// PENDING | APPROVED | REJECTED | CANCELLED | INPROGRESS | FULFILLED
+const STATUS_CONFIG = HIRING_STATUS;
 
 export default function ResourceRequestsPage() {
   const [requests, setRequests] = useState([]);
   const [loading,      setLoading]      = useState(false);
   const [error,        setError]        = useState(null);
-  const [activeTab,    setActiveTab]    = useState('DRAFT');
+  const [activeTab,    setActiveTab]    = useState('PENDING');
   const [projects,     setProjects]     = useState([]);
   const [refreshKey,   setRefreshKey]   = useState(0);
 
@@ -48,10 +39,10 @@ export default function ResourceRequestsPage() {
   const [formLoading,  setFormLoading]  = useState(false);
   const [detailOpen,   setDetailOpen]   = useState(false);
   const [detail,       setDetail]       = useState(null);
-  
+
   const [reqForm] = Form.useForm();
 
-  // ── 1. Tải danh sách Nhu cầu từ Database theo Trạng thái ─────────────────
+  // ── 1. Tải danh sách yêu cầu từ Backend theo trạng thái ──────────────────
   const fetchRequests = useCallback(async () => {
     try {
       const params = activeTab === 'ALL' ? {} : { status: activeTab };
@@ -88,29 +79,20 @@ export default function ResourceRequestsPage() {
     setActiveTab(key);
   };
 
-  // ── 2. Xử lý Gửi Nhu cầu lên Giám đốc (DRAFT → SUBMITTED) ────────────────
-  const handleSubmitRequest = async (id) => {
-    try {
-      await submitResourceRequest(id);
-      message.success('Đã gửi yêu cầu bổ sung nhân sự lên ban Giám đốc phê duyệt.');
-      setRefreshKey(p => p + 1);
-    } catch {
-      message.error('Lỗi khi gửi hồ sơ yêu cầu.');
-    }
-  };
-
-  // ── 3. Xử lý Thu hồi Nhu cầu (SUBMITTED → DRAFT) ──────────────────────────
+  // ── 2. Thu hồi yêu cầu (PENDING → CANCELLED) ─────────────────────────────
   const handleRecallRequest = async (id) => {
     try {
       await recallResourceRequest(id);
-      message.warning('Đã thu hồi hồ sơ yêu cầu về trạng thái Bản nháp.');
+      message.warning('Đã thu hồi (hủy) hồ sơ yêu cầu.');
       setRefreshKey(p => p + 1);
     } catch {
       message.error('Lỗi khi thu hồi hồ sơ.');
     }
   };
 
-  // ── 4. Xử lý Tạo mới Hồ sơ Yêu cầu Nhân sự ──────────────────────────────
+  // ── 3. Tạo mới hồ sơ yêu cầu nhân sự ─────────────────────────────────────
+  // FE gửi title/priority/neededBy/skills; Backend gộp các trường này vào cột
+  // `reason` (hiring_request không có cột riêng) và tạo bản ghi ở trạng thái PENDING.
   const handleCreateRequest = async (values) => {
     setFormLoading(true);
     try {
@@ -126,7 +108,7 @@ export default function ResourceRequestsPage() {
         ]
       };
       await createResourceRequest(payload);
-      message.success('Đã lưu thành công bản nháp nhu cầu nguồn lực.');
+      message.success('Đã gửi yêu cầu bổ sung nhân sự lên Giám đốc (trạng thái PENDING).');
       setFormOpen(false);
       reqForm.resetFields();
       setRefreshKey(p => p + 1);
@@ -137,31 +119,24 @@ export default function ResourceRequestsPage() {
     }
   };
 
+  // ResourceRequestDto: { id, requestedByName, jobPositionName, jobLevelName,
+  //   quantity, reason, status, decisionReason, decidedAt, createdAt }
   const columns = [
-    { title: 'Mã Yêu Cầu', dataIndex: 'requestId', key: 'requestId', width: 110, render: (v, r) => <Text code>#REQ-{(v ?? r.id)?.substring(0, 8).toUpperCase()}</Text> },
-    { title: 'Tiêu đề yêu cầu', dataIndex: 'title', key: 'title', render: (v) => <Text strong>{v}</Text> },
-    { title: 'Số lượng cần', dataIndex: 'headcount', key: 'headcount', align: 'center', render: (v) => <Tag color="blue">{v} người</Tag> },
-    { 
-      title: 'Độ ưu tiên', dataIndex: 'priority', key: 'priority',
-      render: (p) => <Tag color={PRIORITY_CONFIG[p]?.color}>{PRIORITY_CONFIG[p]?.label ?? p}</Tag>
-    },
-    { title: 'Hạn quân số', dataIndex: 'neededBy', key: 'neededBy', render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
-    { 
+    { title: 'Mã Yêu Cầu', dataIndex: 'id', key: 'id', width: 110, render: (v) => <Text code>#REQ-{v}</Text> },
+    { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', render: (v) => <Text strong>{v ?? '—'}</Text> },
+    { title: 'Số lượng cần', dataIndex: 'quantity', key: 'quantity', align: 'center', render: (v) => <Tag color="blue">{v} người</Tag> },
+    { title: 'Ngày tạo', dataIndex: 'createdAt', key: 'createdAt', render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
+    {
       title: 'Trạng thái', dataIndex: 'status', key: 'status',
       render: (s) => <Badge color={STATUS_CONFIG[s]?.color} text={STATUS_CONFIG[s]?.label ?? s} />
     },
     {
-      title: 'Hành động', key: 'action', width: 180, fixed: 'right',
+      title: 'Hành động', key: 'action', width: 160, fixed: 'right',
       render: (_, r) => (
         <Space size="small">
           <Button type="text" icon={<EyeOutlined />} size="small" onClick={() => { setDetail(r); setDetailOpen(true); }}>Xem</Button>
-          {r.status === 'DRAFT' && (
-            <Popconfirm title="Gửi chính thức lên Giám đốc?" onConfirm={() => handleSubmitRequest(r.requestId ?? r.id)} okText="Gửi" cancelText="Hủy">
-              <Button type="text" icon={<SendOutlined />} size="small" style={{ color: '#fa8c16' }}>Gửi đi</Button>
-            </Popconfirm>
-          )}
-          {r.status === 'SUBMITTED' && (
-            <Popconfirm title="Thu hồi hồ sơ yêu cầu này?" onConfirm={() => handleRecallRequest(r.requestId ?? r.id)} okText="Thu hồi" cancelText="Hủy">
+          {r.status === 'PENDING' && (
+            <Popconfirm title="Thu hồi (hủy) hồ sơ yêu cầu này?" onConfirm={() => handleRecallRequest(r.id)} okText="Thu hồi" cancelText="Hủy">
               <Button type="text" icon={<UndoOutlined />} size="small" danger>Thu hồi</Button>
             </Popconfirm>
           )}
@@ -183,16 +158,16 @@ export default function ResourceRequestsPage() {
       </Card>
 
       <Tabs activeKey={activeTab} onChange={changeTab} items={[
-        { key: 'DRAFT',     label: 'Bản nháp (Draft)' },
-        { key: 'SUBMITTED', label: 'Đang chờ duyệt (Submitted)' },
+        { key: 'PENDING',   label: 'Chờ duyệt (Pending)' },
         { key: 'APPROVED',  label: 'Đã phê duyệt (Approved)' },
         { key: 'REJECTED',  label: 'Bị từ chối (Rejected)' },
+        { key: 'CANCELLED', label: 'Đã hủy (Cancelled)' },
         { key: 'ALL',       label: 'Tất cả hồ sơ' },
       ]} />
 
       {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
 
-      <Table rowKey={(record) => record.requestId ?? record.id} columns={columns} dataSource={requests} loading={loading} size="small" />
+      <Table rowKey="id" columns={columns} dataSource={requests} loading={loading} size="small" />
 
       {/* Modal 1: Biểu mẫu tạo mới Yêu cầu nhân sự */}
       <Modal open={formOpen} title={<Space><SolutionOutlined style={{ color: '#722ed1' }} />Lập phiếu yêu cầu bổ sung nguồn lực</Space>} onCancel={() => setFormOpen(false)} onOk={() => reqForm.submit()} confirmLoading={formLoading} width={560}>
@@ -200,7 +175,7 @@ export default function ResourceRequestsPage() {
           <Form.Item name="title" label="Tiêu đề / Vị trí cần tuyển dụng bổ sung" rules={[{ required: true, message: 'Nhập tiêu đề' }]}>
             <Input placeholder="VD: Cần bổ sung gấp 2 vị trí Senior React Developer..." />
           </Form.Item>
-          
+
           <Row gutter={12}>
             <Col span={12}>
               <Form.Item name="projectId" label="Thuộc dự án" rules={[{ required: true, message: 'Chọn dự án' }]}>
@@ -233,7 +208,6 @@ export default function ResourceRequestsPage() {
             </Col>
           </Row>
 
-          <Divider style={{ margin: '8px 0 14px' }}>Yêu cầu Kỹ thuật chi tiết</Divider>
           <Row gutter={12}>
             <Col span={14}>
               <Form.Item name="skillName" label="Bộ kỹ năng (Skill)" rules={[{ required: true, message: 'Nhập skill' }]}>
@@ -263,24 +237,19 @@ export default function ResourceRequestsPage() {
         {detail && (
           <div style={{ marginTop: 14 }}>
             <Descriptions size="small" bordered column={2}>
-              <Descriptions.Item label="Tiêu đề" span={2}><Text strong>{detail.title}</Text></Descriptions.Item>
-              <Descriptions.Item label="Trạng thái"><Badge color={STATUS_CONFIG[detail.status]?.color} text={STATUS_CONFIG[detail.status]?.label} /></Descriptions.Item>
-              <Descriptions.Item label="Độ ưu tiên"><Tag color={PRIORITY_CONFIG[detail.priority]?.color}>{PRIORITY_CONFIG[detail.priority]?.label}</Tag></Descriptions.Item>
-              <Descriptions.Item label="Số lượng yêu cầu"><Text strong color="blue">{detail.headcount} người</Text></Descriptions.Item>
-              <Descriptions.Item label="Hạn quân số">{detail.neededBy ? dayjs(detail.neededBy).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
-              <Descriptions.Item label="Giải trình lý do" span={2}><Paragraph style={{ margin: 0 }}>{detail.justification}</Paragraph></Descriptions.Item>
+              <Descriptions.Item label="Mã yêu cầu">#REQ-{detail.id}</Descriptions.Item>
+              <Descriptions.Item label="Trạng thái"><Badge color={STATUS_CONFIG[detail.status]?.color} text={STATUS_CONFIG[detail.status]?.label ?? detail.status} /></Descriptions.Item>
+              <Descriptions.Item label="Vị trí">{detail.jobPositionName ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Cấp bậc">{detail.jobLevelName ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Số lượng yêu cầu"><Text strong>{detail.quantity} người</Text></Descriptions.Item>
+              <Descriptions.Item label="Người tạo">{detail.requestedByName ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Ngày tạo">{detail.createdAt ? dayjs(detail.createdAt).format('DD/MM/YYYY HH:mm') : '—'}</Descriptions.Item>
+              <Descriptions.Item label="Ngày quyết định">{detail.decidedAt ? dayjs(detail.decidedAt).format('DD/MM/YYYY HH:mm') : '—'}</Descriptions.Item>
+              <Descriptions.Item label="Nội dung yêu cầu" span={2}><Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{detail.reason ?? '—'}</Paragraph></Descriptions.Item>
+              {detail.decisionReason && (
+                <Descriptions.Item label="Lý do quyết định" span={2}><Paragraph style={{ margin: 0 }}>{detail.decisionReason}</Paragraph></Descriptions.Item>
+              )}
             </Descriptions>
-            
-            {detail.skills && detail.skills.length > 0 && (
-              <>
-                <div style={{ fontWeight: 600, marginTop: 14, marginBottom: 8 }}><FileTextOutlined /> Chi tiết kỹ năng yêu cầu:</div>
-                <Table size="small" pagination={false} dataSource={detail.skills} rowKey={(s, i) => i} columns={[
-                  { title: 'Tên Kỹ năng (Skill)', dataIndex: 'skillName', key: 'skillName' },
-                  { title: 'Trình độ (Level)', dataIndex: 'level', key: 'level', render: (v) => <Tag>{v}</Tag> },
-                  { title: 'Số lượng', dataIndex: 'quantity', key: 'quantity', render: (v) => v ?? detail.headcount }
-                ]} />
-              </>
-            )}
           </div>
         )}
       </Modal>

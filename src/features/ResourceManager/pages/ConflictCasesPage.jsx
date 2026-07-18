@@ -7,7 +7,7 @@ import {
 import {
   WarningOutlined, ThunderboltOutlined, CheckCircleOutlined,
   ArrowUpOutlined, EyeOutlined, ReloadOutlined, SearchOutlined,
-  ClockCircleOutlined, SyncOutlined, CloseCircleOutlined, EditOutlined, UserSwitchOutlined
+  CloseCircleOutlined, EditOutlined, UserSwitchOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
@@ -17,33 +17,21 @@ import {
   updateAssignment, substituteAssignment,
   createEscalationCase,
 } from '../services/conflictService';
+import { CONFLICT_STATUS, CONFLICT_TYPE, RESOLUTION_TYPE } from '../../../utils/enums';
 
 const { Title, Text, Paragraph } = Typography;
 const { Option }   = Select;
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
 
-const STATUS_CONFIG = {
-  OPEN:       { badge: 'warning',    label: 'Mở',             step: 0, icon: <ClockCircleOutlined /> },
-  IN_REVIEW:  { badge: 'processing', label: 'Đang phân tích', step: 1, icon: <SyncOutlined spin /> },
-  PROPOSED:   { badge: 'processing', label: 'Đã đề xuất',     step: 2, icon: <SyncOutlined /> },
-  RESOLVED:   { badge: 'success',    label: 'Đã giải quyết',  step: 3, icon: <CheckCircleOutlined /> },
-  ESCALATED:  { badge: 'error',      label: 'Đã escalate',    step: 3, icon: <ArrowUpOutlined /> },
-  REJECTED:   { badge: 'default',    label: 'Đã từ chối',     step: 3, icon: <CloseCircleOutlined /> },
-  CLOSED:     { badge: 'default',    label: 'Đã đóng',        step: 3, icon: <CloseCircleOutlined /> },
-};
-
-const RESOLUTION_TYPE_LABELS = {
-  ADJUST_TIMELINE:      'Điều chỉnh timeline',
-  REBALANCE_ALLOCATION: 'Cân bằng lại % phân bổ',
-  SUBSTITUTE_STAFF:     'Thay thế nhân sự',
-  INITIATE_TRAINING:    'Kế hoạch đào tạo',
-};
-
-const CONFLICT_TYPE_CONFIG = {
-  OVER_ALLOCATION: { color: 'red',    label: 'Over-allocation' },
-  SKILL_GAP:       { color: 'orange', label: 'Skill Gap' },
-};
+// Enum tập trung — Backend là nguồn chuẩn (src/utils/enums.js).
+// BE trả status Title-case: Open | InReview | Resolved | Escalated | Closed;
+// conflictType: OverAllocation | ScheduleOverlap | SkillMismatch | LeaveConflict | Other.
+const STATUS_CONFIG = CONFLICT_STATUS;
+const CONFLICT_TYPE_CONFIG = CONFLICT_TYPE;
+const RESOLUTION_TYPE_LABELS = Object.fromEntries(
+  Object.entries(RESOLUTION_TYPE).map(([k, v]) => [k, v.label]),
+);
 
 const SEVERITY_CONFIG = {
   HIGH:   { color: 'red',    label: 'Nghiêm trọng' },
@@ -63,8 +51,8 @@ export default function ConflictCasesPage() {
   const [total,       setTotal]      = useState(0);
   const [loading,     setLoading]    = useState(false);
   const [error,       setError]      = useState(null);
-  const [activeTab,   setActiveTab]  = useState('OPEN');
-  const [filters,     setFilters]    = useState({ status: 'OPEN', page: 1, size: 15 });
+  const [activeTab,   setActiveTab]  = useState('Open');
+  const [filters,     setFilters]    = useState({ status: 'Open', page: 1, size: 15 });
   const [searchText,  setSearchText] = useState('');
 
   const [detailOpen, setDetailOpen] = useState(false);
@@ -214,9 +202,10 @@ export default function ConflictCasesPage() {
   const submitPropose = async (vals) => {
     setProposeLoad(true);
     try {
+      // BE ProposeResolutionRequest field = optionType (KHÔNG phải resolutionType)
       await proposeResolution(detail.caseId ?? detail.id, {
-        resolutionType: vals.resolutionType,
-        description:    vals.description,
+        optionType:  vals.resolutionType,
+        description: vals.description,
       });
       message.success('Đã gửi đề xuất giải quyết đến PM/TL.');
       setProposeOpen(false);
@@ -270,7 +259,7 @@ export default function ConflictCasesPage() {
   };
 
   const columns = [
-    { title: 'Case ID', dataIndex: 'caseId', key: 'caseId', width: 110, render: (v) => <Text code>#{v?.substring(0, 8).toUpperCase()}</Text> },
+    { title: 'Case ID', dataIndex: 'caseId', key: 'caseId', width: 110, render: (v) => <Text code>#{v}</Text> },
     { title: 'Nhân viên bị ảnh hưởng', dataIndex: 'affectedStaffName', key: 'affectedStaffName', width: 180, render: (v) => <Text strong>{v}</Text> },
     { title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType', width: 170, render: (v) => <Tag color={CONFLICT_TYPE_CONFIG[v]?.color || 'default'}>{CONFLICT_TYPE_CONFIG[v]?.label || v}</Tag> },
     { title: 'Projects liên quan', dataIndex: 'involvedProjects', key: 'involvedProjects', render: (arr) => Array.isArray(arr) ? arr.map((p) => <Tag key={p} color="blue">{p}</Tag>) : '—' },
@@ -293,12 +282,11 @@ export default function ConflictCasesPage() {
       </Card>
 
       <Tabs activeKey={activeTab} onChange={changeTab} style={{ marginBottom: 8 }} items={[
-        { key: 'OPEN', label: 'Mở' },
-        { key: 'IN_REVIEW', label: 'Đang phân tích' },
-        { key: 'PROPOSED',  label: 'Đã đề xuất' },
-        { key: 'RESOLVED',  label: 'Đã giải quyết' },
-        { key: 'ESCALATED', label: 'Escalated' },
-        { key: 'REJECTED',  label: 'Rejected' },
+        { key: 'Open',      label: 'Mở' },
+        { key: 'InReview',  label: 'Đang phân tích' },
+        { key: 'Resolved',  label: 'Đã giải quyết' },
+        { key: 'Escalated', label: 'Escalated' },
+        { key: 'Closed',    label: 'Đã đóng' },
         { key: 'ALL',       label: 'Tất cả' },
       ]} />
 
@@ -311,11 +299,11 @@ export default function ConflictCasesPage() {
       <Table rowKey="caseId" columns={columns} dataSource={cases} loading={loading} scroll={{ x: 1000 }} pagination={{ total, current: filters.page, pageSize: filters.size, showSizeChanger: true, onChange: (page, size) => { const nf = { ...filters, page, size }; setFilters(nf); fetchList(nf); } }} size="small" />
 
       {/* Detail Modal */}
-      <Modal open={detailOpen} title={<Space><WarningOutlined style={{ color: '#ff4d4f' }} />Conflict Case #{detail?.caseId?.substring(0, 8).toUpperCase()}</Space>} onCancel={() => setDetailOpen(false)} footer={null} width={860}>
+      <Modal open={detailOpen} title={<Space><WarningOutlined style={{ color: '#ff4d4f' }} />Conflict Case #{detail?.caseId}</Space>} onCancel={() => setDetailOpen(false)} footer={null} width={860}>
         {detailLoad && <Spin style={{ display: 'block', margin: '40px auto' }} />}
         {!detailLoad && detail && (
           <>
-            <Steps size="small" current={STATUS_CONFIG[detail.status]?.step ?? 0} status={detail.status === 'ESCALATED' ? 'error' : undefined} style={{ marginBottom: 20 }} items={[{ title: 'OPEN' }, { title: 'IN_REVIEW' }, { title: 'PROPOSED' }, { title: detail.status === 'ESCALATED' ? 'Escalated' : 'Resolved/Closed' }]} />
+            <Steps size="small" current={STATUS_CONFIG[detail.status]?.step ?? 0} status={detail.status === 'Escalated' ? 'error' : undefined} style={{ marginBottom: 20 }} items={[{ title: 'Open' }, { title: 'InReview' }, { title: 'Đề xuất' }, { title: detail.status === 'Escalated' ? 'Escalated' : 'Resolved/Closed' }]} />
 
             <Descriptions size="small" bordered column={2}>
               <Descriptions.Item label="Nhân viên"><Text strong>{detail.affectedStaffName}</Text></Descriptions.Item>
@@ -339,7 +327,7 @@ export default function ConflictCasesPage() {
                       <Card size="small" title={<Text strong style={{ color: '#1677ff' }}>{b.projectName}</Text>} extra={<Tag color="blue">{b.allocationPercent}%</Tag>}>
                         <div style={{ fontSize: 12, color: '#888', marginBottom: 8 }}>Khoảng thời gian: {b.startDate} → {b.endDate}</div>
                         <div style={{ fontSize: 12, marginBottom: 8 }}>Trạng thái: <Tag size="small">{b.status}</Tag></div>
-                        {['OPEN', 'IN_REVIEW'].includes(detail.status) && (
+                        {['Open', 'InReview'].includes(detail.status) && (
                           <Space size="small">
                             <Button size="small" icon={<EditOutlined />} onClick={() => openUpdateAssignModal(b)}>Sửa Alloc</Button>
                             <Button size="small" icon={<UserSwitchOutlined />} danger onClick={() => openSubstituteModal(b)}>Thay người</Button>
@@ -357,11 +345,11 @@ export default function ConflictCasesPage() {
                 <Divider>Lịch sử đề xuất giải pháp</Divider>
                 <Timeline items={detail.proposals.map((p, i) => ({
                   key: i,
-                  color: p.status === 'ACCEPTED' ? 'green' : p.status === 'REJECTED' ? 'red' : 'blue',
+                  color: p.responseStatus === 'Accepted' ? 'green' : p.responseStatus === 'Rejected' ? 'red' : 'blue',
                   children: (
                     <div>
-                      <Text strong>{RESOLUTION_TYPE_LABELS[p.resolutionType] || p.resolutionType}</Text>
-                      <Tag style={{ marginLeft: 8 }}>{p.status}</Tag>
+                      <Text strong>{RESOLUTION_TYPE_LABELS[p.optionType] || p.optionType}</Text>
+                      <Tag style={{ marginLeft: 8 }}>{p.responseStatus}</Tag>
                       <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{p.description}</div>
                       {p.counterComment && <Alert type="warning" style={{ marginTop: 6, padding: '4px 10px' }} message={<Text style={{ fontSize: 12 }}>PM/TL Phản hồi: {p.counterComment}</Text>} />}
                     </div>
@@ -372,9 +360,9 @@ export default function ConflictCasesPage() {
 
             <Divider />
             <Space wrap>
-              {detail.status === 'OPEN' && <Button type="primary" icon={<ThunderboltOutlined />} loading={analyseLoad} onClick={handleAnalyse}>Kích hoạt Phân tích (IN_REVIEW)</Button>}
-              {['IN_REVIEW', 'PROPOSED'].includes(detail.status) && <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => { proposeForm.resetFields(); setProposeOpen(true); }}>Tạo đề xuất giải pháp mới</Button>}
-              {['IN_REVIEW', 'PROPOSED'].includes(detail.status) && (
+              {detail.status === 'Open' && <Button type="primary" icon={<ThunderboltOutlined />} loading={analyseLoad} onClick={handleAnalyse}>Kích hoạt Phân tích (InReview)</Button>}
+              {detail.status === 'InReview' && <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => { proposeForm.resetFields(); setProposeOpen(true); }}>Tạo đề xuất giải pháp mới</Button>}
+              {detail.status === 'InReview' && (
                 <>
                   <Button danger icon={<ArrowUpOutlined />} onClick={() => { closeForm.setFieldsValue({ action: 'ESCALATE' }); setCloseOpen(true); }}>Escalate lên Director</Button>
                   <Button icon={<CloseCircleOutlined />} onClick={() => { closeForm.setFieldsValue({ action: 'REJECT' }); setCloseOpen(true); }}>Reject</Button>

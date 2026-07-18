@@ -1,0 +1,172 @@
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Card, Button, Table, Tag, Space, Modal, Form, Input, Select,
+  Alert, message, Popconfirm, Typography, Tooltip, AutoComplete
+} from 'antd';
+import {
+  PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined,
+  ProjectOutlined, CloudOutlined
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import {
+  getMyProjects, createProject, updateProject, deleteProject,
+  getAzureStatus, getAzureProjects
+} from '../services/pmService';
+import { PROJECT_STATUS } from '../../../utils/enums';
+
+const { Title, Text } = Typography;
+
+const STATUS_OPTIONS = Object.entries(PROJECT_STATUS).map(([value, cfg]) => ({ value, label: cfg.label }));
+
+export default function PMProjectsPage() {
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [azureConfigured, setAzureConfigured] = useState(false);
+  const [azureProjects, setAzureProjects] = useState([]);
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [formLoading, setFormLoading] = useState(false);
+  const [editTarget, setEditTarget] = useState(null);
+  const [form] = Form.useForm();
+
+  const fetchProjects = useCallback(() => {
+    setLoading(true);
+    getMyProjects()
+      .then((res) => setProjects(Array.isArray(res) ? res : (res?.content ?? [])))
+      .catch(() => message.error('Không tải được danh sách dự án.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    fetchProjects();
+    getAzureStatus()
+      .then((res) => {
+        const ok = !!res?.configured;
+        setAzureConfigured(ok);
+        if (ok) getAzureProjects().then((list) => setAzureProjects(Array.isArray(list) ? list : [])).catch(() => {});
+      })
+      .catch(() => {});
+  }, [fetchProjects]);
+
+  const openCreate = () => {
+    setEditTarget(null);
+    form.resetFields();
+    form.setFieldsValue({ status: 'ACTIVE' });
+    setFormOpen(true);
+  };
+
+  const openEdit = (record) => {
+    setEditTarget(record);
+    form.setFieldsValue({
+      projectName: record.projectName,
+      status: record.status,
+      azureDevopsProjectId: record.azureDevopsProjectId,
+    });
+    setFormOpen(true);
+  };
+
+  const submitForm = async (vals) => {
+    setFormLoading(true);
+    try {
+      if (editTarget) {
+        await updateProject(editTarget.projectId, vals);
+        message.success('Đã cập nhật dự án.');
+      } else {
+        await createProject(vals);
+        message.success('Đã tạo dự án.');
+      }
+      setFormOpen(false);
+      fetchProjects();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Thao tác thất bại.');
+    } finally {
+      setFormLoading(false);
+    }
+  };
+
+  const doDelete = async (record) => {
+    try {
+      await deleteProject(record.projectId);
+      message.success('Đã xoá dự án.');
+      fetchProjects();
+    } catch {
+      message.error('Không xoá được dự án.');
+    }
+  };
+
+  // Gợi ý id project Azure (khi đã cấu hình) cho ô nhập liên kết
+  const azureOptions = azureProjects.map((p) => ({ value: p.id, label: `${p.name} (${p.id})` }));
+
+  const columns = [
+    { title: 'Tên dự án', dataIndex: 'projectName', key: 'projectName', render: (v) => <Text strong>{v}</Text> },
+    {
+      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 150,
+      render: (s) => { const c = PROJECT_STATUS[s]; return <Tag color={c?.color ?? 'default'}>{c?.label ?? s}</Tag>; }
+    },
+    {
+      title: 'Azure DevOps', dataIndex: 'azureDevopsProjectId', key: 'azure', width: 200,
+      render: (v) => v ? <Space size={4}><CloudOutlined style={{ color: '#0078d4' }} /><Text code style={{ fontSize: 11 }}>{v}</Text></Space> : <Text type="secondary">Chưa liên kết</Text>
+    },
+    { title: 'Ngày tạo', dataIndex: 'createdAt', key: 'createdAt', width: 120, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
+    {
+      title: 'Hành động', key: 'action', width: 120, fixed: 'right',
+      render: (_, r) => (
+        <Space size="small">
+          <Tooltip title="Sửa"><Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} /></Tooltip>
+          <Popconfirm title="Xoá dự án này?" onConfirm={() => doDelete(r)} okText="Xoá" cancelText="Hủy">
+            <Button type="text" size="small" danger icon={<DeleteOutlined />} />
+          </Popconfirm>
+        </Space>
+      )
+    }
+  ];
+
+  return (
+    <div>
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Title level={4} style={{ margin: 0 }}><ProjectOutlined style={{ color: '#185FA5', marginRight: 8 }} />Projects của tôi</Title>
+          <Space>
+            <Button icon={<ReloadOutlined />} onClick={fetchProjects} loading={loading}>Làm mới</Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Tạo dự án</Button>
+          </Space>
+        </div>
+      </Card>
+
+      {!azureConfigured && (
+        <Alert
+          type="info" showIcon style={{ marginBottom: 12 }}
+          message="Azure DevOps chưa cấu hình — có thể nhập tay 'Azure Project Id' để liên kết; đồng bộ task sẽ bật khi cấu hình azure.devops.organization / azure.devops.pat."
+        />
+      )}
+
+      <Table rowKey="projectId" columns={columns} dataSource={projects} loading={loading} size="small" scroll={{ x: 800 }} />
+
+      <Modal
+        open={formOpen}
+        title={editTarget ? 'Cập nhật dự án' : 'Tạo dự án mới'}
+        onCancel={() => setFormOpen(false)}
+        onOk={() => form.submit()}
+        confirmLoading={formLoading}
+      >
+        <Form form={form} layout="vertical" onFinish={submitForm} style={{ marginTop: 12 }}>
+          <Form.Item name="projectName" label="Tên dự án" rules={[{ required: true, message: 'Nhập tên dự án' }, { max: 250 }]}>
+            <Input placeholder="VD: Hệ thống quản lý nguồn lực" />
+          </Form.Item>
+          <Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}>
+            <Select options={STATUS_OPTIONS} />
+          </Form.Item>
+          <Form.Item
+            name="azureDevopsProjectId"
+            label="Azure Project Id (liên kết để đồng bộ task)"
+            tooltip="Id dự án trên Azure DevOps; để trống nếu chưa liên kết."
+          >
+            {azureConfigured
+              ? <AutoComplete options={azureOptions} placeholder="Chọn hoặc nhập id dự án Azure" filterOption={(inp, opt) => (opt?.label ?? '').toLowerCase().includes(inp.toLowerCase())} allowClear />
+              : <Input placeholder="Nhập Azure Project Id (tuỳ chọn)" allowClear />}
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+}

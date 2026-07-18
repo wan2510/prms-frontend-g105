@@ -17,17 +17,23 @@ export const getResource = (resourceId) =>
 // NOTE: RM không được sửa hồ sơ nhân viên (PUT/PATCH/DELETE /staff là quyền của HR).
 // Hàm updateResource(...) đã bị loại bỏ theo đúng phân quyền RM trong SRS/UCS.
 
-/** Danh sách kỹ năng (dùng cho filter/form) */
+/** Danh sách kỹ năng (dùng cho filter/form) — BE: GET /api/resources/skills */
 export const getSkills = () =>
-  axiosClient.get('/resources/meta/skills');
+  axiosClient.get('/resources/skills');
 
-/** Danh sách phòng ban / team */
+/** Danh sách phòng ban / team — BE: GET /api/resources/departments */
 export const getDepartments = () =>
-  axiosClient.get('/resources/meta/departments');
+  axiosClient.get('/resources/departments');
 
-/** Danh sách vị trí (position) — dùng cho filter Position */
+/**
+ * Danh sách vị trí (position) — UI render dưới dạng mảng chuỗi.
+ * BE không có endpoint /resources/positions; lấy từ dictionary Job Position
+ * (GET /api/dictionaries/job-positions) rồi map -> tên để giữ đúng shape.
+ */
 export const getPositions = () =>
-  axiosClient.get('/resources/meta/positions');
+  axiosClient
+    .get('/dictionaries/job-positions')
+    .then((list) => (Array.isArray(list) ? list.map((p) => p.name) : []));
 
 // ────────────────────────────────────────────────
 // ALLOCATION PLAN
@@ -38,18 +44,14 @@ export const getAllocations = (params = {}) =>
   axiosClient.get('/allocations', { params });
 // params: { projectId, staffId, status, startDate, endDate, page, size }
 
-/** Chi tiết một assignment */
-export const getAllocation = (assignmentId) =>
-  axiosClient.get(`/allocations/${assignmentId}`);
-
 /** Tạo mới assignment */
 export const createAllocation = (payload) =>
   axiosClient.post('/allocations', payload);
 // payload: { staffId, projectId, startDate, endDate, allocationPercent, role }
 
-/** Cập nhật assignment */
+/** Cập nhật assignment — BE: PUT /api/allocations/{id} */
 export const updateAllocation = (assignmentId, payload) =>
-  axiosClient.patch(`/allocations/${assignmentId}`, payload);
+  axiosClient.put(`/allocations/${assignmentId}`, payload);
 
 /** Xóa / thu hồi assignment */
 export const deleteAllocation = (assignmentId) =>
@@ -71,60 +73,57 @@ export const getProjects = (params = {}) =>
 /** Danh sách báo cáo tiến độ (từ TL/PM gửi lên) */
 export const getReports = (params = {}) =>
   axiosClient.get('/reports', { params });
-// params: { status, type, projectId, page, size }
-// status: 'PENDING' | 'REVIEWED' | 'REJECTED'
-// type: 'PROGRESS' | 'RESOURCE_REQUEST' | 'ISSUE'
+// params: { status, type, projectId }
+// status: 'PENDING' | 'REVIEWED' | 'REJECTED'  (ReportService)
 
 /** Chi tiết một báo cáo */
 export const getReport = (reportId) =>
   axiosClient.get(`/reports/${reportId}`);
 
-/** RM duyệt báo cáo */
+/** RM duyệt báo cáo — BE: PATCH /api/reports/{id}/review { action:'APPROVE', reviewNote? } */
 export const approveReport = (reportId, payload = {}) =>
   axiosClient.patch(`/reports/${reportId}/review`, { action: 'APPROVE', ...payload });
-// payload: { reviewNote? }
 
-/** RM từ chối báo cáo */
+/** RM từ chối báo cáo — BE: PATCH /api/reports/{id}/review { action:'REJECT', reviewNote } */
 export const rejectReport = (reportId, payload) =>
   axiosClient.patch(`/reports/${reportId}/review`, { action: 'REJECT', ...payload });
-// payload: { reviewNote } — bắt buộc khi reject
 
+// [GIAI ĐOẠN 4] Backend CHƯA có endpoint /reports/analytics/{type}.
+// Giữ nguyên chữ ký để không phá vỡ ReportsPage; call sẽ 404 và được page
+// try/catch nuốt lỗi. Sẽ quyết định (viết BE analytics hay bỏ) ở Giai đoạn 4.
 export const getAnalyticsReport = (type, params = {}) =>
   axiosClient.get(`/reports/analytics/${type}`, { params });
-// type: 'capacity' | 'availability' | 'utilization' | 'conflict' | 'allocation'
-// params: { from?, to?, department?, projectId? }
 
 // ────────────────────────────────────────────────
-// RESOURCE REQUESTS (PM gửi yêu cầu nguồn lực, RM xử lý)
+// RESOURCE REQUESTS (RM lập yêu cầu bổ sung headcount)
+// BE thật: ResourceRequestController @ /api/resource-requests
+//   GET  /api/resource-requests?status
+//   POST /api/resource-requests
+//   POST /api/resource-requests/{id}/submit   (no-op, giữ tương thích)
+//   POST /api/resource-requests/{id}/recall   (-> CANCELLED)
+// Trả ResourceRequestDto: { id, requestedByName, jobPositionName, jobLevelName,
+//   quantity, reason, status, decisionReason, decidedAt, createdAt }
+// status thật (hiring_request): PENDING | APPROVED | REJECTED | CANCELLED | INPROGRESS | FULFILLED
 // ────────────────────────────────────────────────
 
 /** Danh sách resource request đã gửi */
 export const getResourceRequests = (params = {}) =>
-  axiosClient.get('/resource-requirements', { params });
-// params: { status, page, size }
-// status: 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED'
+  axiosClient.get('/resource-requests', { params });
+// params: { status }
 
-/** Chi tiết một requirement */
-export const getResourceRequest = (requirementId) =>
-  axiosClient.get(`/resource-requirements/${requirementId}`);
-
-/** RM tạo mới và gửi lên Director */
+/** RM tạo mới (BE tạo luôn ở trạng thái PENDING) */
 export const createResourceRequest = (payload) =>
-  axiosClient.post('/resource-requirements', payload);
+  axiosClient.post('/resource-requests', payload);
 // payload: {
-//   title, projectId, neededBy (date),
+//   title, projectId?, jobPositionId?, neededBy (date),
 //   headcount, skills: [{ skillName, level, quantity }],
 //   justification, priority: 'HIGH'|'MEDIUM'|'LOW'
 // }
 
-/** RM cập nhật requirement còn DRAFT */
-export const updateResourceRequest = (requirementId, payload) =>
-  axiosClient.patch(`/resource-requirements/${requirementId}`, payload);
+/** RM "gửi" (no-op phía BE — hiring_request không có DRAFT) */
+export const submitResourceRequest = (requestId) =>
+  axiosClient.post(`/resource-requests/${requestId}/submit`);
 
-/** RM gửi chính thức lên Director (DRAFT → SUBMITTED) */
-export const submitResourceRequest = (requirementId) =>
-  axiosClient.post(`/resource-requirements/${requirementId}/submit`);
-
-/** RM thu hồi requirement (SUBMITTED → DRAFT) */
-export const recallResourceRequest = (requirementId) =>
-  axiosClient.post(`/resource-requirements/${requirementId}/recall`);
+/** RM thu hồi request (-> CANCELLED) */
+export const recallResourceRequest = (requestId) =>
+  axiosClient.post(`/resource-requests/${requestId}/recall`);

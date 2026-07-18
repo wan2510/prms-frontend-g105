@@ -7,11 +7,12 @@ import {
 } from '@ant-design/icons';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
 import StatCard from '../../../components/layout/common/StatCard.jsx';
-import { 
-  getDashboardStats, 
-  getDashboardResourcePool,   
-  getDashboardRecentConflicts, 
-  getDashboardPendingReports 
+import { CONFLICT_TYPE } from '../../../utils/enums';
+import {
+  getDashboardStats,
+  getDashboardResourcePool,
+  getDashboardRecentConflicts,
+  getDashboardPendingReports
 } from '../services/conflictService'; // Điều chỉnh đường dẫn nếu cần
 
 // ── Cấu hình cột hiển thị (Columns) ───────────────────────────────────
@@ -46,7 +47,7 @@ const conflictColumns = [
     title: 'Vấn đề',     
     dataIndex: 'conflictType', 
     key: 'conflictType',
-    render: (v) => v === 'OVER_ALLOCATION' ? <Tag color="red">Over-allocation</Tag> : <Tag color="orange">Skill Gap</Tag>
+    render: (v) => { const c = CONFLICT_TYPE[v]; return <Tag color={c?.color ?? 'default'}>{c?.label ?? v}</Tag>; }
   },
   { 
     title: 'Projects',   
