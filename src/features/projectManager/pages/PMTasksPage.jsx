@@ -12,6 +12,8 @@ import {
   getMyProjects, getTasks, createTask, updateTask,
   updateTaskStatus, syncTask, deleteTask, getAzureStatus, importTasksFromAzure
 } from '../services/pmService';
+import { getStaffOptions } from '../../humanResource/services/hrStaffService';
+import { listMilestones } from '../../shared/services/planningService';
 import { TASK_STATUS, AZURE_SYNC_STATUS } from '../../../utils/enums';
 
 const { Title, Text } = Typography;
@@ -24,8 +26,11 @@ export default function PMTasksPage() {
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState(null);
   const [tasks, setTasks] = useState([]);
+  const [staffOptions, setStaffOptions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [azureConfigured, setAzureConfigured] = useState(false);
+  const [milestones, setMilestones] = useState([]);
+  const [milestoneFilter, setMilestoneFilter] = useState(null);
 
   const [importing, setImporting] = useState(false);
 
@@ -48,6 +53,11 @@ export default function PMTasksPage() {
     getAzureStatus()
       .then((res) => { if (mounted) setAzureConfigured(!!res?.configured); })
       .catch(() => {});
+    // SCR-30: BE trả sẵn danh sách rút gọn { id, fullName } chỉ gồm staff ACTIVE.
+    // Chưa có API lọc nhân sự theo Assignment của dự án -> hiển thị tất cả staff active.
+    getStaffOptions()
+      .then((res) => { if (mounted) setStaffOptions(Array.isArray(res) ? res : []); })
+      .catch(() => {});
     return () => { mounted = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -56,19 +66,28 @@ export default function PMTasksPage() {
   const fetchTasks = useCallback(() => {
     if (projectId == null) return;
     setLoading(true);
-    getTasks(projectId)
+    getTasks(projectId, milestoneFilter)
       .then((res) => setTasks(Array.isArray(res) ? res : (res?.content ?? [])))
       .catch(() => message.error('Không tải được danh sách task.'))
       .finally(() => setLoading(false));
-  }, [projectId]);
+  }, [projectId, milestoneFilter]);
 
   useEffect(() => { fetchTasks(); }, [fetchTasks]);
+
+  // Tải milestone của dự án đang chọn (cho dropdown + bộ lọc)
+  useEffect(() => {
+    if (projectId == null) { setMilestones([]); setMilestoneFilter(null); return; }
+    setMilestoneFilter(null);
+    listMilestones(projectId)
+      .then((res) => setMilestones(Array.isArray(res) ? res : (res?.content ?? [])))
+      .catch(() => setMilestones([]));
+  }, [projectId]);
 
   // ── tạo / sửa ─────────────────────────────────────────────────────
   const openCreate = () => {
     setEditTarget(null);
     form.resetFields();
-    form.setFieldsValue({ status: 'TODO', syncToAzure: false });
+    form.setFieldsValue({ status: 'PENDING', syncToAzure: false });
     setFormOpen(true);
   };
 
@@ -78,6 +97,8 @@ export default function PMTasksPage() {
       title: record.title,
       description: record.description,
       status: record.status,
+      assignedStaffId: record.assignedStaffId ?? undefined,
+      milestoneId: record.milestoneId ?? undefined,
       syncToAzure: false,
     });
     setFormOpen(true);
@@ -87,7 +108,9 @@ export default function PMTasksPage() {
     setFormLoading(true);
     try {
       if (editTarget) {
-        await updateTask(editTarget.taskId, vals);
+        // SCR-30: gửi null TƯỜNG MINH khi PM clear ô "Người được giao" (unassign);
+        // antd trả undefined khi clear -> JSON bỏ field -> BE hiểu là "không đổi".
+        await updateTask(editTarget.taskId, { ...vals, assignedStaffId: vals.assignedStaffId ?? null, milestoneId: vals.milestoneId ?? null });
         message.success('Đã cập nhật task.');
       } else {
         await createTask({ projectId, ...vals });
@@ -157,6 +180,7 @@ export default function PMTasksPage() {
       )
     },
     { title: 'Người được giao', dataIndex: 'assignedStaffName', key: 'assignedStaffName', render: (v) => v ?? '—' },
+    { title: 'Milestone', dataIndex: 'milestoneName', key: 'milestone', width: 160, render: (v) => v ? <Tag color="blue">{v}</Tag> : '—' },
     {
       title: 'Azure', key: 'azure', width: 150,
       render: (_, r) => {
@@ -193,9 +217,14 @@ export default function PMTasksPage() {
           <Title level={4} style={{ margin: 0 }}><ProjectOutlined style={{ color: '#185FA5', marginRight: 8 }} />Task Management</Title>
           <Space>
             <Select
-              style={{ width: 260 }} placeholder="Chọn dự án"
+              style={{ width: 240 }} placeholder="Chọn dự án"
               value={projectId} onChange={setProjectId}
               options={projects.map((p) => ({ value: p.projectId ?? p.id, label: p.projectName ?? p.name }))}
+            />
+            <Select
+              style={{ width: 220 }} placeholder="Lọc theo milestone" allowClear
+              value={milestoneFilter} onChange={setMilestoneFilter} disabled={projectId == null}
+              options={milestones.map((m) => ({ value: m.milestoneId, label: m.name }))}
             />
             <Button icon={<ReloadOutlined />} onClick={fetchTasks} loading={loading}>Làm mới</Button>
             {azureConfigured && (
@@ -231,6 +260,20 @@ export default function PMTasksPage() {
           </Form.Item>
           <Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}>
             <Select options={STATUS_OPTIONS} />
+          </Form.Item>
+          <Form.Item name="milestoneId" label="Milestone (tuỳ chọn)">
+            <Select
+              allowClear showSearch placeholder="Gắn task vào milestone của dự án"
+              optionFilterProp="label"
+              options={milestones.map((m) => ({ value: m.milestoneId, label: m.name }))}
+            />
+          </Form.Item>
+          <Form.Item name="assignedStaffId" label="Người được giao">
+            <Select
+              allowClear showSearch placeholder="Chọn nhân sự (tuỳ chọn)"
+              optionFilterProp="label"
+              options={staffOptions.map((s) => ({ value: s.id, label: s.fullName }))}
+            />
           </Form.Item>
           <Form.Item name="syncToAzure" valuePropName="checked">
             <Checkbox disabled={!azureConfigured}>Đồng bộ sang Azure DevOps ngay {azureConfigured ? '' : '(chưa cấu hình)'}</Checkbox>

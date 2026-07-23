@@ -42,7 +42,9 @@ function SkillRequestReviewPage() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    Promise.resolve().then(load).catch(() => {});
+  }, [load]);
 
   const scheduleOf = (requestId) => schedules.find((s) => s.skillRequestId === requestId);
 

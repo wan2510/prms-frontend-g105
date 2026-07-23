@@ -20,6 +20,9 @@ export const toFeContractType = (db) => CONTRACT_DB_TO_FE[db] || 'Full-time';
 
 // ── UC-01 / UC-06: hồ sơ & danh sách nhân viên ─────────────────────────
 export const getStaffList = () => axiosClient.get('/hr/staff');
+// SCR-30: danh sách rút gọn { id, fullName } (chỉ staff ACTIVE) — dành cho PM
+// chọn người gán task, không lộ field nhạy cảm của StaffMemberDto.
+export const getStaffOptions = () => axiosClient.get('/hr/staff/options');
 export const getStaffDetail = (id) => axiosClient.get(`/hr/staff/${id}`);
 export const getTeamOptions = () => axiosClient.get('/hr/staff/teams');
 export const createStaff = (payload) => axiosClient.post('/hr/staff', payload);

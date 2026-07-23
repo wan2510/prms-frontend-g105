@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Card, Button, Table, Tag, Space, Modal, Form, Input, Select,
-  Alert, message, Popconfirm, Typography, Tooltip, AutoComplete
+  Alert, message, Popconfirm, Typography, Tooltip, AutoComplete, Checkbox
 } from 'antd';
 import {
   PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined,
@@ -72,8 +72,9 @@ export default function PMProjectsPage() {
         await updateProject(editTarget.projectId, vals);
         message.success('Đã cập nhật dự án.');
       } else {
-        await createProject(vals);
+        const res = await createProject(vals);
         message.success('Đã tạo dự án.');
+        if (res?.azureSyncNote) message.warning(res.azureSyncNote, 6);
       }
       setFormOpen(false);
       fetchProjects();
@@ -156,14 +157,32 @@ export default function PMProjectsPage() {
           <Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}>
             <Select options={STATUS_OPTIONS} />
           </Form.Item>
-          <Form.Item
-            name="azureDevopsProjectId"
-            label="Azure Project Id (liên kết để đồng bộ task)"
-            tooltip="Id dự án trên Azure DevOps; để trống nếu chưa liên kết."
-          >
-            {azureConfigured
-              ? <AutoComplete options={azureOptions} placeholder="Chọn hoặc nhập id dự án Azure" filterOption={(inp, opt) => (opt?.label ?? '').toLowerCase().includes(inp.toLowerCase())} allowClear />
-              : <Input placeholder="Nhập Azure Project Id (tuỳ chọn)" allowClear />}
+          {!editTarget && azureConfigured && (
+            <Form.Item name="createAzureProject" valuePropName="checked" initialValue={true} style={{ marginBottom: 8 }}>
+              <Checkbox>Đồng thời tạo project mới trên Azure DevOps (tự động)</Checkbox>
+            </Form.Item>
+          )}
+          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.createAzureProject !== cur.createAzureProject}>
+            {({ getFieldValue }) => {
+              const autoAzure = !editTarget && azureConfigured && getFieldValue('createAzureProject');
+              if (autoAzure) {
+                return (
+                  <Alert type="success" showIcon style={{ marginBottom: 8 }}
+                    message="Khi bấm Tạo, hệ thống sẽ tự tạo project mới trên Azure DevOps và liên kết tự động." />
+                );
+              }
+              return (
+                <Form.Item
+                  name="azureDevopsProjectId"
+                  label="Azure Project Id (liên kết dự án Azure có sẵn)"
+                  tooltip="Id dự án trên Azure DevOps; để trống nếu chưa liên kết."
+                >
+                  {azureConfigured
+                    ? <AutoComplete options={azureOptions} placeholder="Chọn hoặc nhập id dự án Azure" filterOption={(inp, opt) => (opt?.label ?? '').toLowerCase().includes(inp.toLowerCase())} allowClear />
+                    : <Input placeholder="Nhập Azure Project Id (tuỳ chọn)" allowClear />}
+                </Form.Item>
+              );
+            }}
           </Form.Item>
         </Form>
       </Modal>

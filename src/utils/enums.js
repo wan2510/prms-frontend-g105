@@ -4,37 +4,41 @@
 // FE chỉ ánh xạ key -> nhãn/màu hiển thị, KHÔNG tự đặt giá trị mới.
 //
 // Nguồn (backend service):
-//   ConflictService      : Open | InReview | Resolved | Escalated | Closed
-//                          conflictType: OverAllocation | ScheduleOverlap |
-//                          SkillMismatch | LeaveConflict | Other
-//                          ProposalDto.responseStatus: Pending|Accepted|Rejected
+//   ConflictService      : DETECTED | ANALYSING | RESOLVING | RAISING | DECIDED | UPDATED | CLOSED
+//                          conflictType: OVER_ALLOCATION | SCHEDULE_OVERLAP |
+//                          SKILL_MISMATCH | LEAVE_CONFLICT | OTHER
+//                          ProposalDto.responseStatus: Pending|Accepted|Rejected (resolution_proposal — không có CHECK)
 //   ResourceRequirement/ResourceRequestService (hiring_request):
 //                          PENDING | APPROVED | REJECTED | CANCELLED |
 //                          INPROGRESS | FULFILLED
-//   LeaveRequestService  : PENDING | APPROVED | REJECTED | CANCELLED
+//   LeaveRequestService  : PENDING | ACCEPTED | REJECTED | CANCELLED
 //   AllocationService    : AllocationDto.status (tính theo ngày):
 //                          ACTIVE | UPCOMING | ENDED
 //   ResourceInventoryService: available | allocated | over | on_leave
-//   ReportService        : PENDING | REVIEWED | REJECTED
+//   ReportService        : SENT | RECEIVED | ARCHIVED (DB chk_report_status: DRAFT|SENT|RECEIVED|ARCHIVED|DELETED)
 //   SkillRequestService  : PENDING | SCHEDULED | REVIEWED | COMPLETED | REJECTED
 //   EvaluationSchedule   : PENDING | ACCEPTED | DECLINED | CANCELLED | COMPLETED
 // =====================================================================
 
-// ── Conflict case status ────────────────────────────────────────────
+// ── Conflict case status (khớp DB chk_conflict_status) ──────────────
+// DETECTED|ANALYSING|RESOLVING|RAISING|DECIDED|UPDATED|CLOSED
 export const CONFLICT_STATUS = {
-  Open:      { label: 'Mở',             badge: 'warning',    color: 'gold',  step: 0 },
-  InReview:  { label: 'Đang phân tích', badge: 'processing', color: 'blue',  step: 1 },
-  Resolved:  { label: 'Đã giải quyết',  badge: 'success',    color: 'green', step: 3 },
-  Escalated: { label: 'Đã escalate',    badge: 'error',      color: 'red',   step: 3 },
-  Closed:    { label: 'Đã đóng',        badge: 'default',    color: 'default', step: 3 },
+  DETECTED:  { label: 'Mới phát hiện',  badge: 'warning',    color: 'gold',    step: 0 },
+  ANALYSING: { label: 'Đang phân tích', badge: 'processing', color: 'blue',    step: 1 },
+  RESOLVING: { label: 'Đang xử lý',     badge: 'processing', color: 'cyan',    step: 2 },
+  RAISING:   { label: 'Đã escalate',    badge: 'error',      color: 'red',     step: 2 },
+  DECIDED:   { label: 'Đã quyết định',  badge: 'success',    color: 'green',   step: 3 },
+  UPDATED:   { label: 'Đã cập nhật',    badge: 'processing', color: 'blue',    step: 2 },
+  CLOSED:    { label: 'Đã đóng',        badge: 'default',    color: 'default', step: 3 },
 };
 
+// khớp DB chk_conflict_type
 export const CONFLICT_TYPE = {
-  OverAllocation:  { label: 'Over-allocation', color: 'red' },
-  ScheduleOverlap: { label: 'Trùng lịch',      color: 'orange' },
-  SkillMismatch:   { label: 'Lệch kỹ năng',    color: 'purple' },
-  LeaveConflict:   { label: 'Xung đột nghỉ phép', color: 'gold' },
-  Other:           { label: 'Khác',            color: 'default' },
+  OVER_ALLOCATION:  { label: 'Over-allocation', color: 'red' },
+  SCHEDULE_OVERLAP: { label: 'Trùng lịch',      color: 'orange' },
+  SKILL_MISMATCH:   { label: 'Lệch kỹ năng',    color: 'purple' },
+  LEAVE_CONFLICT:   { label: 'Xung đột nghỉ phép', color: 'gold' },
+  OTHER:            { label: 'Khác',            color: 'default' },
 };
 
 // ProposalDto.responseStatus (Title-case như Backend)
@@ -62,10 +66,10 @@ export const HIRING_STATUS = {
   CANCELLED:  { label: 'Đã hủy',             color: 'default',    badge: 'default' },
 };
 
-// ── Leave request status ────────────────────────────────────────────
+// ── Leave request status (khớp DB chk_leave_status: PENDING|ACCEPTED|REJECTED|CANCELLED) ──
 export const LEAVE_STATUS = {
   PENDING:   { label: 'Chờ duyệt',  color: 'gold',    badge: 'warning' },
-  APPROVED:  { label: 'Đã duyệt',   color: 'green',   badge: 'success' },
+  ACCEPTED:  { label: 'Đã duyệt',   color: 'green',   badge: 'success' },
   REJECTED:  { label: 'Từ chối',    color: 'red',     badge: 'error' },
   CANCELLED: { label: 'Đã hủy',     color: 'default', badge: 'default' },
 };
@@ -85,11 +89,14 @@ export const RESOURCE_STATUS = {
   on_leave:  { label: 'Nghỉ phép',      color: 'warning',    badge: '#faad14' },
 };
 
-// ── Report status (ReportService) ───────────────────────────────────
+// ── Report status (khớp DB chk_report_status: DRAFT|SENT|RECEIVED|ARCHIVED|DELETED) ──
+// Ánh xạ nghiệp vụ: SENT = chờ RM duyệt, RECEIVED = đã duyệt, ARCHIVED = bị từ chối/lưu trữ.
 export const REPORT_STATUS = {
-  PENDING:  { label: 'Chờ duyệt',   color: 'warning', badge: 'warning' },
-  REVIEWED: { label: 'Đã duyệt',    color: 'success', badge: 'success' },
-  REJECTED: { label: 'Đã từ chối',  color: 'error',   badge: 'error' },
+  DRAFT:    { label: 'Nháp',       color: 'default', badge: 'default' },
+  SENT:     { label: 'Chờ duyệt',  color: 'warning', badge: 'warning' },
+  RECEIVED: { label: 'Đã duyệt',   color: 'success', badge: 'success' },
+  ARCHIVED: { label: 'Đã từ chối', color: 'error',   badge: 'error' },
+  DELETED:  { label: 'Đã xoá',     color: 'default', badge: 'default' },
 };
 
 // ── Skill update request status ─────────────────────────────────────
@@ -122,10 +129,20 @@ export const optionsOf = (map) =>
   Object.entries(map).map(([value, cfg]) => ({ value, label: cfg.label }));
 
 // ── Task status (PRMS Task — BF-03/FT-23) ───────────────────────────
+// Đồng bộ ĐÚNG bộ giá trị của DB CHECK `chk_task_status`:
+//   PENDING | RECEIVED | REQUESTING | CHECKED | SUBMITTED | FULFILLED | CANCELLED
+// Vòng đời gắn với workflow timesheet: PENDING (PM giao, chờ staff nhận)
+//   → RECEIVED (staff đã nhận việc) → SUBMITTED (staff báo xong, chờ TL duyệt)
+//   → FULFILLED (TL duyệt = hoàn thành). REQUESTING/CHECKED cho bước rà soát,
+//   CANCELLED khi huỷ.
 export const TASK_STATUS = {
-  TODO:  { label: 'To Do',  color: 'default',    badge: 'default' },
-  DOING: { label: 'Doing',  color: 'processing', badge: 'processing' },
-  DONE:  { label: 'Done',   color: 'success',    badge: 'success' },
+  PENDING:    { label: 'Chờ nhận',        color: 'default',    badge: 'default' },
+  RECEIVED:   { label: 'Đã nhận',         color: 'processing', badge: 'processing' },
+  REQUESTING: { label: 'Yêu cầu bổ sung', color: 'orange',     badge: 'warning' },
+  CHECKED:    { label: 'Đã kiểm tra',     color: 'cyan',       badge: 'processing' },
+  SUBMITTED:  { label: 'Chờ duyệt',       color: 'gold',       badge: 'warning' },
+  FULFILLED:  { label: 'Hoàn thành',      color: 'success',    badge: 'success' },
+  CANCELLED:  { label: 'Đã huỷ',          color: 'default',    badge: 'default' },
 };
 
 // ── Trạng thái đồng bộ Azure DevOps ─────────────────────────────────

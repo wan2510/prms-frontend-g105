@@ -12,10 +12,14 @@ export const updateProject = (id, payload) => axiosClient.put(`/pm/projects/${id
 export const deleteProject = (id) => axiosClient.delete(`/pm/projects/${id}`);
 
 // ── Task management (PRMS, hybrid) — BE: /api/pm/tasks ───────────────
-export const getTasks = (projectId) =>
-  axiosClient.get('/pm/tasks', { params: projectId ? { projectId } : undefined });
+export const getTasks = (projectId, milestoneId) => {
+  const params = {};
+  if (projectId) params.projectId = projectId;
+  if (milestoneId) params.milestoneId = milestoneId;
+  return axiosClient.get('/pm/tasks', { params });
+};
 export const createTask = (payload) => axiosClient.post('/pm/tasks', payload);
-// payload: { projectId, title, description?, status?, assignedStaffId?, syncToAzure? }
+// payload: { projectId, title, description?, status?, assignedStaffId?, milestoneId?, syncToAzure? }
 export const updateTask = (id, payload) => axiosClient.put(`/pm/tasks/${id}`, payload);
 export const updateTaskStatus = (id, status) =>
   axiosClient.patch(`/pm/tasks/${id}/status`, { status });

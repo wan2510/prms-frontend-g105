@@ -13,12 +13,15 @@ const { Text } = Typography;
 //   { caseId, affectedStaffName, affectedStaffId, conflictType,
 //     involvedProjects: string[], status, detectedAt, rmAnalysis,
 //     currentAllocationPercent, proposals: [...] }
+// Khớp DB chk_conflict_status
 const CONFLICT_STATUS_CONFIG = {
-  Open: { color: 'gold', label: 'Mới phát hiện' },
-  InReview: { color: 'blue', label: 'Đang xử lý' },
-  Resolved: { color: 'green', label: 'Đã giải quyết' },
-  Escalated: { color: 'red', label: 'Đã leo thang' },
-  Closed: { color: 'default', label: 'Đã đóng' },
+  DETECTED: { color: 'gold', label: 'Mới phát hiện' },
+  ANALYSING: { color: 'blue', label: 'Đang phân tích' },
+  RESOLVING: { color: 'cyan', label: 'Đang xử lý' },
+  RAISING: { color: 'red', label: 'Đã leo thang' },
+  DECIDED: { color: 'green', label: 'Đã quyết định' },
+  UPDATED: { color: 'blue', label: 'Đã cập nhật' },
+  CLOSED: { color: 'default', label: 'Đã đóng' },
 };
 
 export default function DirectorConflictsPage() {

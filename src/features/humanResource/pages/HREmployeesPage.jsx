@@ -84,7 +84,7 @@ function HREmployeesPage() {
       ]);
       setEmployees(staffRes.value?.map(fromDto) || []);
       setTeamOptions(teamRes.value || []);
-      setJobLevels(levelRes.value || []);
+      setJobLevels(levelRes.value?.filter((l) => l.active !== false) || []);
       setJobPositions(positionRes.value?.filter((p) => p.active !== false) || []);
       setSkillsets(skillRes.value?.filter((s) => s.active !== false) || []);
     } catch (err) {

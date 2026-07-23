@@ -35,7 +35,8 @@ function MyAssignmentsPage() {
     setLoading(true);
     try {
       const res = m === 'upcoming' ? await getMySchedule() : await getMyAssignments();
-      setData(res.data);
+      // axiosClient interceptor đã unwrap sang response.data; res CHÍNH là mảng.
+      setData(Array.isArray(res) ? res : (res?.content ?? []));
     } catch (err) {
       message.error(err?.response?.data?.message || 'Không tải được danh sách công việc.');
     } finally {

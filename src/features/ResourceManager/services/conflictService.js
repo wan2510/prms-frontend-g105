@@ -28,6 +28,16 @@ export const respondToProposal = (caseId, proposalId, payload) =>
   axiosClient.patch(`/conflicts/${caseId}/proposals/${proposalId}/respond`, payload);
 // payload: { action: 'ACCEPT' | 'COUNTER', counterComment? }
 
+// SCR-36 — Propose mode: TL/RM/PM/Director đề xuất phương án (case phải InReview)
+export const createResolveWay = (caseId, payload) =>
+  axiosClient.post(`/conflicts/${caseId}/proposals`, payload);
+// payload: { optionType, description }
+
+// SCR-36 — Vote mode: bầu Approve/Reject trên một phương án (không vote 2 lần)
+export const castVote = (proposalId, payload) =>
+  axiosClient.post(`/conflicts/proposals/${proposalId}/vote`, payload);
+// payload: { decision: 'APPROVE' | 'REJECT', comment? }
+
 /** RM closes the conflict case (resolve or escalate) */
 export const closeConflictCase = (caseId, payload) =>
   axiosClient.post(`/conflicts/${caseId}/close`, payload);

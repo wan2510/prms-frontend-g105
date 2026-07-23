@@ -6,7 +6,7 @@ import {
     ScheduleOutlined, FileTextOutlined,
     UserOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined,
     CalendarOutlined, BookOutlined, AuditOutlined, SolutionOutlined,
-    WarningOutlined, ClockCircleOutlined
+    WarningOutlined, ClockCircleOutlined, CloudOutlined, FlagOutlined
 } from '@ant-design/icons';
 import { ROLE_COLORS, ROLE_LABELS } from '../../../utils/constants';
 import useLogin from '../../../features/auth/hooks/useLogin';
@@ -22,12 +22,17 @@ const MENU_BY_ROLE = {
         { key: '/admin/project-terms',    icon: <ProjectOutlined />,    label: 'Project Terms' },
         { key: '/admin/report-terms',     icon: <FileTextOutlined />,   label: 'Report Terms' },
         { key: '/admin/dictionary',       icon: <BookOutlined />,       label: 'Dictionary' },
+        { key: '/admin/system-config',    icon: <CloudOutlined />,      label: 'System Config' },
         { key: '/admin/system-logs',      icon: <AuditOutlined />,      label: 'System Logs' },
     ],
 
     DIRECTOR: [
         { key: '/director/dashboard',     icon: <DashboardOutlined />,  label: 'Dashboard' },
+        { key: '/director/projects',      icon: <ProjectOutlined />,    label: 'Projects' },
+        { key: '/director/tasks',         icon: <ScheduleOutlined />,   label: 'Tasks' },
+        { key: '/director/planning',      icon: <FlagOutlined />,       label: 'Planning' },
         { key: '/director/conflicts',     icon: <WarningOutlined />,    label: 'Conflict Cases' },
+        { key: '/director/resolve-ways',  icon: <SolutionOutlined />,   label: 'Resolve Ways' },
         { key: '/director/escalations',   icon: <AuditOutlined />,      label: 'Escalation Cases' },
         { key: '/director/hr-requests',   icon: <SolutionOutlined />,   label: 'HR Requirements' },
         { key: '/director/reports',       icon: <FileTextOutlined />,   label: 'Review Reports' },
@@ -38,6 +43,7 @@ const MENU_BY_ROLE = {
         { key: '/hr/employees',           icon: <UserOutlined />,       label: 'Employees' },
         { key: '/hr/skill-requests',      icon: <BookOutlined />,       label: 'Skill Requests' },
         { key: '/hr/hiring-requirements', icon: <SolutionOutlined />,   label: 'Hiring Requirements' },
+        { key: '/hr/report-list',         icon: <FileTextOutlined />,   label: 'Report List' },
         { key: '/hr/reports',             icon: <FileTextOutlined />,   label: 'HR Reports' },
     ],
 
@@ -47,7 +53,9 @@ const MENU_BY_ROLE = {
         { key: '/rm/resource-requests',    icon: <SolutionOutlined />,  label: 'Resource Requests' },
         { key: '/rm/allocation-plan',      icon: <ScheduleOutlined />,  label: 'Allocation Plan' },
         { key: '/rm/conflicts',            icon: <WarningOutlined />,   label: 'Conflict Cases' },
+        { key: '/rm/resolve-ways',         icon: <SolutionOutlined />,  label: 'Resolve Ways' },
         { key: '/rm/hiring-requests',      icon: <SolutionOutlined />,  label: 'Hiring Requests' },
+        { key: '/rm/leave-requests',       icon: <CalendarOutlined />,  label: 'Leave Requests' },
         { key: '/rm/reports',              icon: <FileTextOutlined />,  label: 'Reports' },
     ],
 
@@ -58,7 +66,10 @@ const MENU_BY_ROLE = {
         { key: '/pm/dashboard',  icon: <DashboardOutlined />, label: 'Dashboard' },
         { key: '/pm/projects',   icon: <ProjectOutlined />,   label: 'Projects của tôi' },
         { key: '/pm/tasks',      icon: <ScheduleOutlined />,  label: 'Task Management' },
+        { key: '/pm/planning',   icon: <FlagOutlined />,      label: 'Planning' },
         { key: '/pm/conflicts',  icon: <WarningOutlined />,   label: 'Conflict Cases' },
+        { key: '/pm/resolve-ways', icon: <SolutionOutlined />, label: 'Resolve Ways' },
+        { key: '/pm/reports',    icon: <FileTextOutlined />,  label: 'Reports' },
     ],
 
     // Bỏ 2 mục menu chết (/tl/tasks, /tl/reports — chưa có route/page); bổ sung
@@ -69,6 +80,8 @@ const MENU_BY_ROLE = {
         { key: '/tl/skill-requests', icon: <BookOutlined />,      label: 'Skill Requests' },
         { key: '/tl/timesheets',     icon: <ClockCircleOutlined />, label: 'Duyệt Timesheet' },
         { key: '/tl/conflicts',      icon: <WarningOutlined />,   label: 'Conflict Cases' },
+        { key: '/tl/resolve-ways',   icon: <SolutionOutlined />,  label: 'Resolve Ways' },
+        { key: '/tl/reports',        icon: <FileTextOutlined />,  label: 'Reports' },
     ],
 
     // Bổ sung '/staff/skill-requests' (MySkillRequestsPage đã có route nhưng thiếu menu).
@@ -78,6 +91,7 @@ const MENU_BY_ROLE = {
         { key: '/staff/schedule',  icon: <CalendarOutlined />,  label: 'Lịch phân công' },
         { key: '/staff/skill-requests', icon: <BookOutlined />, label: 'Yêu cầu kỹ năng' },
         { key: '/staff/timesheet', icon: <ClockCircleOutlined />, label: 'Timesheet' },
+        { key: '/staff/leave-requests', icon: <CalendarOutlined />, label: 'Đơn nghỉ phép' },
         { key: '/staff/raise-conflict', icon: <WarningOutlined />, label: 'Báo cáo vấn đề phân bổ' },
     ],
 };

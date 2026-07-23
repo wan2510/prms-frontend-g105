@@ -51,8 +51,8 @@ export default function ConflictCasesPage() {
   const [total,       setTotal]      = useState(0);
   const [loading,     setLoading]    = useState(false);
   const [error,       setError]      = useState(null);
-  const [activeTab,   setActiveTab]  = useState('Open');
-  const [filters,     setFilters]    = useState({ status: 'Open', page: 1, size: 15 });
+  const [activeTab,   setActiveTab]  = useState('DETECTED');
+  const [filters,     setFilters]    = useState({ status: 'DETECTED', page: 1, size: 15 });
   const [searchText,  setSearchText] = useState('');
 
   const [detailOpen, setDetailOpen] = useState(false);
@@ -282,11 +282,11 @@ export default function ConflictCasesPage() {
       </Card>
 
       <Tabs activeKey={activeTab} onChange={changeTab} style={{ marginBottom: 8 }} items={[
-        { key: 'Open',      label: 'Mở' },
-        { key: 'InReview',  label: 'Đang phân tích' },
-        { key: 'Resolved',  label: 'Đã giải quyết' },
-        { key: 'Escalated', label: 'Escalated' },
-        { key: 'Closed',    label: 'Đã đóng' },
+        { key: 'DETECTED',  label: 'Mới phát hiện' },
+        { key: 'ANALYSING', label: 'Đang phân tích' },
+        { key: 'RESOLVING', label: 'Đang xử lý' },
+        { key: 'RAISING',   label: 'Escalated' },
+        { key: 'CLOSED',    label: 'Đã đóng' },
         { key: 'ALL',       label: 'Tất cả' },
       ]} />
 
@@ -303,7 +303,7 @@ export default function ConflictCasesPage() {
         {detailLoad && <Spin style={{ display: 'block', margin: '40px auto' }} />}
         {!detailLoad && detail && (
           <>
-            <Steps size="small" current={STATUS_CONFIG[detail.status]?.step ?? 0} status={detail.status === 'Escalated' ? 'error' : undefined} style={{ marginBottom: 20 }} items={[{ title: 'Open' }, { title: 'InReview' }, { title: 'Đề xuất' }, { title: detail.status === 'Escalated' ? 'Escalated' : 'Resolved/Closed' }]} />
+            <Steps size="small" current={STATUS_CONFIG[detail.status]?.step ?? 0} status={detail.status === 'RAISING' ? 'error' : undefined} style={{ marginBottom: 20 }} items={[{ title: 'Detected' }, { title: 'Analysing' }, { title: 'Đề xuất' }, { title: detail.status === 'RAISING' ? 'Escalated' : 'Closed' }]} />
 
             <Descriptions size="small" bordered column={2}>
               <Descriptions.Item label="Nhân viên"><Text strong>{detail.affectedStaffName}</Text></Descriptions.Item>
@@ -327,7 +327,7 @@ export default function ConflictCasesPage() {
                       <Card size="small" title={<Text strong style={{ color: '#1677ff' }}>{b.projectName}</Text>} extra={<Tag color="blue">{b.allocationPercent}%</Tag>}>
                         <div style={{ fontSize: 12, color: '#888', marginBottom: 8 }}>Khoảng thời gian: {b.startDate} → {b.endDate}</div>
                         <div style={{ fontSize: 12, marginBottom: 8 }}>Trạng thái: <Tag size="small">{b.status}</Tag></div>
-                        {['Open', 'InReview'].includes(detail.status) && (
+                        {['DETECTED', 'ANALYSING'].includes(detail.status) && (
                           <Space size="small">
                             <Button size="small" icon={<EditOutlined />} onClick={() => openUpdateAssignModal(b)}>Sửa Alloc</Button>
                             <Button size="small" icon={<UserSwitchOutlined />} danger onClick={() => openSubstituteModal(b)}>Thay người</Button>
@@ -360,9 +360,9 @@ export default function ConflictCasesPage() {
 
             <Divider />
             <Space wrap>
-              {detail.status === 'Open' && <Button type="primary" icon={<ThunderboltOutlined />} loading={analyseLoad} onClick={handleAnalyse}>Kích hoạt Phân tích (InReview)</Button>}
-              {detail.status === 'InReview' && <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => { proposeForm.resetFields(); setProposeOpen(true); }}>Tạo đề xuất giải pháp mới</Button>}
-              {detail.status === 'InReview' && (
+              {detail.status === 'DETECTED' && <Button type="primary" icon={<ThunderboltOutlined />} loading={analyseLoad} onClick={handleAnalyse}>Kích hoạt Phân tích (ANALYSING)</Button>}
+              {detail.status === 'ANALYSING' && <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => { proposeForm.resetFields(); setProposeOpen(true); }}>Tạo đề xuất giải pháp mới</Button>}
+              {detail.status === 'ANALYSING' && (
                 <>
                   <Button danger icon={<ArrowUpOutlined />} onClick={() => { closeForm.setFieldsValue({ action: 'ESCALATE' }); setCloseOpen(true); }}>Escalate lên Director</Button>
                   <Button icon={<CloseCircleOutlined />} onClick={() => { closeForm.setFieldsValue({ action: 'REJECT' }); setCloseOpen(true); }}>Reject</Button>

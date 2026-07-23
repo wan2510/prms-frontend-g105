@@ -4,3 +4,6 @@ export { default as DirectorResolveWaysPage } from './pages/DirectorResolveWaysP
 export { default as DirectorEscalationPage } from './pages/DirectorEscalationPage.jsx';
 export { default as DirectorHiringRequestsPage } from './pages/DirectorHiringRequestsPage.jsx';
 export { default as DirectorReportsPage } from './pages/DirectorReportsPage.jsx';
+export { default as DirectorProjectsPage } from './pages/DirectorProjectsPage.jsx';
+export { default as DirectorTasksPage } from './pages/DirectorTasksPage.jsx';
+export { default as DirectorPlanningPage } from './pages/DirectorPlanningPage.jsx';

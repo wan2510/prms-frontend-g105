@@ -27,3 +27,16 @@ export const adminDashboardService = {
   getStats:     ()                    => axiosClient.get('/admin/dashboard/stats'),
   getAuditLogs: (page = 0, size = 10) => axiosClient.get('/admin/audit-logs', { params: { page, size } }),
 };
+
+// SCR-53 — System Config (Azure DevOps). BE: SystemConfigController
+// (/api/admin/system-config). PAT không bao giờ trả plaintext (chỉ patMasked).
+export const systemConfigService = {
+  get:             ()        => axiosClient.get('/admin/system-config'),
+  // payload: { organization, pat? (trống = giữ token cũ), apiVersion?, syncIntervalMinutes? }
+  save:            (payload) => axiosClient.put('/admin/system-config', payload),
+  // payload { organization?, pat? } — trống = test config đã lưu
+  testConnection:  (payload) => axiosClient.post('/admin/system-config/test', payload ?? {}),
+  manualSync:      ()        => axiosClient.post('/admin/system-config/sync'),
+  getSyncedItems:  ()        => axiosClient.get('/admin/system-config/synced-items'),
+  getProjectMappings: ()     => axiosClient.get('/admin/system-config/project-mappings'),
+};

@@ -2,24 +2,28 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Table, Tag, Button, Modal, Form, Input, Space, Alert,
   Spin, message, Descriptions, Divider, Typography, Badge, Tabs,
-  Card, Row, Col, Segmented, Empty,
+  Card, Row, Col, Segmented, Empty, Select,
 } from 'antd';
 import {
   FileTextOutlined, CheckCircleOutlined, CloseCircleOutlined,
   EyeOutlined, ReloadOutlined, BarChartOutlined, TeamOutlined,
   ClockCircleOutlined, WarningOutlined, ScheduleOutlined,
+  PlusOutlined, EditOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { getReports, getReport, approveReport, rejectReport, getAnalyticsReport } from '../services/rmService';
+import { getReports, getReport, approveReport, rejectReport, getAnalyticsReport, getProjects } from '../services/rmService';
+// SCR-40/41 — service dùng chung cho mọi role được tạo/sửa report (TL/RM/PM/HR)
+import { createReport, updateReport } from '../../shared/services/reportService';
 
 const { Title, Text, Paragraph } = Typography;
 const { TextArea } = Input;
 
 // ── Config ─────────────────────────────────────────────────────────────
+// Khớp DB chk_report_status: SENT=chờ duyệt, RECEIVED=đã duyệt, ARCHIVED=từ chối.
 const STATUS_CONFIG = {
-  PENDING:  { color: 'warning',   label: 'Chờ duyệt',    badge: 'warning'   },
-  REVIEWED: { color: 'success',   label: 'Đã duyệt',     badge: 'success'   },
-  REJECTED: { color: 'error',     label: 'Đã từ chối',   badge: 'error'     },
+  SENT:     { color: 'warning',   label: 'Chờ duyệt',    badge: 'warning'   },
+  RECEIVED: { color: 'success',   label: 'Đã duyệt',     badge: 'success'   },
+  ARCHIVED: { color: 'error',     label: 'Đã từ chối',   badge: 'error'     },
 };
 
 const TYPE_CONFIG = {
@@ -48,8 +52,8 @@ export default function ReportsPage() {
   const [total,      setTotal]      = useState(0);
   const [loading,    setLoading]    = useState(false);
   const [error,      setError]      = useState(null);
-  const [activeTab,  setActiveTab]  = useState('PENDING');
-  const [filters,    setFilters]    = useState({ status: 'PENDING', page: 1, size: 15 });
+  const [activeTab,  setActiveTab]  = useState('SENT');
+  const [filters,    setFilters]    = useState({ status: 'SENT', page: 1, size: 15 });
   const [viewMode,   setViewMode]   = useState('review'); // 'review' | 'analytics'
 
   // ── analytics report modal
@@ -68,6 +72,17 @@ export default function ReportsPage() {
   const [rejectLoad, setRejectLoad] = useState(false);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectForm]  = Form.useForm();
+
+  // ── SCR-40/41: create/update report modal
+  const [reportFormOpen, setReportFormOpen] = useState(false);
+  const [reportFormLoad, setReportFormLoad] = useState(false);
+  const [editTarget,     setEditTarget]     = useState(null); // null = create
+  const [projectOptions, setProjectOptions] = useState([]);
+  const [reportForm] = Form.useForm();
+
+  // Chỉ hiện nút Edit trên report của CHÍNH MÌNH (FDS SCR-39/41)
+  const me = JSON.parse(localStorage.getItem('user') || '{}');
+  const myStaffId = me.staffId ? Number(me.staffId) : null;
 
   // ── fetch list ─────────────────────────────────────────────────────
   const fetchList = useCallback(async (params = filters) => {
@@ -159,6 +174,54 @@ export default function ReportsPage() {
     }
   };
 
+  // ── SCR-40/41: tạo / sửa report ────────────────────────────────────
+  const openCreateReport = () => {
+    setEditTarget(null);
+    reportForm.resetFields();
+    setReportFormOpen(true);
+    if (!projectOptions.length) {
+      // /api/projects (lookup) — RM có quyền; lỗi thì bỏ qua, project là optional
+      getProjects()
+        .then((res) => setProjectOptions(Array.isArray(res) ? res : (res?.content ?? [])))
+        .catch(() => {});
+    }
+  };
+
+  const openEditReport = (record) => {
+    setEditTarget(record);
+    reportForm.setFieldsValue({
+      typeCode: record.type,
+      projectId: record.projectId ?? undefined,
+      summary: record.summary,
+    });
+    setReportFormOpen(true);
+    if (!projectOptions.length) {
+      getProjects()
+        .then((res) => setProjectOptions(Array.isArray(res) ? res : (res?.content ?? [])))
+        .catch(() => {});
+    }
+  };
+
+  const submitReportForm = async (vals) => {
+    setReportFormLoad(true);
+    try {
+      if (editTarget) {
+        await updateReport(editTarget.reportId ?? editTarget.id, vals);
+        message.success('Đã cập nhật báo cáo.');
+      } else {
+        await createReport(vals);
+        message.success('Đã tạo báo cáo.');
+      }
+      setReportFormOpen(false);
+      reportForm.resetFields();
+      fetchList();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Lưu báo cáo thất bại.');
+    } finally {
+      setReportFormLoad(false);
+    }
+  };
+
   // ── mở báo cáo phân tích ───────────────────────────────────────────
   const openAnalyticsReport = async (cfg) => {
     setAnalyticsMeta(cfg);
@@ -177,7 +240,7 @@ export default function ReportsPage() {
   };
 
   // ── summary count helpers ──────────────────────────────────────────
-  const pendingCount = reports.filter((r) => r.status === 'PENDING').length;
+  const pendingCount = reports.filter((r) => r.status === 'SENT').length;
 
   // ── columns ────────────────────────────────────────────────────────
   const columns = [
@@ -218,7 +281,13 @@ export default function ReportsPage() {
           <Button type="text" icon={<EyeOutlined />} size="small" onClick={() => openDetail(r)}>
             Xem
           </Button>
-          {r.status === 'PENDING' && (
+          {/* SCR-41: Edit chỉ hiện trên report của chính mình, còn PENDING */}
+          {r.status === 'SENT' && myStaffId != null && r.senderStaffId === myStaffId && (
+            <Button type="text" icon={<EditOutlined />} size="small" onClick={() => openEditReport(r)}>
+              Sửa
+            </Button>
+          )}
+          {r.status === 'SENT' && (
             <>
               <Button
                 type="text" icon={<CheckCircleOutlined />} size="small"
@@ -259,9 +328,15 @@ export default function ReportsPage() {
             ]}
           />
           {viewMode === 'review' && (
-            <Button icon={<ReloadOutlined />} onClick={() => fetchList()} loading={loading}>
-              Làm mới
-            </Button>
+            <>
+              <Button icon={<ReloadOutlined />} onClick={() => fetchList()} loading={loading}>
+                Làm mới
+              </Button>
+              {/* SCR-40: RM nằm trong nhóm TL/RM/PM/HR được tạo report */}
+              <Button type="primary" icon={<PlusOutlined />} onClick={openCreateReport}>
+                Tạo báo cáo
+              </Button>
+            </>
           )}
         </Space>
       </div>
@@ -297,7 +372,7 @@ export default function ReportsPage() {
         style={{ marginBottom: 8 }}
         items={[
           {
-            key: 'PENDING', label: (
+            key: 'SENT', label: (
               <Space>Chờ duyệt
                 {pendingCount > 0 && (
                   <Badge count={pendingCount} size="small" />
@@ -305,8 +380,8 @@ export default function ReportsPage() {
               </Space>
             ),
           },
-          { key: 'REVIEWED', label: 'Đã duyệt' },
-          { key: 'REJECTED', label: 'Đã từ chối' },
+          { key: 'RECEIVED', label: 'Đã duyệt' },
+          { key: 'ARCHIVED', label: 'Đã từ chối' },
           { key: 'ALL',      label: 'Tất cả' },
         ]}
       />
@@ -332,7 +407,7 @@ export default function ReportsPage() {
           },
         }}
         size="small"
-        rowClassName={(r) => r.status === 'PENDING' ? 'report-row-pending' : ''}
+        rowClassName={(r) => r.status === 'SENT' ? 'report-row-pending' : ''}
       />
         </>
       )}
@@ -343,7 +418,7 @@ export default function ReportsPage() {
         title="Chi tiết báo cáo"
         onCancel={() => setDetailOpen(false)}
         footer={
-          detail?.status === 'PENDING' ? (
+          detail?.status === 'SENT' ? (
             <Space>
               <Button onClick={() => setDetailOpen(false)}>Đóng</Button>
               <Button danger icon={<CloseCircleOutlined />} onClick={() => { setDetailOpen(false); openReject(detail); }}>
@@ -406,7 +481,7 @@ export default function ReportsPage() {
               <>
                 <Divider>Ghi chú duyệt</Divider>
                 <Alert
-                  type={detail.status === 'REJECTED' ? 'error' : 'success'}
+                  type={detail.status === 'ARCHIVED' ? 'error' : 'success'}
                   message={detail.reviewNote}
                   showIcon
                 />
@@ -444,6 +519,53 @@ export default function ReportsPage() {
               placeholder="VD: Báo cáo thiếu số liệu utilization tuần 3, cần bổ sung trước khi duyệt..."
             />
           </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* SCR-40/41 — Create / Update Report Modal */}
+      <Modal
+        open={reportFormOpen}
+        title={editTarget ? 'Cập nhật báo cáo (SCR-41)' : 'Tạo báo cáo mới (SCR-40)'}
+        onCancel={() => { setReportFormOpen(false); reportForm.resetFields(); }}
+        onOk={() => reportForm.submit()}
+        confirmLoading={reportFormLoad}
+        okText={editTarget ? 'Lưu thay đổi' : 'Tạo báo cáo'}
+        cancelText="Hủy"
+        destroyOnClose
+      >
+        <Form form={reportForm} layout="vertical" onFinish={submitReportForm} style={{ marginTop: 12 }}>
+          <Form.Item
+            name="typeCode" label="Loại báo cáo"
+            rules={[{ required: true, message: 'Chọn loại báo cáo' }]}
+          >
+            <Select
+              placeholder="Chọn loại"
+              options={Object.entries(TYPE_CONFIG).map(([value, cfg]) => ({ value, label: cfg.label }))}
+            />
+          </Form.Item>
+          <Form.Item name="projectId" label="Dự án liên quan (tuỳ chọn)">
+            <Select
+              allowClear showSearch placeholder="Chọn dự án"
+              optionFilterProp="label"
+              options={projectOptions.map((p) => ({
+                value: p.projectId ?? p.id,
+                label: p.projectName ?? p.name,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="summary" label="Nội dung báo cáo"
+            rules={[{ required: true, message: 'Nhập nội dung báo cáo' }]}
+          >
+            <TextArea rows={5} placeholder="Tóm tắt tiến độ / yêu cầu nhân sự / vấn đề cần báo cáo..." />
+          </Form.Item>
+          {editTarget && (
+            <Alert
+              type="info" showIcon
+              message="Chỉ sửa được khi báo cáo còn ở trạng thái Chờ duyệt."
+              style={{ marginBottom: 4 }}
+            />
+          )}
         </Form>
       </Modal>
 

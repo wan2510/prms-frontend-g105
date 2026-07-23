@@ -1,17 +1,26 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Table, Button, Tag, Space, Modal, Form, Input,
   Select, Popconfirm, message, Badge, Tooltip,
-  Card, Row, Col, Statistic, Divider,
+  Card, Row, Col, Statistic, Divider, Alert,
 } from 'antd';
 import {
-  PlusOutlined, EditOutlined, StopOutlined,
+  EditOutlined, StopOutlined, LockOutlined, UnlockOutlined,
   CheckCircleOutlined, KeyOutlined, UserOutlined,
-  SearchOutlined, TeamOutlined,
+  SearchOutlined, TeamOutlined, ReloadOutlined,
 } from '@ant-design/icons';
+import dayjs from 'dayjs';
+import {
+  listAccounts, updateAccountRole, lockAccount, unlockAccount,
+  resetAccountPassword, toggleAccountActive,
+} from '../../../services/userService';
 
 const { Option } = Select;
 
+// SCR-06 Account List / SCR-07 Edit Account Dialog (UC-46, FT-61/62).
+// FDS: cột Username, Email, Role, Status, Lock State, Last Login.
+// KHÔNG có nút "Thêm user" — tài khoản sinh từ luồng HR tạo staff (UC-01/14);
+// SCR-06 chỉ Read, SCR-07 chỉ Update (WBS CRUD: R / U).
 const ROLES = ['ADMIN', 'DIRECTOR', 'HR', 'RESOURCE_MANAGER', 'PROJECT_MANAGER', 'TEAM_LEAD', 'STAFF'];
 
 const ROLE_COLORS = {
@@ -24,234 +33,224 @@ const ROLE_COLORS = {
   STAFF:            '#8c8c8c',
 };
 
-const INITIAL_USERS = [
-  { id: 1, username: 'admin',    fullName: 'Nguyen Van Admin',   email: 'admin@prms.com',    role: 'ADMIN',            status: 'active',   createdAt: '01/06/2026' },
-  { id: 2, username: 'director', fullName: 'Tran Thi Director',  email: 'director@prms.com', role: 'DIRECTOR',         status: 'active',   createdAt: '01/06/2026' },
-  { id: 3, username: 'hr',       fullName: 'Le Van HR',          email: 'hr@prms.com',       role: 'HR',               status: 'active',   createdAt: '01/06/2026' },
-  { id: 4, username: 'rm',       fullName: 'Pham Thi Resource',  email: 'rm@prms.com',       role: 'RESOURCE_MANAGER', status: 'active',   createdAt: '01/06/2026' },
-  { id: 5, username: 'pm',       fullName: 'Hoang Van Project',  email: 'pm@prms.com',       role: 'PROJECT_MANAGER',  status: 'active',   createdAt: '01/06/2026' },
-  { id: 6, username: 'tl',       fullName: 'Vu Thi TeamLead',    email: 'tl@prms.com',       role: 'TEAM_LEAD',        status: 'active',   createdAt: '01/06/2026' },
-  { id: 7, username: 'staff',    fullName: 'Dang Van Staff',     email: 'staff@prms.com',    role: 'STAFF',            status: 'active',   createdAt: '01/06/2026' },
-];
+// user_account.status -> hiển thị
+const STATUS_CONFIG = {
+  ACTIVE:             { badge: 'success', label: 'Active' },
+  LOCKED:             { badge: 'error',   label: 'Locked' },
+  DISABLED:           { badge: 'default', label: 'Inactive' },
+  PENDING_ACTIVATION: { badge: 'warning', label: 'Pending' },
+};
 
 function UserManagementPage() {
-  const [users,       setUsers]       = useState(INITIAL_USERS);
-  const [search,      setSearch]      = useState('');
-  const [filterRole,  setFilterRole]  = useState('all');
-  const [filterStatus,setFilterStatus]= useState('all');
-  const [modalOpen,   setModalOpen]   = useState(false);
-  const [modalMode,   setModalMode]   = useState('add'); // 'add' | 'edit' | 'reset'
+  const [accounts,     setAccounts]     = useState([]);
+  const [loading,      setLoading]      = useState(false);
+  const [error,        setError]        = useState(null);
+  const [search,       setSearch]       = useState('');
+  const [filterRole,   setFilterRole]   = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+
+  // SCR-07 dialog (đổi role)
+  const [editOpen,    setEditOpen]    = useState(false);
+  const [editLoading, setEditLoading] = useState(false);
   const [selected,    setSelected]    = useState(null);
   const [form]                        = Form.useForm();
 
-  // ── Helpers ──────────────────────────────────────────────────
-  const nextId = () => Math.max(...users.map((u) => u.id)) + 1;
-  const today  = () => new Date().toLocaleDateString('vi-VN');
+  // reset password: hiển thị mật khẩu tạm MỘT LẦN
+  const [tempPassword, setTempPassword] = useState(null);
 
-  const addLog = (action, user, fromState, toState) => {
-    // Trong thực tế sẽ gọi API ghi log
-    console.log(`[AUDIT] ${action} | User: ${user.username} | ${fromState} → ${toState}`);
-  };
+  const me = JSON.parse(localStorage.getItem('user') || '{}');
 
-  // ── Filtered data ─────────────────────────────────────────────
-  const filtered = users.filter((u) => {
-    const matchSearch =
-      !search ||
-      u.username.toLowerCase().includes(search.toLowerCase()) ||
-      u.fullName.toLowerCase().includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase());
-    const matchRole   = filterRole   === 'all' || u.role   === filterRole;
-    const matchStatus = filterStatus === 'all' || u.status === filterStatus;
+  // ── fetch ─────────────────────────────────────────────────────
+  const fetchList = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await listAccounts();
+      setAccounts(Array.isArray(res) ? res : []);
+    } catch {
+      setError('Không thể tải danh sách tài khoản.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchList(); }, [fetchList]);
+
+  // ── filtered data ─────────────────────────────────────────────
+  const filtered = accounts.filter((u) => {
+    const kw = search.toLowerCase();
+    const matchSearch = !search
+      || u.username?.toLowerCase().includes(kw)
+      || u.fullName?.toLowerCase().includes(kw)
+      || u.email?.toLowerCase().includes(kw);
+    const matchRole   = filterRole   === 'all' || u.roleCode === filterRole;
+    const matchStatus = filterStatus === 'all' || u.status   === filterStatus;
     return matchSearch && matchRole && matchStatus;
   });
 
-  // ── Stats ─────────────────────────────────────────────────────
-  const activeCount   = users.filter((u) => u.status === 'active').length;
-  const inactiveCount = users.filter((u) => u.status === 'inactive').length;
+  const activeCount   = accounts.filter((u) => u.status === 'ACTIVE').length;
+  const lockedCount   = accounts.filter((u) => u.status === 'LOCKED').length;
+  const disabledCount = accounts.filter((u) => u.status === 'DISABLED').length;
 
-  // ── Handlers ─────────────────────────────────────────────────
-  const openAdd = () => {
-    setModalMode('add');
-    setSelected(null);
-    form.resetFields();
-    setModalOpen(true);
+  const isSelf = (record) => record.username === me.username;
+
+  // ── handlers ──────────────────────────────────────────────────
+  const openEdit = (record) => {
+    setSelected(record);
+    form.setFieldsValue({ roleCode: record.roleCode });
+    setEditOpen(true);
   };
 
-  const openEdit = (user) => {
-    setModalMode('edit');
-    setSelected(user);
-    form.setFieldsValue({
-      username: user.username,
-      fullName: user.fullName,
-      email:    user.email,
-      role:     user.role,
-    });
-    setModalOpen(true);
+  const submitEdit = async (vals) => {
+    setEditLoading(true);
+    try {
+      await updateAccountRole(selected.userId, vals.roleCode);
+      message.success(`Đã cập nhật role cho "${selected.username}".`);
+      setEditOpen(false);
+      fetchList();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Cập nhật role thất bại.');
+    } finally {
+      setEditLoading(false);
+    }
   };
 
-  const openResetPassword = (user) => {
-    setModalMode('reset');
-    setSelected(user);
-    form.resetFields();
-    setModalOpen(true);
-  };
-
-  const handleSave = () => {
-    form.validateFields().then((values) => {
-      if (modalMode === 'add') {
-        const newUser = {
-          id:        nextId(),
-          username:  values.username,
-          fullName:  values.fullName,
-          email:     values.email,
-          role:      values.role,
-          status:    'active',
-          createdAt: today(),
-        };
-        setUsers((prev) => [...prev, newUser]);
-        addLog('ADD_USER', newUser, null, 'ACTIVE');
-        message.success(`Đã thêm user "${values.username}" thành công!`);
-
-      } else if (modalMode === 'edit') {
-        setUsers((prev) =>
-          prev.map((u) =>
-            u.id === selected.id
-              ? { ...u, fullName: values.fullName, email: values.email, role: values.role }
-              : u
-          )
-        );
-        addLog('UPDATE_USER', selected, selected.role, values.role);
-        message.success('Cập nhật thông tin thành công!');
-
-      } else if (modalMode === 'reset') {
-        addLog('RESET_PASSWORD', selected, 'OLD_PWD', 'RESET');
-        message.success(`Đã reset mật khẩu cho "${selected.username}"! Mật khẩu mới: Password@123`);
+  const handleToggleLock = async (record) => {
+    try {
+      if (record.locked) {
+        await unlockAccount(record.userId);
+        message.success(`Đã mở khoá tài khoản "${record.username}".`);
+      } else {
+        await lockAccount(record.userId);
+        message.success(`Đã khoá tài khoản "${record.username}".`);
       }
-
-      setModalOpen(false);
-      form.resetFields();
-    });
+      fetchList();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Thao tác khoá/mở khoá thất bại.');
+    }
   };
 
-  const handleToggleStatus = (user) => {
-    const newStatus = user.status === 'active' ? 'inactive' : 'active';
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === user.id ? { ...u, status: newStatus } : u
-      )
-    );
-    addLog(
-      newStatus === 'inactive' ? 'DISABLE_USER' : 'ENABLE_USER',
-      user,
-      user.status.toUpperCase(),
-      newStatus.toUpperCase()
-    );
-    message.success(
-      newStatus === 'inactive'
-        ? `Đã vô hiệu hóa tài khoản "${user.username}"`
-        : `Đã kích hoạt lại tài khoản "${user.username}"`
-    );
+  const handleResetPassword = async (record) => {
+    try {
+      const res = await resetAccountPassword(record.userId);
+      setTempPassword({ username: record.username, password: res?.temporaryPassword });
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Reset mật khẩu thất bại.');
+    }
   };
 
-  // ── Columns ───────────────────────────────────────────────────
+  const handleToggleActive = async (record) => {
+    try {
+      await toggleAccountActive(record.userId);
+      message.success(record.status === 'ACTIVE'
+        ? `Đã vô hiệu hoá tài khoản "${record.username}". Các assignment tương lai của nhân sự liên kết đã bị huỷ.`
+        : `Đã kích hoạt lại tài khoản "${record.username}".`);
+      fetchList();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Thao tác thất bại.');
+    }
+  };
+
+  // ── columns (FDS: Username, Email, Role, Status, Lock State, Last Login) ──
   const columns = [
+    { title: 'STT', width: 55, render: (_, __, i) => i + 1 },
     {
-      title:  'STT',
-      width:  55,
-      render: (_, __, i) => i + 1,
-    },
-    {
-      title:     'Username',
-      dataIndex: 'username',
-      key:       'username',
-      width:     120,
-      render:    (name) => (
-        <span style={{ fontFamily: 'monospace', fontWeight: 500 }}>{name}</span>
+      title: 'Username', dataIndex: 'username', key: 'username', width: 130,
+      render: (name, r) => (
+        <div>
+          <span style={{ fontFamily: 'monospace', fontWeight: 500 }}>{name}</span>
+          {r.fullName && <div style={{ fontSize: 12, color: '#888' }}>{r.fullName}</div>}
+        </div>
       ),
     },
     {
-      title:     'Họ và tên',
-      dataIndex: 'fullName',
-      key:       'fullName',
-      width:     180,
+      title: 'Email', dataIndex: 'email', key: 'email', width: 200,
+      render: (email) => <span style={{ color: '#888', fontSize: 13 }}>{email}</span>,
     },
     {
-      title:     'Email',
-      dataIndex: 'email',
-      key:       'email',
-      width:     200,
-      render:    (email) => <span style={{ color: '#888', fontSize: 13 }}>{email}</span>,
-    },
-    {
-      title:  'Role',
-      dataIndex: 'role',
-      key:    'role',
-      width:  160,
+      title: 'Role', dataIndex: 'roleCode', key: 'roleCode', width: 160,
       render: (role) => (
         <Tag color={ROLE_COLORS[role]} style={{ fontWeight: 500 }}>
-          {role.replace('_', ' ')}
+          {role?.replace('_', ' ')}
         </Tag>
       ),
     },
     {
-      title:     'Ngày tạo',
-      dataIndex: 'createdAt',
-      key:       'createdAt',
-      width:     110,
-      render:    (d) => <span style={{ fontSize: 13, color: '#888' }}>{d}</span>,
+      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 110,
+      render: (status) => {
+        const cfg = STATUS_CONFIG[status] ?? { badge: 'default', label: status };
+        return <Badge status={cfg.badge} text={cfg.label} />;
+      },
     },
     {
-      title:  'Trạng thái',
-      dataIndex: 'status',
-      key:    'status',
-      width:  110,
-      render: (status) =>
-        status === 'active' ? (
-          <Badge status="success" text="Active" />
-        ) : (
-          <Badge status="default" text="Inactive" />
-        ),
+      title: 'Khoá', dataIndex: 'locked', key: 'locked', width: 90,
+      render: (locked) => locked
+        ? <Tag icon={<LockOutlined />} color="error">Locked</Tag>
+        : <Tag color="default">—</Tag>,
     },
     {
-      title:  'Thao tác',
-      key:    'action',
-      width:  140,
+      title: 'Đăng nhập gần nhất', dataIndex: 'lastLoginAt', key: 'lastLoginAt', width: 150,
+      render: (v) => v ? dayjs(v).format('DD/MM/YYYY HH:mm') : '—',
+    },
+    {
+      title: 'Thao tác', key: 'action', width: 160, fixed: 'right',
       render: (_, record) => (
         <Space>
-          <Tooltip title="Chỉnh sửa">
+          <Tooltip title="Chỉnh sửa role (SCR-07)">
             <Button
-              type="text" size="small"
-              icon={<EditOutlined />}
-              onClick={() => openEdit(record)}
-              style={{ color: '#1677ff' }}
+              type="text" size="small" icon={<EditOutlined />}
+              onClick={() => openEdit(record)} style={{ color: '#1677ff' }}
             />
           </Tooltip>
-          <Tooltip title="Reset mật khẩu">
-            <Button
-              type="text" size="small"
-              icon={<KeyOutlined />}
-              onClick={() => openResetPassword(record)}
-              style={{ color: '#fa8c16' }}
-            />
-          </Tooltip>
-          <Tooltip title={record.status === 'active' ? 'Vô hiệu hóa' : 'Kích hoạt'}>
+          <Tooltip title={record.locked ? 'Mở khoá' : (isSelf(record) ? 'Không thể tự khoá' : 'Khoá tài khoản')}>
             <Popconfirm
-              title={
-                record.status === 'active'
-                  ? `Vô hiệu hóa tài khoản "${record.username}"?`
-                  : `Kích hoạt lại tài khoản "${record.username}"?`
-              }
-              onConfirm={() => handleToggleStatus(record)}
+              title={record.locked
+                ? `Mở khoá tài khoản "${record.username}"?`
+                : `Khoá tài khoản "${record.username}"?`}
+              onConfirm={() => handleToggleLock(record)}
               okText="Xác nhận" cancelText="Hủy"
-              okButtonProps={{ danger: record.status === 'active' }}
+              disabled={!record.locked && isSelf(record)}
             >
               <Button
                 type="text" size="small"
-                icon={
-                  record.status === 'active'
-                    ? <StopOutlined style={{ color: '#ff4d4f' }} />
-                    : <CheckCircleOutlined style={{ color: '#52c41a' }} />
-                }
+                disabled={!record.locked && isSelf(record)}
+                icon={record.locked
+                  ? <UnlockOutlined style={{ color: '#52c41a' }} />
+                  : <LockOutlined style={{ color: '#fa8c16' }} />}
+              />
+            </Popconfirm>
+          </Tooltip>
+          <Tooltip title="Reset mật khẩu">
+            <Popconfirm
+              title={`Reset mật khẩu cho "${record.username}"?`}
+              description="Mật khẩu tạm sẽ hiển thị MỘT LẦN duy nhất."
+              onConfirm={() => handleResetPassword(record)}
+              okText="Reset" cancelText="Hủy"
+            >
+              <Button type="text" size="small" icon={<KeyOutlined />} style={{ color: '#fa8c16' }} />
+            </Popconfirm>
+          </Tooltip>
+          <Tooltip title={record.status === 'ACTIVE'
+            ? (isSelf(record) ? 'Không thể tự vô hiệu hoá' : 'Vô hiệu hoá')
+            : 'Kích hoạt'}>
+            <Popconfirm
+              title={record.status === 'ACTIVE'
+                ? `Vô hiệu hoá tài khoản "${record.username}"?`
+                : `Kích hoạt lại tài khoản "${record.username}"?`}
+              description={record.status === 'ACTIVE'
+                ? 'Các assignment tương lai của nhân sự liên kết sẽ bị huỷ (cascade).'
+                : undefined}
+              onConfirm={() => handleToggleActive(record)}
+              okText="Xác nhận" cancelText="Hủy"
+              okButtonProps={{ danger: record.status === 'ACTIVE' }}
+              disabled={record.status === 'ACTIVE' && isSelf(record)}
+            >
+              <Button
+                type="text" size="small"
+                disabled={record.status === 'ACTIVE' && isSelf(record)}
+                icon={record.status === 'ACTIVE'
+                  ? <StopOutlined style={{ color: '#ff4d4f' }} />
+                  : <CheckCircleOutlined style={{ color: '#52c41a' }} />}
               />
             </Popconfirm>
           </Tooltip>
@@ -259,9 +258,6 @@ function UserManagementPage() {
       ),
     },
   ];
-
-  // ── Modal title & content ─────────────────────────────────────
-  const modalTitle = { add: 'Thêm User mới', edit: 'Chỉnh sửa User', reset: 'Reset mật khẩu' }[modalMode];
 
   return (
     <div>
@@ -272,25 +268,31 @@ function UserManagementPage() {
           User Management
         </h2>
         <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
-          Quản lý tài khoản — Thêm, sửa thông tin, phân quyền và vô hiệu hóa
+          Quản lý tài khoản — phân quyền, khoá/mở khoá, reset mật khẩu, kích hoạt/vô hiệu hoá.
+          Tài khoản mới được sinh tự động từ luồng HR tạo nhân viên.
         </p>
       </div>
 
       {/* Stats */}
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        <Col xs={8}>
+        <Col xs={6}>
           <Card size="small">
-            <Statistic title="Tổng users" value={users.length} prefix={<TeamOutlined />} valueStyle={{ color: '#722ed1' }} />
+            <Statistic title="Tổng tài khoản" value={accounts.length} prefix={<TeamOutlined />} valueStyle={{ color: '#722ed1' }} />
           </Card>
         </Col>
-        <Col xs={8}>
+        <Col xs={6}>
           <Card size="small">
             <Statistic title="Active" value={activeCount} prefix={<CheckCircleOutlined />} valueStyle={{ color: '#52c41a' }} />
           </Card>
         </Col>
-        <Col xs={8}>
+        <Col xs={6}>
           <Card size="small">
-            <Statistic title="Inactive" value={inactiveCount} prefix={<StopOutlined />} valueStyle={{ color: '#ff4d4f' }} />
+            <Statistic title="Locked" value={lockedCount} prefix={<LockOutlined />} valueStyle={{ color: '#ff4d4f' }} />
+          </Card>
+        </Col>
+        <Col xs={6}>
+          <Card size="small">
+            <Statistic title="Inactive" value={disabledCount} prefix={<StopOutlined />} valueStyle={{ color: '#8c8c8c' }} />
           </Card>
         </Col>
       </Row>
@@ -307,111 +309,91 @@ function UserManagementPage() {
               style={{ width: 240 }}
               allowClear
             />
-            <Select value={filterRole} onChange={setFilterRole} style={{ width: 160 }}>
+            <Select value={filterRole} onChange={setFilterRole} style={{ width: 170 }}>
               <Option value="all">Tất cả role</Option>
               {ROLES.map((r) => (
                 <Option key={r} value={r}>{r.replace('_', ' ')}</Option>
               ))}
             </Select>
-            <Select value={filterStatus} onChange={setFilterStatus} style={{ width: 130 }}>
+            <Select value={filterStatus} onChange={setFilterStatus} style={{ width: 140 }}>
               <Option value="all">Tất cả trạng thái</Option>
-              <Option value="active">Active</Option>
-              <Option value="inactive">Inactive</Option>
+              <Option value="ACTIVE">Active</Option>
+              <Option value="LOCKED">Locked</Option>
+              <Option value="DISABLED">Inactive</Option>
+              <Option value="PENDING_ACTIVATION">Pending</Option>
             </Select>
           </Space>
-          <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>
-            Thêm User
-          </Button>
+          <Button icon={<ReloadOutlined />} onClick={fetchList} loading={loading}>Làm mới</Button>
         </div>
       </Card>
+
+      {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 12 }} />}
 
       {/* Table */}
       <Card>
         <Table
           dataSource={filtered}
           columns={columns}
-          rowKey="id"
+          rowKey="userId"
           size="middle"
-          pagination={{ pageSize: 8, showTotal: (t) => `Tổng ${t} users` }}
-          rowClassName={(r) => r.status === 'inactive' ? 'row-inactive' : ''}
+          loading={loading}
+          scroll={{ x: 1100 }}
+          pagination={{ pageSize: 8, showTotal: (t) => `Tổng ${t} tài khoản` }}
+          rowClassName={(r) => r.status !== 'ACTIVE' ? 'row-inactive' : ''}
         />
       </Card>
 
-      {/* Modal */}
+      {/* SCR-07 — Edit Account Dialog (đổi role) */}
       <Modal
-        title={modalTitle}
-        open={modalOpen}
-        onOk={handleSave}
-        onCancel={() => { setModalOpen(false); form.resetFields(); }}
-        okText={modalMode === 'add' ? 'Thêm mới' : modalMode === 'edit' ? 'Lưu thay đổi' : 'Xác nhận reset'}
+        title={`Chỉnh sửa tài khoản: ${selected?.username ?? ''}`}
+        open={editOpen}
+        onOk={() => form.submit()}
+        onCancel={() => setEditOpen(false)}
+        confirmLoading={editLoading}
+        okText="Lưu thay đổi"
         cancelText="Hủy"
         destroyOnClose
       >
         <Divider style={{ margin: '12px 0' }} />
+        <Form form={form} layout="vertical" onFinish={submitEdit}>
+          <Form.Item
+            name="roleCode"
+            label="Role"
+            rules={[{ required: true, message: 'Vui lòng chọn role' }]}
+            extra="Không thể gỡ Admin đang hoạt động cuối cùng (BE kiểm tra)."
+          >
+            <Select placeholder="Chọn role">
+              {ROLES.map((r) => (
+                <Option key={r} value={r}>
+                  <Tag color={ROLE_COLORS[r]}>{r.replace('_', ' ')}</Tag>
+                </Option>
+              ))}
+            </Select>
+          </Form.Item>
+        </Form>
+      </Modal>
 
-        {modalMode === 'reset' ? (
-          <div>
-            <p>Bạn có chắc muốn reset mật khẩu cho user <strong>{selected?.username}</strong>?</p>
-            <p style={{ color: '#888', fontSize: 13 }}>
-              Mật khẩu mới sẽ được đặt thành: <code>Password@123</code>
-            </p>
-            <p style={{ color: '#fa8c16', fontSize: 13 }}>
-              ⚠️ User sẽ cần đổi mật khẩu sau khi đăng nhập lần tiếp theo.
-            </p>
-          </div>
-        ) : (
-          <Form form={form} layout="vertical" style={{ marginTop: 8 }}>
-            <Form.Item
-              name="username"
-              label="Username"
-              rules={[{ required: true, message: 'Vui lòng nhập username' }]}
-            >
-              <Input
-                placeholder="Nhập username"
-                disabled={modalMode === 'edit'}
-              />
-            </Form.Item>
-            <Form.Item
-              name="fullName"
-              label="Họ và tên"
-              rules={[{ required: true, message: 'Vui lòng nhập họ tên' }]}
-            >
-              <Input placeholder="Nhập họ và tên" />
-            </Form.Item>
-            <Form.Item
-              name="email"
-              label="Email"
-              rules={[
-                { required: true,  message: 'Vui lòng nhập email' },
-                { type: 'email',   message: 'Email không hợp lệ' },
-              ]}
-            >
-              <Input placeholder="Nhập email" />
-            </Form.Item>
-            <Form.Item
-              name="role"
-              label="Role"
-              rules={[{ required: true, message: 'Vui lòng chọn role' }]}
-            >
-              <Select placeholder="Chọn role">
-                {ROLES.map((r) => (
-                  <Option key={r} value={r}>
-                    <Tag color={ROLE_COLORS[r]}>{r.replace('_', ' ')}</Tag>
-                  </Option>
-                ))}
-              </Select>
-            </Form.Item>
-            {modalMode === 'add' && (
-              <p style={{ color: '#888', fontSize: 13, marginTop: -8 }}>
-                * Mật khẩu mặc định khi tạo: <code>Password@123</code>
-              </p>
-            )}
-          </Form>
-        )}
+      {/* Mật khẩu tạm sau reset — hiển thị MỘT LẦN */}
+      <Modal
+        title="Reset mật khẩu thành công"
+        open={!!tempPassword}
+        onOk={() => setTempPassword(null)}
+        onCancel={() => setTempPassword(null)}
+        cancelButtonProps={{ style: { display: 'none' } }}
+        okText="Đã lưu lại, đóng"
+      >
+        <Alert
+          type="warning" showIcon style={{ marginBottom: 12 }}
+          message="Mật khẩu tạm chỉ hiển thị MỘT LẦN — hãy chuyển cho người dùng ngay."
+        />
+        <p>
+          Tài khoản <strong>{tempPassword?.username}</strong> — mật khẩu tạm:{' '}
+          <code style={{ fontSize: 15 }}>{tempPassword?.password}</code>
+        </p>
       </Modal>
 
       <style>{`
-        .row-inactive td { opacity: 0.45; }
+        .row-inactive td { opacity: 0.55; }
       `}</style>
     </div>
   );

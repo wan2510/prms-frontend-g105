@@ -72,6 +72,16 @@ export const HIRING_STATUS_LABEL = {
   CANCELLED:  { text: 'Đã hủy', color: 'default' },
 };
 
+// ── Projects / Tasks (SCR-27/28, view-only cho Director) ────────────────
+// Tái dùng endpoint của module PM (GET /api/pm/projects, /api/pm/tasks):
+// BE đã mở GET cho DIRECTOR và tự phân nhánh — Director nhận TOÀN BỘ
+// projects/tasks (PM chỉ nhận của mình). Director KHÔNG có quyền
+// create/update/delete trên các endpoint này.
+export const getAllProjects = async () =>
+  toList(unwrap(await axiosClient.get('/pm/projects')));
+export const getAllTasks = async (projectId) =>
+  toList(unwrap(await axiosClient.get('/pm/tasks', { params: projectId ? { projectId } : undefined })));
+
 // ── Reports (SCR-24, view-only cho Director) ────────────────────────────
 // rmService.getReports params { status, type, projectId } — type:
 // PROGRESS | RESOURCE_REQUEST | ISSUE. status: PENDING | REVIEWED | REJECTED
