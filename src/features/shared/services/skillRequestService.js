@@ -32,13 +32,14 @@ export const withdrawEvaluationSchedule = (id) =>
 export const recordEvaluationResult = (id, payload) =>
   axiosClient.post(`/evaluation-schedules/${id}/result`, payload);
 
-// Trạng thái SkillUpdateRequest (Backend: PENDING → SCHEDULED → REVIEWED → COMPLETED/REJECTED)
+// Trạng thái SkillUpdateRequest — khớp DB chk_sur_status: PENDING | TESTING | PASSED | NOT_PASSED | CANCELLED.
+// TESTING gộp "đã lên lịch" và "đã có kết quả chờ HR"; dùng assessedAt/assessedByName để phân biệt.
 export const SKILL_REQUEST_STATUS_LABEL = {
-  PENDING:   { text: 'Chờ TL lên lịch đánh giá', color: 'default' },
-  SCHEDULED: { text: 'Đã lên lịch — chờ đánh giá', color: 'processing' },
-  REVIEWED:  { text: 'Chờ HR duyệt kết quả', color: 'gold' },
-  COMPLETED: { text: 'Hoàn tất — đã cập nhật hồ sơ', color: 'success' },
-  REJECTED:  { text: 'Từ chối', color: 'error' },
+  PENDING:    { text: 'Chờ lên lịch đánh giá', color: 'default' },
+  TESTING:    { text: 'Đang đánh giá', color: 'processing' },
+  PASSED:     { text: 'Đạt — đã cập nhật hồ sơ', color: 'success' },
+  NOT_PASSED: { text: 'Không đạt', color: 'error' },
+  CANCELLED:  { text: 'Đã huỷ', color: 'default' },
 };
 
 // Trạng thái EvaluationSchedule (Backend: PENDING → ACCEPTED/DECLINED/CANCELLED; ACCEPTED → COMPLETED)

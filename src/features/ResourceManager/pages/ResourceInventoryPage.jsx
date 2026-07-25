@@ -1,15 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Table, Tag, Button, Modal, Form, Input, Select, Space, Alert,
+  Table, Tag, Button, Form, Input, Select, Space, Alert,
   Spin, message, Descriptions, Divider, Typography, Badge, Avatar,
-  Drawer, Row, Col, Card, Progress, Tooltip, InputNumber, DatePicker,} from 'antd';
+  Drawer, Row, Col, Card, Progress, Tooltip,
+} from 'antd';
 import {
-  SearchOutlined, FilterOutlined, PlusCircleOutlined,
+  SearchOutlined, FilterOutlined,
   ReloadOutlined, EyeOutlined, TeamOutlined,
 } from '@ant-design/icons';
 import {
   getResources, getResource, getSkills, getDepartments, getPositions,
-  getProjects, createAllocation,
 } from '../services/rmService';
 
 const { Title, Paragraph } = Typography;
@@ -46,17 +46,11 @@ export default function ResourceInventoryPage() {
   const [skills,      setSkills]      = useState([]);
   const [departments, setDepartments] = useState([]);
   const [positions,   setPositions]   = useState([]);
-  const [projects,    setProjects]    = useState([]);
 
-  // ── detail drawer
+  // ── detail drawer (read-only — SCR-17 style)
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [detail,     setDetail]     = useState(null);
   const [detailLoad, setDetailLoad] = useState(false);
-
-  // ── allocate modal (RM chỉ được TẠO PHÂN BỔ, không sửa hồ sơ nhân viên)
-  const [allocateOpen, setAllocateOpen] = useState(false);
-  const [allocateLoad, setAllocateLoad] = useState(false);
-  const [allocateForm]                  = Form.useForm();
 
   // ── filter form
   const [filterForm] = Form.useForm();
@@ -86,13 +80,12 @@ export default function ResourceInventoryPage() {
       if (isMounted) fetchList();
     });
 
-    Promise.all([getSkills(), getDepartments(), getPositions(), getProjects()])
-      .then(([s, d, p, pr]) => {
+    Promise.all([getSkills(), getDepartments(), getPositions()])
+      .then(([s, d, p]) => {
         if (isMounted) {
           setSkills(Array.isArray(s) ? s : []);
           setDepartments(Array.isArray(d) ? d : []);
           setPositions(Array.isArray(p) ? p : []);
-          setProjects(Array.isArray(pr) ? pr : (pr?.content ?? []));
         }
       })
       .catch(() => {});
@@ -115,40 +108,6 @@ export default function ResourceInventoryPage() {
       setDrawerOpen(false);
     } finally {
       setDetailLoad(false);
-    }
-  };
-
-  // ── open allocate (RM tạo phân bổ mới cho nhân sự, không sửa hồ sơ) ──
-  const openAllocate = (record) => {
-    allocateForm.resetFields();
-    setDetail(record);
-    setAllocateOpen(true);
-  };
-
-  // ── submit allocate ───────────────────────────────────────────────
-  const submitAllocate = async (values) => {
-    setAllocateLoad(true);
-    try {
-      await createAllocation({
-        staffId: detail.id ?? detail.staffId,
-        projectId: values.projectId,
-        role: values.role,
-        allocationPercent: values.allocationPercent,
-        startDate: values.startDate?.format('YYYY-MM-DD'),
-        endDate: values.endDate?.format('YYYY-MM-DD'),
-      });
-      message.success('Đã tạo phân bổ cho nhân sự.');
-      setAllocateOpen(false);
-      allocateForm.resetFields();
-      fetchList();
-      if (drawerOpen && detail) {
-        const fresh = await getResource(detail.id ?? detail.staffId);
-        setDetail(fresh);
-      }
-    } catch (err) {
-      message.error(err?.response?.data?.message || 'Lỗi khi tạo phân bổ.');
-    } finally {
-      setAllocateLoad(false);
     }
   };
 
@@ -238,16 +197,11 @@ export default function ResourceInventoryPage() {
       ),
     },
     {
-      title: 'Hành động', key: 'action', width: 110, fixed: 'right',
+      title: 'Hành động', key: 'action', width: 90, fixed: 'right',
       render: (_, r) => (
-        <Space>
-          <Tooltip title="Xem chi tiết">
-            <Button type="text" icon={<EyeOutlined />} size="small" onClick={() => openDetail(r)} />
-          </Tooltip>
-          <Tooltip title="Phân bổ (Allocate)">
-            <Button type="text" icon={<PlusCircleOutlined />} size="small" onClick={() => openAllocate(r)} />
-          </Tooltip>
-        </Space>
+        <Tooltip title="Xem chi tiết (read-only)">
+          <Button type="text" icon={<EyeOutlined />} size="small" onClick={() => openDetail(r)} />
+        </Tooltip>
       ),
     },
   ];
@@ -352,13 +306,6 @@ export default function ResourceInventoryPage() {
         onClose={() => setDrawerOpen(false)}
         title="Chi tiết nhân sự"
         width={520}
-        extra={
-          detail && (
-            <Button type="primary" icon={<PlusCircleOutlined />} onClick={() => openAllocate(detail)}>
-              Phân bổ (Allocate)
-            </Button>
-          )
-        }
       >
         {detailLoad && <Spin style={{ display: 'block', margin: '60px auto' }} />}
         {!detailLoad && detail && (
@@ -415,41 +362,6 @@ export default function ResourceInventoryPage() {
           </>
         )}
       </Drawer>
-
-      {/* Allocate Modal — RM chỉ tạo phân bổ, KHÔNG sửa hồ sơ nhân viên */}
-      <Modal
-        open={allocateOpen}
-        title={<Space><PlusCircleOutlined />Phân bổ: {detail?.name}</Space>}
-        onCancel={() => { setAllocateOpen(false); allocateForm.resetFields(); }}
-        onOk={() => allocateForm.submit()}
-        confirmLoading={allocateLoad}
-        okText="Tạo phân bổ"
-        width={520}
-      >
-        <Form form={allocateForm} layout="vertical" onFinish={submitAllocate} style={{ marginTop: 8 }}>
-          <Form.Item name="projectId" label="Project" rules={[{ required: true, message: 'Chọn project' }]}>
-            <Select showSearch placeholder="Chọn project" optionFilterProp="children">
-              {projects.map((p) => (
-                <Option key={p.id ?? p.projectId} value={p.id ?? p.projectId}>
-                  {p.name ?? p.projectName}
-                </Option>
-              ))}
-            </Select>
-          </Form.Item>
-          <Form.Item name="role" label="Role trong dự án">
-            <Input placeholder="VD: Backend Developer" />
-          </Form.Item>
-          <Form.Item name="allocationPercent" label="Allocation %" rules={[{ required: true, message: 'Nhập % phân bổ' }]}>
-            <InputNumber min={1} max={100} style={{ width: '100%' }} addonAfter="%" />
-          </Form.Item>
-          <Form.Item name="startDate" label="Ngày bắt đầu" rules={[{ required: true }]}>
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="endDate" label="Ngày kết thúc">
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
-        </Form>
-      </Modal>
     </div>
   );
 }

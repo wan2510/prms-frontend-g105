@@ -25,3 +25,8 @@ export const decideLeaveRequest = (id, payload) =>
 // payload: { decision: 'APPROVE'|'REJECT', reason? }
 // response: LeaveDecisionResponse { request, warning?, affectedAssignments? }
 // warning xuất hiện khi APPROVE trùng lịch với assignment đã xác nhận (AF-02 UC-08)
+
+// Task đang giao cho NV xin nghỉ — để RM thấy NV đang bận task nào khi duyệt đơn.
+// Trả về mảng MyTaskDto: { taskId, title, status, projectName, milestoneName, dueDate, ... }
+export const getStaffTasks = (staffId) =>
+  axiosClient.get(`/rm/staff/${staffId}/tasks`);

@@ -59,7 +59,20 @@ function MyAssignmentsPage() {
   const columns = [
     {
       title: 'Dự án', dataIndex: 'projectName', key: 'projectName',
-      render: (v) => <span><ProjectOutlined style={{ marginRight: 6, color: '#185FA5' }} />{v}</span>,
+      render: (v, r) => (
+        <span>
+          <ProjectOutlined style={{ marginRight: 6, color: '#185FA5' }} />{v}
+          {r.projectCode && <Tag style={{ marginLeft: 6 }}>{r.projectCode}</Tag>}
+        </span>
+      ),
+    },
+    {
+      title: 'PM phụ trách', dataIndex: 'projectManagerName', key: 'projectManagerName', width: 150,
+      render: (v) => v || <span style={{ color: '#ccc' }}>—</span>,
+    },
+    {
+      title: 'Team', dataIndex: 'teamName', key: 'teamName', width: 130,
+      render: (v) => v || <span style={{ color: '#ccc' }}>—</span>,
     },
     {
       title: '% Phân bổ', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 140,
@@ -111,7 +124,11 @@ function MyAssignmentsPage() {
           columns={columns}
           rowKey="assignmentId"
           loading={loading}
-          pagination={{ pageSize: 8 }}
+          scroll={{ x: 1000 }}
+          locale={{ emptyText: mode === 'upcoming'
+            ? 'Bạn chưa có phân công nào đang hoặc sắp diễn ra.'
+            : 'Bạn chưa từng được phân bổ vào dự án nào.' }}
+          pagination={{ pageSize: 8, showTotal: (t) => `${t} phân công` }}
         />
       </Card>
     </div>

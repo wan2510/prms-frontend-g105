@@ -1,99 +1,95 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Card, Button, Table, Tag, Space, Modal, Form, Select, DatePicker,
-  InputNumber, Input, Alert, message, Popconfirm, Typography, Tabs, Tooltip
+  Card, Button, Table, Tag, Space, Modal, Alert, message, Popconfirm,
+  Typography, Tabs, Tooltip, Descriptions
 } from 'antd';
-import { PlusOutlined, ReloadOutlined, DeleteOutlined, ClockCircleOutlined } from '@ant-design/icons';
-import dayjs from 'dayjs';
 import {
-  getMyTimesheets, getMyTimesheetProjects, createTimesheet, deleteTimesheet
-} from '../../shared/services/timesheetService';
-import { TIMESHEET_STATUS } from '../../../utils/enums';
+  ReloadOutlined, CheckCircleOutlined, EyeOutlined, ClockCircleOutlined
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { getMyTasks, acceptTask, confirmTaskDone } from '../../shared/services/timesheetService';
+import { TASK_STATUS } from '../../../utils/enums';
 
-const { Title, Text } = Typography;
-const { TextArea } = Input;
+const { Title, Text, Paragraph } = Typography;
+
+// Đã nhận (RECEIVED) hoặc bị trả lại (REQUESTING) mới được bấm "Hoàn thành".
+// PENDING (Chờ nhận) phải bấm "Nhận task" trước.
+const CONFIRMABLE = ['RECEIVED', 'REQUESTING'];
 
 export default function MyTimesheetPage() {
   const [rows, setRows] = useState([]);
-  const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('ALL');
-
-  const [formOpen, setFormOpen] = useState(false);
-  const [formLoading, setFormLoading] = useState(false);
-  const [form] = Form.useForm();
+  const [detail, setDetail] = useState(null);
 
   const fetchRows = useCallback(() => {
     setLoading(true);
-    getMyTimesheets(activeTab === 'ALL' ? undefined : activeTab)
+    getMyTasks()
       .then((res) => setRows(Array.isArray(res) ? res : (res?.content ?? [])))
-      .catch(() => message.error('Không tải được timesheet.'))
+      .catch(() => message.error('Không tải được danh sách task.'))
       .finally(() => setLoading(false));
-  }, [activeTab]);
-
-  useEffect(() => { fetchRows(); }, [fetchRows]);
-  useEffect(() => {
-    getMyTimesheetProjects()
-      .then((res) => setProjects(Array.isArray(res) ? res : []))
-      .catch(() => {});
   }, []);
 
-  const openCreate = () => {
-    form.resetFields();
-    form.setFieldsValue({ workDate: dayjs() });
-    setFormOpen(true);
-  };
+  useEffect(() => { fetchRows(); }, [fetchRows]);
 
-  const submitForm = async (vals) => {
-    setFormLoading(true);
+  const filtered = useMemo(
+    () => (activeTab === 'ALL' ? rows : rows.filter((r) => r.status === activeTab)),
+    [rows, activeTab]
+  );
+
+  const doAccept = async (record) => {
     try {
-      await createTimesheet({
-        projectId: vals.projectId,
-        workDate: vals.workDate.format('YYYY-MM-DD'),
-        loggedHours: vals.loggedHours,
-        note: vals.note,
-      });
-      message.success('Đã ghi timesheet (chờ duyệt).');
-      setFormOpen(false);
+      await acceptTask(record.taskId);
+      message.success('Đã nhận task. Khi làm xong, bấm “Hoàn thành” để gửi Team Lead duyệt.');
       fetchRows();
     } catch (err) {
-      message.error(err?.response?.data?.message || 'Ghi timesheet thất bại.');
-    } finally {
-      setFormLoading(false);
+      message.error(err?.response?.data?.message || 'Nhận task thất bại.');
     }
   };
 
-  const doDelete = async (record) => {
+  const doConfirm = async (record) => {
     try {
-      await deleteTimesheet(record.timesheetId);
-      message.success('Đã xoá.');
+      await confirmTaskDone(record.taskId);
+      message.success('Đã gửi xác nhận hoàn thành — chờ Team Lead duyệt.');
       fetchRows();
     } catch (err) {
-      message.error(err?.response?.data?.message || 'Không xoá được.');
+      message.error(err?.response?.data?.message || 'Gửi xác nhận thất bại.');
     }
+  };
+
+  const statusTag = (s, r) => {
+    const c = TASK_STATUS[s] ?? { color: 'default', label: s };
+    return s === 'REQUESTING' && r?.reviewNote
+      ? <Tooltip title={`TL trả lại: ${r.reviewNote}`}><Tag color={c.color}>{c.label}</Tag></Tooltip>
+      : <Tag color={c.color}>{c.label}</Tag>;
   };
 
   const columns = [
-    { title: 'Ngày', dataIndex: 'workDate', key: 'workDate', width: 120, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
-    { title: 'Dự án', dataIndex: 'projectName', key: 'projectName', render: (v) => <Text strong>{v}</Text> },
-    { title: 'Số giờ', dataIndex: 'loggedHours', key: 'loggedHours', width: 90, align: 'center', render: (v) => <Tag color="blue">{v}h</Tag> },
-    { title: 'Ghi chú', dataIndex: 'note', key: 'note', ellipsis: true, render: (v) => v || '—' },
+    { title: 'Task', dataIndex: 'title', key: 'title', render: (v) => <Text strong>{v}</Text> },
+    { title: 'Dự án', dataIndex: 'projectName', key: 'projectName', render: (v) => v || '—' },
+    { title: 'Milestone', dataIndex: 'milestoneName', key: 'milestoneName', width: 150, render: (v) => v ? <Tag color="blue">{v}</Tag> : '—' },
+    { title: 'Hạn', dataIndex: 'dueDate', key: 'dueDate', width: 110, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
+    { title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 150, render: statusTag },
     {
-      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 130,
-      render: (s, r) => {
-        const c = TIMESHEET_STATUS[s] ?? { color: 'default', label: s };
-        return r.status === 'REJECTED' && r.rejectReason
-          ? <Tooltip title={`Lý do: ${r.rejectReason}`}><Tag color={c.color}>{c.label}</Tag></Tooltip>
-          : <Tag color={c.color}>{c.label}</Tag>;
-      }
-    },
-    {
-      title: 'Hành động', key: 'action', width: 90, fixed: 'right',
-      render: (_, r) => r.status === 'SUBMITTED' ? (
-        <Popconfirm title="Xoá bản ghi này?" onConfirm={() => doDelete(r)} okText="Xoá" cancelText="Hủy">
-          <Button type="text" size="small" danger icon={<DeleteOutlined />} />
-        </Popconfirm>
-      ) : <Text type="secondary" style={{ fontSize: 12 }}>—</Text>
+      title: 'Hành động', key: 'action', width: 210, fixed: 'right',
+      render: (_, r) => (
+        <Space size="small">
+          <Button size="small" icon={<EyeOutlined />} onClick={() => setDetail(r)}>Chi tiết</Button>
+          {r.status === 'PENDING' ? (
+            <Popconfirm title="Nhận task này?" okText="Nhận" cancelText="Hủy" onConfirm={() => doAccept(r)}>
+              <Button type="primary" size="small" icon={<CheckCircleOutlined />}>Nhận task</Button>
+            </Popconfirm>
+          ) : CONFIRMABLE.includes(r.status) ? (
+            <Popconfirm title="Xác nhận bạn đã hoàn thành task này?" okText="Xác nhận" cancelText="Hủy" onConfirm={() => doConfirm(r)}>
+              <Button type="primary" size="small" icon={<CheckCircleOutlined />}>Hoàn thành</Button>
+            </Popconfirm>
+          ) : r.status === 'SUBMITTED' ? (
+            <Text type="warning" style={{ fontSize: 12 }}>Chờ TL duyệt</Text>
+          ) : r.status === 'FULFILLED' ? (
+            <Text type="success" style={{ fontSize: 12 }}>Đã hoàn thành</Text>
+          ) : <Text type="secondary" style={{ fontSize: 12 }}>—</Text>}
+        </Space>
+      )
     }
   ];
 
@@ -102,45 +98,41 @@ export default function MyTimesheetPage() {
       <Card size="small" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Title level={4} style={{ margin: 0 }}><ClockCircleOutlined style={{ color: '#185FA5', marginRight: 8 }} />Timesheet của tôi</Title>
-          <Space>
-            <Button icon={<ReloadOutlined />} onClick={fetchRows} loading={loading}>Làm mới</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate} disabled={projects.length === 0}>Ghi giờ</Button>
-          </Space>
+          <Button icon={<ReloadOutlined />} onClick={fetchRows} loading={loading}>Làm mới</Button>
         </div>
       </Card>
 
-      {projects.length === 0 && (
-        <Alert type="info" showIcon style={{ marginBottom: 12 }}
-          message="Bạn chưa được phân công vào dự án nào nên chưa thể ghi timesheet." />
-      )}
+      <Alert
+        type="info" showIcon style={{ marginBottom: 12 }}
+        message="Danh sách task được PM giao cho bạn. Task mới ở trạng thái “Chờ nhận” — bấm “Nhận task” để nhận. Khi làm xong, bấm “Hoàn thành” để gửi Team Lead duyệt. Nếu bị trả lại, hãy chỉnh và gửi lại."
+      />
 
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
         { key: 'ALL', label: 'Tất cả' },
+        { key: 'PENDING', label: 'Chờ nhận' },
+        { key: 'RECEIVED', label: 'Đã nhận' },
         { key: 'SUBMITTED', label: 'Chờ duyệt' },
-        { key: 'APPROVED', label: 'Đã duyệt' },
-        { key: 'REJECTED', label: 'Từ chối' },
+        { key: 'REQUESTING', label: 'Bị trả lại' },
+        { key: 'FULFILLED', label: 'Hoàn thành' },
       ]} />
 
-      <Table rowKey="timesheetId" columns={columns} dataSource={rows} loading={loading} size="small" scroll={{ x: 800 }} />
+      <Table rowKey="taskId" columns={columns} dataSource={filtered} loading={loading} size="small" scroll={{ x: 900 }} />
 
-      <Modal open={formOpen} title="Ghi timesheet" onCancel={() => setFormOpen(false)} onOk={() => form.submit()} confirmLoading={formLoading}>
-        <Form form={form} layout="vertical" onFinish={submitForm} style={{ marginTop: 12 }}>
-          <Form.Item name="projectId" label="Dự án" rules={[{ required: true, message: 'Chọn dự án' }]}>
-            <Select
-              placeholder="Chọn dự án bạn tham gia"
-              options={projects.map((p) => ({ value: p.projectId, label: p.projectName }))}
-            />
-          </Form.Item>
-          <Form.Item name="workDate" label="Ngày làm việc" rules={[{ required: true, message: 'Chọn ngày' }]}>
-            <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" disabledDate={(d) => d && d.isAfter(dayjs(), 'day')} />
-          </Form.Item>
-          <Form.Item name="loggedHours" label="Số giờ" rules={[{ required: true, message: 'Nhập số giờ' }]}>
-            <InputNumber min={0.5} max={24} step={0.5} style={{ width: '100%' }} addonAfter="giờ" />
-          </Form.Item>
-          <Form.Item name="note" label="Ghi chú" rules={[{ max: 500 }]}>
-            <TextArea rows={3} placeholder="Mô tả công việc đã làm..." />
-          </Form.Item>
-        </Form>
+      <Modal open={!!detail} title="Chi tiết task" footer={null} onCancel={() => setDetail(null)} width={640}>
+        {detail && (
+          <Descriptions column={1} size="small" bordered>
+            <Descriptions.Item label="Tiêu đề">{detail.title}</Descriptions.Item>
+            <Descriptions.Item label="Trạng thái">{statusTag(detail.status, detail)}</Descriptions.Item>
+            <Descriptions.Item label="Dự án">{detail.projectName || '—'}</Descriptions.Item>
+            <Descriptions.Item label="Milestone">{detail.milestoneName || '—'}</Descriptions.Item>
+            <Descriptions.Item label="Bắt đầu">{detail.startDate ? dayjs(detail.startDate).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
+            <Descriptions.Item label="Hạn">{detail.dueDate ? dayjs(detail.dueDate).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
+            <Descriptions.Item label="Mô tả"><Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{detail.description || '—'}</Paragraph></Descriptions.Item>
+            {detail.status === 'REQUESTING' && detail.reviewNote && (
+              <Descriptions.Item label="Lý do TL trả lại"><Text type="danger">{detail.reviewNote}</Text></Descriptions.Item>
+            )}
+          </Descriptions>
+        )}
       </Modal>
     </div>
   );

@@ -57,11 +57,11 @@ export const RESOLUTION_TYPE = {
 };
 
 // ── Hiring / Resource request status (hiring_request) ───────────────
+// chk_hrq_status KHÔNG có INPROGRESS → luồng: APPROVED → FULFILLED trực tiếp.
 export const HIRING_STATUS = {
   PENDING:    { label: 'Chờ Director duyệt', color: 'gold',       badge: 'warning' },
   APPROVED:   { label: 'Đã duyệt',           color: 'blue',       badge: 'processing' },
   REJECTED:   { label: 'Từ chối',            color: 'red',        badge: 'error' },
-  INPROGRESS: { label: 'Đang tuyển',         color: 'processing', badge: 'processing' },
   FULFILLED:  { label: 'Đã tuyển đủ',        color: 'green',      badge: 'success' },
   CANCELLED:  { label: 'Đã hủy',             color: 'default',    badge: 'default' },
 };
@@ -100,12 +100,15 @@ export const REPORT_STATUS = {
 };
 
 // ── Skill update request status ─────────────────────────────────────
+// Khớp DB chk_sur_status: PENDING | TESTING | PASSED | NOT_PASSED | CANCELLED.
+// TESTING gộp cả "đã lên lịch" và "đã có kết quả chờ HR" (DB không phân biệt) —
+// FE dựa vào assessedAt/assessedByName để biết đã có kết quả hay chưa.
 export const SKILL_REQUEST_STATUS = {
-  PENDING:   { label: 'Chờ TL lên lịch đánh giá', color: 'default',    badge: 'default' },
-  SCHEDULED: { label: 'Đã lên lịch — chờ đánh giá', color: 'processing', badge: 'processing' },
-  REVIEWED:  { label: 'Chờ HR duyệt kết quả',     color: 'gold',       badge: 'warning' },
-  COMPLETED: { label: 'Hoàn tất — đã cập nhật hồ sơ', color: 'success', badge: 'success' },
-  REJECTED:  { label: 'Từ chối',                  color: 'error',      badge: 'error' },
+  PENDING:    { label: 'Chờ lên lịch đánh giá',        color: 'default',    badge: 'default' },
+  TESTING:    { label: 'Đang đánh giá',                color: 'processing', badge: 'processing' },
+  PASSED:     { label: 'Đạt — đã cập nhật hồ sơ',      color: 'success',    badge: 'success' },
+  NOT_PASSED: { label: 'Không đạt',                    color: 'error',      badge: 'error' },
+  CANCELLED:  { label: 'Đã huỷ',                       color: 'default',    badge: 'default' },
 };
 
 // ── Evaluation schedule status ──────────────────────────────────────
@@ -153,9 +156,11 @@ export const AZURE_SYNC_STATUS = {
 };
 
 // ── Project status (ProjectService — FT-21) ─────────────────────────
+// Khớp DB chk_project_status (CREATED|PENDING|ACTIVE|DELAYED|CANCELLED|FULFILLED|REACTIVATED).
+// "Hoàn thành" = FULFILLED (DB không có COMPLETED). PM chỉ dùng 3 trạng thái này.
 export const PROJECT_STATUS = {
   ACTIVE:    { label: 'Đang hoạt động', color: 'processing', badge: 'processing' },
-  COMPLETED: { label: 'Hoàn thành',     color: 'success',    badge: 'success' },
+  FULFILLED: { label: 'Hoàn thành',     color: 'success',    badge: 'success' },
   CANCELLED: { label: 'Đã hủy',         color: 'default',    badge: 'default' },
 };
 

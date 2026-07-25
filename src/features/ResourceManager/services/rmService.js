@@ -44,18 +44,10 @@ export const getAllocations = (params = {}) =>
   axiosClient.get('/allocations', { params });
 // params: { projectId, staffId, status, startDate, endDate, page, size }
 
-/** Tạo mới assignment */
-export const createAllocation = (payload) =>
-  axiosClient.post('/allocations', payload);
-// payload: { staffId, projectId, startDate, endDate, allocationPercent, role }
-
-/** Cập nhật assignment — BE: PUT /api/allocations/{id} */
-export const updateAllocation = (assignmentId, payload) =>
-  axiosClient.put(`/allocations/${assignmentId}`, payload);
-
-/** Xóa / thu hồi assignment */
-export const deleteAllocation = (assignmentId) =>
-  axiosClient.delete(`/allocations/${assignmentId}`);
+// NOTE (SCR-13/17): RM chỉ được XEM allocation. Việc tạo/sửa/xoá allocation đã
+// bị loại bỏ (endpoint BE POST/PUT/DELETE /api/allocations cũng đã gỡ). Assignment
+// chỉ sinh qua luồng PM → TL (SCR-47/48). Các hàm createAllocation/updateAllocation/
+// deleteAllocation đã được xoá theo đúng phân quyền RM trong FDS.
 
 /** Timeline data cho Gantt (tất cả assignment theo khoảng thời gian) */
 export const getAllocationTimeline = (params = {}) =>

@@ -1,30 +1,52 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Table, Tag, Button, Modal, Form, Input, Select, Space, Alert,
-  Spin, message, Typography, Badge, Segmented,
-  DatePicker, InputNumber, Tooltip, Popconfirm, Row, Col, Card, Progress,
+  Table, Tag, Button, Space, Alert, Spin, message, Typography, Badge,
+  Segmented, DatePicker, Tooltip, Card, Progress, Select, Form,
+  Drawer, Descriptions, Divider, Avatar,
 } from 'antd';
 import {
-  ScheduleOutlined, PlusOutlined, EditOutlined, DeleteOutlined,
-  ReloadOutlined, UnorderedListOutlined, BarChartOutlined,
-  SwapOutlined, WarningOutlined, FilterOutlined,
+  ScheduleOutlined, ReloadOutlined, UnorderedListOutlined, BarChartOutlined,
+  WarningOutlined, FilterOutlined, EyeOutlined, TeamOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
-  getAllocations, createAllocation, updateAllocation, deleteAllocation,
-  getAllocationTimeline, getProjects, getResources,
+  getAllocations, getAllocationTimeline, getProjects, getResources, getResource,
 } from '../services/rmService';
-import { substituteAssignment } from '../services/conflictService';
 
-const { Title, Text } = Typography;
+const { Title, Text, Paragraph } = Typography;
 const { Option }      = Select;
 const { RangePicker } = DatePicker;
+
+// Ngưỡng an toàn mặc định theo FDS SCR-13 (workload vượt ngưỡng sẽ được tô đậm).
+const SAFETY_THRESHOLD = 80;
 
 // ── Status/Color config ───────────────────────────────────────────────
 const UTIL_COLOR = (p) => {
   if (p > 100) return '#ff4d4f';
-  if (p > 80)  return '#fa8c16';
+  if (p > SAFETY_THRESHOLD) return '#fa8c16';
   return '#52c41a';
+};
+
+// Nền dòng theo mức workload (SCR-13: tô đậm dòng vượt ngưỡng 80%).
+const UTIL_ROW_BG = (p) => {
+  if (p > 100) return '#fff2f0';
+  if (p > SAFETY_THRESHOLD) return '#fffbe6';
+  return 'transparent';
+};
+
+// Trạng thái availability của nhân sự (dùng trong Staff Profile — SCR-17).
+const STATUS_CONFIG = {
+  available: { color: 'success',    label: 'Khả dụng' },
+  allocated: { color: 'processing', label: 'Đang phân bổ' },
+  over:      { color: 'error',      label: 'Over-allocated' },
+  on_leave:  { color: 'warning',    label: 'Nghỉ phép' },
+};
+
+const avatarColor = (name = '') => {
+  const colors = ['#f56a00','#7265e6','#ffbf00','#00a2ae','#1677ff','#52c41a','#eb2f96'];
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
+  return colors[Math.abs(h) % colors.length];
 };
 
 const PROJECT_COLORS = [
@@ -33,7 +55,7 @@ const PROJECT_COLORS = [
 ];
 
 // ── Gantt helpers ──────────────────────────────────────────────────────
-function GanttBar({ bar, rangeStart, totalDays, onClick }) {
+function GanttBar({ bar, rangeStart, totalDays }) {
   const DAY_WIDTH   = 28;   // px per day in Gantt
   const ROW_HEIGHT  = 42;
   const start  = Math.max(dayjs(bar.startDate).diff(rangeStart, 'day'), 0);
@@ -45,7 +67,6 @@ function GanttBar({ bar, rangeStart, totalDays, onClick }) {
   return (
     <Tooltip title={`${bar.projectName} · ${bar.allocationPercent}% · ${bar.startDate}→${bar.endDate}`}>
       <div
-        onClick={() => onClick(bar)}
         style={{
           position:     'absolute',
           left,
@@ -54,7 +75,6 @@ function GanttBar({ bar, rangeStart, totalDays, onClick }) {
           top:          5,
           background:   color,
           borderRadius: 4,
-          cursor:       'pointer',
           display:      'flex',
           alignItems:   'center',
           paddingLeft:  6,
@@ -157,7 +177,7 @@ function GanttView({ timelineData, rangeStart, rangeEnd }) {
             <div key={staff.staffId}
               style={{ position: 'relative', height: ROW_HEIGHT,
                        borderBottom: '1px solid #f5f5f5',
-                       background: staff.totalUtilization > 100 ? '#fff2f0' : 'transparent' }}>
+                       background: UTIL_ROW_BG(staff.totalUtilization ?? 0) }}>
               {/* Grid lines */}
               {months.map((m) => (
                 <div key={m.label} style={{ position: 'absolute', left: m.left,
@@ -171,8 +191,7 @@ function GanttView({ timelineData, rangeStart, rangeEnd }) {
               {/* Bars */}
               {staff.bars.map((bar) => (
                 <GanttBar key={bar.assignmentId} bar={bar}
-                  rangeStart={rangeStart} totalDays={totalDays}
-                  onClick={() => {}} />
+                  rangeStart={rangeStart} totalDays={totalDays} />
               ))}
             </div>
           ))}
@@ -182,6 +201,10 @@ function GanttView({ timelineData, rangeStart, rangeEnd }) {
   );
 }
 
+// ═════════════════════════════════════════════════════════════════════
+// SCR-13 Staff Work List (RM, read-only) + SCR-17 Staff Profile (read-only)
+// RM chỉ XEM allocation/workload toàn tổ chức. Không tạo/sửa/xoá allocation —
+// việc đó thuộc luồng PM → TL (SCR-47/48).
 // ═════════════════════════════════════════════════════════════════════
 export default function AllocationPlanPage() {
   const [viewMode, setViewMode] = useState('list');
@@ -193,12 +216,6 @@ export default function AllocationPlanPage() {
   const [error,       setError]       = useState(null);
   const [listFilters, setListFilters] = useState({ page: 1, size: 15 });
   const [filterForm]  = Form.useForm();
-
-  // ── swap (substitute staff) modal ────────────────────────────────
-  const [swapOpen,   setSwapOpen]   = useState(false);
-  const [swapLoad,   setSwapLoad]   = useState(false);
-  const [swapTarget, setSwapTarget] = useState(null);
-  const [swapForm]                  = Form.useForm();
 
   // ── gantt state
   const [timelineData,  setTimelineData]  = useState([]);
@@ -212,11 +229,10 @@ export default function AllocationPlanPage() {
   const [projects,  setProjects]  = useState([]);
   const [staff,     setStaff]     = useState([]);
 
-  // ── create/edit modal
-  const [formOpen,    setFormOpen]    = useState(false);
-  const [formLoad,    setFormLoad]    = useState(false);
-  const [editTarget,  setEditTarget]  = useState(null);
-  const [allocForm]                   = Form.useForm();
+  // ── staff profile drawer (SCR-17, read-only)
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [detail,     setDetail]     = useState(null);
+  const [detailLoad, setDetailLoad] = useState(false);
 
   // ── fetch list ─────────────────────────────────────────────────────
   const fetchList = useCallback(async (params = listFilters) => {
@@ -275,83 +291,25 @@ export default function AllocationPlanPage() {
     };
   }, [fetchList, fetchGantt]);
 
-  // ── open create ────────────────────────────────────────────────────
-  const openCreate = () => {
-    setEditTarget(null);
-    allocForm.resetFields();
-    setFormOpen(true);
-  };
-
-  // ── open edit ──────────────────────────────────────────────────────
-  const openEdit = (record) => {
-    setEditTarget(record);
-    allocForm.setFieldsValue({
-      staffId:           record.staffId,
-      projectId:         record.projectId,
-      dateRange:         [dayjs(record.startDate), dayjs(record.endDate)],
-      allocationPercent: record.allocationPercent,
-      role:              record.role ?? '',
-    });
-    setFormOpen(true);
-  };
-
-  // ── submit form ────────────────────────────────────────────────────
-  const submitForm = async (vals) => {
-    setFormLoad(true);
+  // ── open staff profile (read-only) ─────────────────────────────────
+  const openProfile = async (record) => {
+    const staffId = record.staffId ?? record.id;
+    if (!staffId) return;
+    setDrawerOpen(true);
+    setDetail(null);
+    setDetailLoad(true);
     try {
-      const payload = {
-        staffId:           vals.staffId,
-        projectId:         vals.projectId,
-        startDate:         vals.dateRange[0].format('YYYY-MM-DD'),
-        endDate:           vals.dateRange[1].format('YYYY-MM-DD'),
-        allocationPercent: vals.allocationPercent,
-        role:              vals.role,
-      };
-      if (editTarget) {
-        await updateAllocation(editTarget.assignmentId ?? editTarget.id, payload);
-        message.success('Đã cập nhật phân bổ.');
-      } else {
-        await createAllocation(payload);
-        message.success('Đã tạo phân bổ mới.');
-      }
-      setFormOpen(false);
-      allocForm.resetFields();
-      fetchList();
-      fetchGantt();
-    } catch (err) {
-      message.error(err?.response?.data?.message || 'Lỗi khi lưu phân bổ.');
+      const data = await getResource(staffId);
+      setDetail(data);
+    } catch {
+      message.error('Không thể tải hồ sơ nhân sự.');
+      setDrawerOpen(false);
     } finally {
-      setFormLoad(false);
+      setDetailLoad(false);
     }
   };
 
-  // ── swap staff (thay thế nhân sự trên 1 assignment) ──────────────────
-  const openSwap = (record) => {
-    setSwapTarget(record);
-    swapForm.resetFields();
-    setSwapOpen(true);
-  };
-
-  const submitSwap = async (vals) => {
-    setSwapLoad(true);
-    try {
-      await substituteAssignment(swapTarget.assignmentId ?? swapTarget.id, {
-        newStaffId: vals.newStaffId,
-        reason:     vals.reason,
-      });
-      message.success('Đã thay thế nhân sự trên phân bổ (Swap).');
-      setSwapOpen(false);
-      swapForm.resetFields();
-      fetchList();
-      fetchGantt();
-    } catch (err) {
-      message.error(err?.response?.data?.message || 'Lỗi khi swap nhân sự.');
-    } finally {
-      setSwapLoad(false);
-    }
-  };
-
-  // ── filter theo Project / Staff ───────────────────────────────────────
+  // ── filter theo Project / Staff / Status ───────────────────────────
   const applyFilters = (vals) => {
     const nf = { ...listFilters, page: 1, ...vals };
     setListFilters(nf);
@@ -363,18 +321,6 @@ export default function AllocationPlanPage() {
     const nf = { page: 1, size: 15 };
     setListFilters(nf);
     fetchList(nf);
-  };
-
-  // ── delete ─────────────────────────────────────────────────────────
-  const handleDelete = async (record) => {
-    try {
-      await deleteAllocation(record.assignmentId ?? record.id);
-      message.success('Đã xóa phân bổ.');
-      fetchList();
-      fetchGantt();
-    } catch (err) {
-      message.error(err?.response?.data?.message || 'Lỗi khi xóa.');
-    }
   };
 
   // ── columns ────────────────────────────────────────────────────────
@@ -392,7 +338,7 @@ export default function AllocationPlanPage() {
       ),
     },
     {
-      title: 'New Allocation', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 130,
+      title: 'Allocation', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 130,
       render: (v) => (
         <Progress
           percent={v}
@@ -429,26 +375,11 @@ export default function AllocationPlanPage() {
       },
     },
     {
-      title: 'Hành động', key: 'action', width: 130, fixed: 'right',
+      title: 'Hồ sơ', key: 'action', width: 90, fixed: 'right',
       render: (_, r) => (
-        <Space>
-          <Tooltip title="Assign / Điều chỉnh phân bổ">
-            <Button type="text" icon={<EditOutlined />} size="small" onClick={() => openEdit(r)} />
-          </Tooltip>
-          <Tooltip title="Swap — thay thế nhân sự">
-            <Button type="text" icon={<SwapOutlined />} size="small" onClick={() => openSwap(r)} />
-          </Tooltip>
-          <Popconfirm
-            title="Remove phân bổ này?"
-            description="Hành động không thể hoàn tác."
-            onConfirm={() => handleDelete(r)}
-            okText="Remove" cancelText="Hủy" okButtonProps={{ danger: true }}
-          >
-            <Tooltip title="Remove">
-              <Button type="text" icon={<DeleteOutlined />} size="small" danger />
-            </Tooltip>
-          </Popconfirm>
-        </Space>
+        <Tooltip title="Xem hồ sơ nhân sự (read-only)">
+          <Button type="text" icon={<EyeOutlined />} size="small" onClick={() => openProfile(r)} />
+        </Tooltip>
       ),
     },
   ];
@@ -457,10 +388,10 @@ export default function AllocationPlanPage() {
   return (
     <div>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <Title level={4} style={{ margin: 0 }}>
           <ScheduleOutlined style={{ color: '#1677ff', marginRight: 8 }} />
-          Allocation Plan
+          Staff Work List
         </Title>
         <Space>
           <Segmented
@@ -471,11 +402,15 @@ export default function AllocationPlanPage() {
               { value: 'gantt', icon: <BarChartOutlined />,      label: 'Timeline' },
             ]}
           />
-          <Button icon={<PlusOutlined />} type="primary" onClick={openCreate}>
-            Assign nhân sự mới
+          <Button icon={<ReloadOutlined />} onClick={() => { fetchList(); fetchGantt(); }} loading={loading}>
+            Làm mới
           </Button>
         </Space>
       </div>
+      <Text type="secondary" style={{ fontSize: 12 }}>
+        Xem allocation &amp; workload toàn tổ chức (chỉ đọc). Dòng vượt ngưỡng an toàn {SAFETY_THRESHOLD}% được tô đậm.
+      </Text>
+      <div style={{ marginBottom: 16 }} />
 
       {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 12 }} />}
 
@@ -519,6 +454,9 @@ export default function AllocationPlanPage() {
             dataSource={allocations}
             loading={loading}
             scroll={{ x: 1050 }}
+            onRow={(r) => ({
+              style: { background: UTIL_ROW_BG(r.allocationPercent ?? 0) },
+            })}
             pagination={{
               total,
               current:  listFilters.page,
@@ -567,81 +505,77 @@ export default function AllocationPlanPage() {
         </>
       )}
 
-      {/* Create / Edit Modal */}
-      <Modal
-        open={formOpen}
-        title={<Space>{editTarget ? <EditOutlined /> : <PlusOutlined />}
-          {editTarget ? 'Save Plan — chỉnh sửa phân bổ' : 'Assign — tạo phân bổ mới'}</Space>}
-        onCancel={() => { setFormOpen(false); allocForm.resetFields(); }}
-        onOk={() => allocForm.submit()}
-        confirmLoading={formLoad}
-        okText={editTarget ? 'Save Plan' : 'Assign'}
-        width={540}
+      {/* ── Staff Profile Drawer (SCR-17, read-only) ── */}
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title={<Space><TeamOutlined />Hồ sơ nhân sự</Space>}
+        width={520}
       >
-        <Form form={allocForm} layout="vertical" onFinish={submitForm} style={{ marginTop: 8 }}>
-          <Form.Item name="staffId" label="Nhân viên"
-            rules={[{ required: true, message: 'Chọn nhân viên' }]}>
-            <Select showSearch placeholder="Chọn nhân viên..." optionFilterProp="children">
-              {staff.map((s) => (
-                <Option key={s.id ?? s.staffId} value={s.id ?? s.staffId}>{s.name}</Option>
-              ))}
-            </Select>
-          </Form.Item>
-          <Form.Item name="projectId" label="Project"
-            rules={[{ required: true, message: 'Chọn project' }]}>
-            <Select showSearch placeholder="Chọn project..." optionFilterProp="children">
-              {projects.map((p) => (
-                <Option key={p.id ?? p.projectId} value={p.id ?? p.projectId}>{p.name}</Option>
-              ))}
-            </Select>
-          </Form.Item>
-          <Form.Item name="dateRange" label="Thời gian"
-            rules={[{ required: true, message: 'Chọn khoảng thời gian' }]}>
-            <RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
-          </Form.Item>
-          <Row gutter={12}>
-            <Col span={12}>
-              <Form.Item name="allocationPercent" label="Allocation (%)"
-                rules={[{ required: true, message: 'Nhập %' }]}>
-                <InputNumber min={1} max={200} style={{ width: '100%' }} addonAfter="%" />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="role" label="Role trong project">
-                <Input placeholder="VD: Backend Dev, Tester..." />
-              </Form.Item>
-            </Col>
-          </Row>
-        </Form>
-      </Modal>
+        {detailLoad && <Spin style={{ display: 'block', margin: '60px auto' }} />}
+        {!detailLoad && detail && (
+          <>
+            <div style={{ textAlign: 'center', marginBottom: 24 }}>
+              <Avatar size={72} style={{ backgroundColor: avatarColor(detail.name ?? '') }}>
+                {(detail.name ?? 'U')[0].toUpperCase()}
+              </Avatar>
+              <div style={{ fontWeight: 700, fontSize: 18, marginTop: 8 }}>{detail.name}</div>
+              <div style={{ color: '#888' }}>{detail.email}</div>
+              <div style={{ marginTop: 6 }}>
+                <Badge
+                  status={STATUS_CONFIG[detail.status]?.color ?? 'default'}
+                  text={STATUS_CONFIG[detail.status]?.label ?? detail.status}
+                />
+              </div>
+            </div>
 
-      {/* Swap Modal — thay thế nhân sự trên 1 assignment mà không hủy plan */}
-      <Modal
-        open={swapOpen}
-        title={<Space><SwapOutlined />Swap nhân sự: {swapTarget?.staffName} → {swapTarget?.projectName}</Space>}
-        onCancel={() => { setSwapOpen(false); swapForm.resetFields(); }}
-        onOk={() => swapForm.submit()}
-        confirmLoading={swapLoad}
-        okText="Xác nhận Swap"
-        width={480}
-      >
-        <Form form={swapForm} layout="vertical" onFinish={submitSwap} style={{ marginTop: 8 }}>
-          <Form.Item name="newStaffId" label="Nhân sự thay thế"
-            rules={[{ required: true, message: 'Chọn nhân sự thay thế' }]}>
-            <Select showSearch placeholder="Chọn nhân sự..." optionFilterProp="children">
-              {staff
-                .filter((s) => (s.id ?? s.staffId) !== (swapTarget?.staffId))
-                .map((s) => (
-                  <Option key={s.id ?? s.staffId} value={s.id ?? s.staffId}>{s.name}</Option>
+            <Divider />
+            <Descriptions size="small" bordered column={2} labelStyle={{ width: 120 }}>
+              <Descriptions.Item label="Phòng ban" span={2}>{detail.department ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Level">{detail.level ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Utilization">
+                <Progress
+                  percent={detail.allocationPercent ?? 0}
+                  size="small"
+                  strokeColor={UTIL_COLOR(detail.allocationPercent ?? 0)}
+                  status={detail.allocationPercent > 100 ? 'exception' : 'normal'}
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label="Kỹ năng" span={2}>
+                {Array.isArray(detail.skills) && detail.skills.length
+                  ? detail.skills.map((s) => <Tag key={s}>{s}</Tag>)
+                  : '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Ghi chú" span={2}>
+                <Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{detail.note || '(chưa có)'}</Paragraph>
+              </Descriptions.Item>
+            </Descriptions>
+
+            {Array.isArray(detail.currentAssignments) && detail.currentAssignments.length > 0 && (
+              <>
+                <Divider>Allocation hiện tại</Divider>
+                {detail.currentAssignments.map((a) => (
+                  <Card key={a.assignmentId} size="small" style={{ marginBottom: 8 }}>
+                    <div style={{ fontWeight: 600 }}>{a.projectName}</div>
+                    <div style={{ fontSize: 12, color: '#888' }}>
+                      {a.startDate} → {a.endDate} · {a.allocationPercent}%
+                    </div>
+                    <div style={{ fontSize: 12 }}>Role: {a.role ?? '—'}</div>
+                  </Card>
                 ))}
-            </Select>
-          </Form.Item>
-          <Form.Item name="reason" label="Lý do swap"
-            rules={[{ required: true, message: 'Nhập lý do' }]}>
-            <Input.TextArea rows={3} placeholder="VD: Nhân sự cũ bị overallocated / nghỉ phép / skill mismatch..." />
-          </Form.Item>
-        </Form>
-      </Modal>
+              </>
+            )}
+
+            <Divider />
+            <Alert
+              type="info"
+              showIcon
+              message="Chế độ chỉ đọc"
+              description="RM chỉ xem hồ sơ. Việc chỉnh sửa thông tin nhân sự do HR thực hiện (SCR-16)."
+            />
+          </>
+        )}
+      </Drawer>
     </div>
   );
 }

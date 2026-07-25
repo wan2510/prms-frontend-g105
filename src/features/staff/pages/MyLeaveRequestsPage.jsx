@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Card, Button, Table, Tag, Space, Modal, Form, Select, DatePicker,
+  Card, Button, Table, Tag, Space, Modal, Form, DatePicker,
   Input, message, Popconfirm, Typography, Tabs, Tooltip
 } from 'antd';
 import { PlusOutlined, ReloadOutlined, StopOutlined, CalendarOutlined } from '@ant-design/icons';
@@ -16,15 +16,6 @@ const { TextArea } = Input;
 // UC-09 — Staff tạo đơn nghỉ phép (SCR-03 modal).
 // UC-07 — Staff xem danh sách đơn của chính mình (Backend tự lọc theo role).
 // AF của UC-09: Staff chỉ được huỷ đơn đang ở trạng thái PENDING.
-const LEAVE_TYPE_OPTIONS = [
-  { value: 'Annual', label: 'Nghỉ phép năm' },
-  { value: 'Sick', label: 'Nghỉ ốm' },
-  { value: 'Unpaid', label: 'Nghỉ không lương' },
-  { value: 'Maternity', label: 'Nghỉ thai sản' },
-  { value: 'Paternity', label: 'Nghỉ vợ sinh' },
-  { value: 'Compassionate', label: 'Nghỉ hiếu hỷ' },
-  { value: 'Other', label: 'Khác' },
-];
 
 export default function MyLeaveRequestsPage() {
   const [rows, setRows] = useState([]);
@@ -43,6 +34,7 @@ export default function MyLeaveRequestsPage() {
       .finally(() => setLoading(false));
   }, [activeTab]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchRows(); }, [fetchRows]);
 
   const openCreate = () => {
@@ -55,7 +47,6 @@ export default function MyLeaveRequestsPage() {
     try {
       const [startDate, endDate] = vals.range;
       await createLeaveRequest({
-        type: vals.type,
         startDate: startDate.format('YYYY-MM-DD'),
         endDate: endDate.format('YYYY-MM-DD'),
         reason: vals.reason,
@@ -80,10 +71,7 @@ export default function MyLeaveRequestsPage() {
     }
   };
 
-  const typeLabelOf = (v) => LEAVE_TYPE_OPTIONS.find((t) => t.value === v)?.label || v;
-
   const columns = [
-    { title: 'Loại nghỉ', dataIndex: 'type', key: 'type', width: 140, render: typeLabelOf },
     {
       title: 'Thời gian', key: 'period', width: 190,
       render: (_, r) => `${dayjs(r.startDate).format('DD/MM/YYYY')} → ${dayjs(r.endDate).format('DD/MM/YYYY')}`,
@@ -133,9 +121,6 @@ export default function MyLeaveRequestsPage() {
 
       <Modal open={formOpen} title="Tạo đơn nghỉ phép" onCancel={() => setFormOpen(false)} onOk={() => form.submit()} confirmLoading={formLoading}>
         <Form form={form} layout="vertical" onFinish={submitForm} style={{ marginTop: 12 }}>
-          <Form.Item name="type" label="Loại nghỉ" rules={[{ required: true, message: 'Chọn loại nghỉ' }]}>
-            <Select placeholder="Chọn loại nghỉ phép" options={LEAVE_TYPE_OPTIONS} />
-          </Form.Item>
           <Form.Item name="range" label="Thời gian nghỉ" rules={[{ required: true, message: 'Chọn khoảng thời gian nghỉ' }]}>
             <DatePicker.RangePicker
               style={{ width: '100%' }}
@@ -143,7 +128,7 @@ export default function MyLeaveRequestsPage() {
               disabledDate={(d) => d && d.isBefore(dayjs(), 'day')}
             />
           </Form.Item>
-          <Form.Item name="reason" label="Lý do" rules={[{ required: true, message: 'Nhập lý do' }, { max: 255, message: 'Lý do tối đa 255 ký tự' }]}>
+          <Form.Item name="reason" label="Lý do nghỉ" rules={[{ required: true, message: 'Nhập lý do' }, { max: 255, message: 'Lý do tối đa 255 ký tự' }]}>
             <TextArea rows={3} placeholder="Mô tả lý do xin nghỉ..." />
           </Form.Item>
         </Form>

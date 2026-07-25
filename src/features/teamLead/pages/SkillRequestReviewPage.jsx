@@ -121,7 +121,8 @@ function SkillRequestReviewPage() {
         if (r.status === 'PENDING') {
           return <Button size="small" type="primary" onClick={() => setScheduleTarget(r)}>Gửi lịch đánh giá</Button>;
         }
-        if (r.status === 'SCHEDULED' && s) {
+        // TESTING = đã lên lịch (DB chk_sur_status không có SCHEDULED); gate nút theo status của lịch.
+        if (r.status === 'TESTING' && s) {
           if (s.status === 'PENDING') {
             return <Button size="small" onClick={() => handleWithdraw(s)}>Thu hồi lịch</Button>;
           }

@@ -38,7 +38,7 @@ function HRSkillRequestsPage() {
     form.validateFields().then(async (values) => {
       try {
         const res = await decideSkillRequest(target.id, values);
-        message.success(res.status === 'COMPLETED'
+        message.success(res.status === 'PASSED'
           ? 'Đã cập nhật kỹ năng vào hồ sơ nhân viên.'
           : 'Đã từ chối yêu cầu — hồ sơ không thay đổi.');
         setTarget(null);
@@ -76,8 +76,9 @@ function HRSkillRequestsPage() {
     { title: 'Ngày gửi', dataIndex: 'createdAt', key: 'createdAt', render: (v) => dayjs(v).format('DD/MM/YYYY') },
     {
       title: 'Thao tác', key: 'action',
-      // UC-16: HR quyết định được yêu cầu PENDING (trực tiếp) hoặc REVIEWED (đã có kết quả TL)
-      render: (_, r) => (r.status === 'REVIEWED' || r.status === 'PENDING') ? (
+      // UC-16: HR quyết định được yêu cầu PENDING (trực tiếp) hoặc đã có kết quả TL
+      // (status TESTING + assessedAt — tương ứng REVIEWED cũ; DB chk_sur_status không có REVIEWED).
+      render: (_, r) => (r.status === 'PENDING' || (r.status === 'TESTING' && !!r.assessedAt)) ? (
         <Button size="small" type="primary" onClick={() => setTarget(r)}>Quyết định</Button>
       ) : null,
     },

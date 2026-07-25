@@ -19,8 +19,6 @@ const MENU_BY_ROLE = {
     ADMIN: [
         { key: '/admin/dashboard',        icon: <DashboardOutlined />,  label: 'Dashboard' },
         { key: '/admin/users',            icon: <UserOutlined />,       label: 'Quản lý User' },
-        { key: '/admin/project-terms',    icon: <ProjectOutlined />,    label: 'Project Terms' },
-        { key: '/admin/report-terms',     icon: <FileTextOutlined />,   label: 'Report Terms' },
         { key: '/admin/dictionary',       icon: <BookOutlined />,       label: 'Dictionary' },
         { key: '/admin/system-config',    icon: <CloudOutlined />,      label: 'System Config' },
         { key: '/admin/system-logs',      icon: <AuditOutlined />,      label: 'System Logs' },
@@ -32,10 +30,10 @@ const MENU_BY_ROLE = {
         { key: '/director/tasks',         icon: <ScheduleOutlined />,   label: 'Tasks' },
         { key: '/director/planning',      icon: <FlagOutlined />,       label: 'Planning' },
         { key: '/director/conflicts',     icon: <WarningOutlined />,    label: 'Conflict Cases' },
-        { key: '/director/resolve-ways',  icon: <SolutionOutlined />,   label: 'Resolve Ways' },
         { key: '/director/escalations',   icon: <AuditOutlined />,      label: 'Escalation Cases' },
         { key: '/director/hr-requests',   icon: <SolutionOutlined />,   label: 'HR Requirements' },
         { key: '/director/reports',       icon: <FileTextOutlined />,   label: 'Review Reports' },
+        { key: '/director/timesheet',     icon: <ClockCircleOutlined />, label: 'Timesheet & Workload' },
     ],
 
     HR: [
@@ -45,50 +43,46 @@ const MENU_BY_ROLE = {
         { key: '/hr/hiring-requirements', icon: <SolutionOutlined />,   label: 'Hiring Requirements' },
         { key: '/hr/report-list',         icon: <FileTextOutlined />,   label: 'Report List' },
         { key: '/hr/reports',             icon: <FileTextOutlined />,   label: 'HR Reports' },
+        { key: '/hr/timesheet',           icon: <ClockCircleOutlined />, label: 'Timesheet & Workload' },
     ],
 
+    // RM (SCR-13/17/34/35/36/43/45/03/05/39-42): đã bỏ 2 mục THỪA khỏi sidebar —
+    // "Resource Inventory" (trùng Staff Work List) và "Resource Requests" (trùng Hiring
+    // Requests). Cả hai vẫn vào được từ Dashboard (Resource Pool / card Resource Requests).
     RESOURCE_MANAGER: [
         { key: '/rm/dashboard',            icon: <DashboardOutlined />, label: 'Dashboard' },
-        { key: '/rm/resources',            icon: <TeamOutlined />,      label: 'Resource Inventory' },
-        { key: '/rm/resource-requests',    icon: <SolutionOutlined />,  label: 'Resource Requests' },
-        { key: '/rm/allocation-plan',      icon: <ScheduleOutlined />,  label: 'Allocation Plan' },
+        { key: '/rm/allocation-plan',      icon: <TeamOutlined />,      label: 'Staff Work List' },
         { key: '/rm/conflicts',            icon: <WarningOutlined />,   label: 'Conflict Cases' },
-        { key: '/rm/resolve-ways',         icon: <SolutionOutlined />,  label: 'Resolve Ways' },
         { key: '/rm/hiring-requests',      icon: <SolutionOutlined />,  label: 'Hiring Requests' },
         { key: '/rm/leave-requests',       icon: <CalendarOutlined />,  label: 'Leave Requests' },
         { key: '/rm/reports',              icon: <FileTextOutlined />,  label: 'Reports' },
+        { key: '/rm/timesheet',            icon: <ClockCircleOutlined />, label: 'Timesheet & Workload' },
     ],
 
-    // PM chỉ có 2 màn được hiện thực (Dashboard, Conflict Cases). Đã bỏ 4 mục
-    // menu chết trỏ tới route/page chưa tồn tại: /pm/projects, /pm/team,
-    // /pm/requests, /pm/reports.
     PROJECT_MANAGER: [
         { key: '/pm/dashboard',  icon: <DashboardOutlined />, label: 'Dashboard' },
         { key: '/pm/projects',   icon: <ProjectOutlined />,   label: 'Projects của tôi' },
         { key: '/pm/tasks',      icon: <ScheduleOutlined />,  label: 'Task Management' },
         { key: '/pm/planning',   icon: <FlagOutlined />,      label: 'Planning' },
+        { key: '/pm/allocation-requests', icon: <SolutionOutlined />, label: 'Allocation Requests' },
         { key: '/pm/conflicts',  icon: <WarningOutlined />,   label: 'Conflict Cases' },
-        { key: '/pm/resolve-ways', icon: <SolutionOutlined />, label: 'Resolve Ways' },
         { key: '/pm/reports',    icon: <FileTextOutlined />,  label: 'Reports' },
+        { key: '/pm/timesheet',  icon: <ClockCircleOutlined />, label: 'Timesheet & Workload' },
     ],
 
-    // Bỏ 2 mục menu chết (/tl/tasks, /tl/reports — chưa có route/page); bổ sung
-    // '/tl/skill-requests' (SkillRequestReviewPage đã có route nhưng thiếu menu).
     TEAM_LEAD: [
         { key: '/tl/dashboard',      icon: <DashboardOutlined />, label: 'Dashboard' },
         { key: '/tl/team',           icon: <TeamOutlined />,      label: 'Team của tôi' },
+        { key: '/tl/allocation-requests', icon: <SolutionOutlined />, label: 'Allocation Requests' },
         { key: '/tl/skill-requests', icon: <BookOutlined />,      label: 'Skill Requests' },
         { key: '/tl/timesheets',     icon: <ClockCircleOutlined />, label: 'Duyệt Timesheet' },
         { key: '/tl/conflicts',      icon: <WarningOutlined />,   label: 'Conflict Cases' },
-        { key: '/tl/resolve-ways',   icon: <SolutionOutlined />,  label: 'Resolve Ways' },
         { key: '/tl/reports',        icon: <FileTextOutlined />,  label: 'Reports' },
     ],
 
-    // Bổ sung '/staff/skill-requests' (MySkillRequestsPage đã có route nhưng thiếu menu).
     STAFF: [
         { key: '/staff/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
-        { key: '/staff/my-tasks',  icon: <ScheduleOutlined />,  label: 'Công việc của tôi' },
-        { key: '/staff/schedule',  icon: <CalendarOutlined />,  label: 'Lịch phân công' },
+        { key: '/staff/my-tasks',  icon: <ScheduleOutlined />,  label: 'Công việc & lịch phân công' },
         { key: '/staff/skill-requests', icon: <BookOutlined />, label: 'Yêu cầu kỹ năng' },
         { key: '/staff/timesheet', icon: <ClockCircleOutlined />, label: 'Timesheet' },
         { key: '/staff/leave-requests', icon: <CalendarOutlined />, label: 'Đơn nghỉ phép' },

@@ -2,20 +2,21 @@ import axiosClient from '../../../services/axiosClient';
 
 // FE label (giữ nguyên như UI hiện có) <-> giá trị DB CHECK constraint (chk_staff_contract)
 // Đây là ánh xạ HIỂN THỊ thuần túy — mọi business rule nằm ở Backend.
+// Giá trị DB PHẢI khớp chk_staff_contract: FULL_TIME|PART_TIME|CONTRACTOR|INTERN|FREELANCE.
 const CONTRACT_FE_TO_DB = {
-  'Full-time': 'FullTime',
-  'Part-time': 'PartTime',
-  'Internship': 'Intern',
-  'Contractor': 'Contractor',
+  'Full-time': 'FULL_TIME',
+  'Part-time': 'PART_TIME',
+  'Internship': 'INTERN',
+  'Contractor': 'CONTRACTOR',
 };
 const CONTRACT_DB_TO_FE = {
-  FullTime: 'Full-time',
-  PartTime: 'Part-time',
-  Intern: 'Internship',
-  Contractor: 'Contractor',
-  Freelance: 'Contractor', // DB có thêm Freelance nhưng FE chưa có nhãn riêng -> tạm quy về Contractor để không vỡ UI
+  FULL_TIME: 'Full-time',
+  PART_TIME: 'Part-time',
+  INTERN: 'Internship',
+  CONTRACTOR: 'Contractor',
+  FREELANCE: 'Contractor', // DB có thêm FREELANCE nhưng FE chưa có nhãn riêng -> tạm quy về Contractor để không vỡ UI
 };
-export const toDbContractType = (fe) => CONTRACT_FE_TO_DB[fe] || 'FullTime';
+export const toDbContractType = (fe) => CONTRACT_FE_TO_DB[fe] || 'FULL_TIME';
 export const toFeContractType = (db) => CONTRACT_DB_TO_FE[db] || 'Full-time';
 
 // ── UC-01 / UC-06: hồ sơ & danh sách nhân viên ─────────────────────────

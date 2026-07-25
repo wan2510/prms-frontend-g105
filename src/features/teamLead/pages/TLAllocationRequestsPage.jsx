@@ -1,0 +1,295 @@
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  Table, Tag, Button, Card, Modal, Form, Input, Select, Space, Alert,
+  message, Typography, Badge, Segmented, Descriptions, Divider, Tooltip, Empty,
+} from 'antd';
+import {
+  SolutionOutlined, ReloadOutlined, CheckCircleOutlined,
+  WarningOutlined, EyeOutlined, SearchOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import {
+  tlListRequests, tlConfirmRequest, tlRaiseConflict,
+  AR_STATUS, canTlAct as canAct,
+} from '../../shared/services/allocationRequestService';
+import { getStaffCandidates } from '../services/tlService';
+
+const { Title, Text, Paragraph } = Typography;
+const { TextArea } = Input;
+
+/** Lấy thông điệp lỗi nghiệp vụ do BE trả về (AppException → { message }). */
+const errMsg = (err, fallback) => err?.response?.data?.message || fallback;
+
+// SCR-47/48 — Allocation Request List (TL) + Detail: chọn ứng viên team → confirm / raise conflict.
+export default function TLAllocationRequestsPage() {
+  const [rows,    setRows]    = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error,   setError]   = useState(null);
+  const [scope,   setScope]   = useState('SUBMITTED'); // SUBMITTED | ALL
+
+  const [members, setMembers] = useState([]);
+
+  // detail / action modal
+  const [open,    setOpen]    = useState(false);
+  const [target,  setTarget]  = useState(null);
+  const [acting,  setActing]  = useState(false);
+  const [form]                = Form.useForm();
+
+  // tìm kiếm / lọc trạng thái (client-side)
+  const [keyword,   setKeyword]   = useState('');
+  const [statusFil, setStatusFil] = useState('ALL');
+
+  const fetchList = useCallback(async (s = scope) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await tlListRequests(s === 'ALL' ? 'ALL' : 'SUBMITTED');
+      setRows(Array.isArray(data) ? data : (data?.content ?? []));
+    } catch {
+      setError('Không thể tải danh sách yêu cầu nguồn lực.');
+    } finally {
+      setLoading(false);
+    }
+  }, [scope]);
+
+  useEffect(() => {
+    fetchList(scope);
+    getStaffCandidates()
+      .then((m) => setMembers(Array.isArray(m) ? m : (m?.content ?? [])))
+      .catch(() => {});
+  }, [fetchList, scope]);
+
+  const openDetail = (record) => {
+    setTarget(record);
+    form.resetFields();
+    setOpen(true);
+  };
+
+  const doConfirm = async () => {
+    let vals;
+    try {
+      vals = await form.validateFields(['candidateStaffId']);
+    } catch {
+      return; // thiếu ứng viên
+    }
+    setActing(true);
+    try {
+      await tlConfirmRequest(target.id, {
+        candidateStaffId: vals.candidateStaffId,
+        note: form.getFieldValue('note') ?? null,
+      });
+      message.success('Đã gửi ứng viên cho PM duyệt.');
+      setOpen(false);
+      fetchList();
+    } catch (err) {
+      // Lỗi xung đột (trùng nhân sự trong dự án / vượt 100% công suất) hiện đầy đủ.
+      Modal.error({ title: 'Không gửi được ứng viên này', content: errMsg(err, 'Xác nhận thất bại.') });
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const doRaiseConflict = async () => {
+    const note = (form.getFieldValue('note') || '').trim();
+    if (!note) {
+      form.setFields([{ name: 'note', errors: ['Nhập lý do không đáp ứng được nhân sự'] }]);
+      return;
+    }
+    setActing(true);
+    try {
+      await tlRaiseConflict(target.id, { note });
+      message.success('Đã báo xung đột cho yêu cầu này.');
+      setOpen(false);
+      fetchList();
+    } catch (err) {
+      Modal.error({ title: 'Không báo được xung đột', content: errMsg(err, 'Báo xung đột thất bại.') });
+    } finally {
+      setActing(false);
+    }
+  };
+
+  // ── Lọc + tìm kiếm ──
+  const filteredRows = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (statusFil !== 'ALL' && (r.status || '').toUpperCase() !== statusFil) return false;
+      if (!kw) return true;
+      return [r.projectName, r.taskTitle, r.requestedByName, r.requestedStaffName,
+        r.jobPositionName, r.jobLevelName, r.requestNote]
+        .some((v) => (v || '').toLowerCase().includes(kw));
+    });
+  }, [rows, keyword, statusFil]);
+
+  const columns = [
+    { title: 'Dự án', dataIndex: 'projectName', key: 'projectName', width: 160,
+      render: (v) => <Tag color="blue">{v}</Tag> },
+    { title: 'Task', dataIndex: 'taskTitle', key: 'taskTitle', width: 140,
+      render: (v) => v || <Text type="secondary">—</Text> },
+    { title: 'PM yêu cầu', dataIndex: 'requestedByName', key: 'requestedByName', width: 140 },
+    { title: 'SL', dataIndex: 'quantity', key: 'quantity', width: 55, align: 'center' },
+    { title: 'Effort', dataIndex: 'effortPercent', key: 'effortPercent', width: 75,
+      render: (v) => `${v}%` },
+    { title: 'Thời gian', key: 'dates', width: 185,
+      render: (_, r) => (
+        <Text style={{ fontSize: 12 }}>
+          {r.startDate ? dayjs(r.startDate).format('DD/MM/YYYY') : '—'} → {r.endDate ? dayjs(r.endDate).format('DD/MM/YYYY') : '—'}
+        </Text>
+      ) },
+    { title: 'Vị trí / Cấp', key: 'posLevel', width: 150,
+      render: (_, r) => <span>{r.jobPositionName || '—'}{r.jobLevelName ? ` · ${r.jobLevelName}` : ''}</span> },
+    { title: 'Ứng viên đã gửi', dataIndex: 'requestedStaffName', key: 'requestedStaffName', width: 140,
+      render: (v) => v || <Text type="secondary">—</Text> },
+    { title: 'Phản hồi PM', dataIndex: 'reviewNote', key: 'reviewNote', width: 200,
+      render: (v) => (v && v.startsWith('PM từ chối')
+        ? <Tooltip title={v}><Tag color="orange" style={{ maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis' }}>{v}</Tag></Tooltip>
+        : <Text type="secondary">—</Text>) },
+    { title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 120,
+      render: (s) => {
+        const cfg = AR_STATUS[(s || '').toUpperCase()] || { badge: 'default', label: s };
+        return <Badge status={cfg.badge} text={cfg.label} />;
+      } },
+    { title: 'Hành động', key: 'action', width: 130, fixed: 'right',
+      render: (_, r) => (
+        canAct(r.status)
+          ? <Button type="primary" size="small" onClick={() => openDetail(r)}>Xử lý</Button>
+          : (
+            <Tooltip title="Xem chi tiết">
+              <Button type="text" size="small" icon={<EyeOutlined />} onClick={() => openDetail(r)} />
+            </Tooltip>
+          )
+      ) },
+  ];
+
+  const open_ = target && canAct(target.status);
+
+  return (
+    <div>
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Title level={4} style={{ margin: 0 }}>
+            <SolutionOutlined style={{ color: '#52c41a', marginRight: 8 }} />
+            Yêu cầu nguồn lực cần xử lý
+          </Title>
+          <Space>
+            <Segmented
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: 'SUBMITTED', label: 'Đang chờ' },
+                { value: 'ALL',       label: 'Tất cả' },
+              ]}
+            />
+            <Button icon={<ReloadOutlined />} onClick={() => fetchList()} loading={loading}>Làm mới</Button>
+          </Space>
+        </div>
+      </Card>
+
+      {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 12 }} />}
+
+      <Card size="small" style={{ marginBottom: 12 }}>
+        <Space wrap>
+          <Input allowClear prefix={<SearchOutlined />} placeholder="Tìm dự án, task, PM, ứng viên..."
+            value={keyword} onChange={(e) => setKeyword(e.target.value)} style={{ width: 280 }} />
+          <Select value={statusFil} onChange={setStatusFil} style={{ width: 190 }}
+            options={[{ value: 'ALL', label: 'Tất cả trạng thái' },
+              ...Object.entries(AR_STATUS).map(([k, v]) => ({ value: k, label: v.label }))]} />
+          <Text type="secondary">{filteredRows.length}/{rows.length} yêu cầu</Text>
+        </Space>
+      </Card>
+
+      <Table
+        rowKey="id"
+        columns={columns}
+        dataSource={filteredRows}
+        loading={loading}
+        size="small"
+        scroll={{ x: 1440 }}
+        locale={{ emptyText: (
+          <Empty description={rows.length
+            ? 'Không có yêu cầu nào khớp bộ lọc.'
+            : (scope === 'SUBMITTED'
+              ? 'Không có yêu cầu nào đang chờ bạn xử lý.'
+              : 'Chưa có yêu cầu nguồn lực nào.')} />
+        ) }}
+        pagination={{ pageSize: 15, showSizeChanger: true, pageSizeOptions: [10, 15, 30, 50],
+          showTotal: (t) => `${t} yêu cầu` }}
+      />
+
+      {/* ── Detail + Action (SCR-48) ── */}
+      <Modal
+        open={open}
+        title={`Yêu cầu #${target?.id ?? ''}`}
+        onCancel={() => setOpen(false)}
+        width={640}
+        footer={
+          open_ ? [
+            <Button key="conflict" danger icon={<WarningOutlined />} loading={acting} onClick={doRaiseConflict}>
+              Báo xung đột
+            </Button>,
+            <Button key="confirm" type="primary" icon={<CheckCircleOutlined />} loading={acting} onClick={doConfirm}>
+              Gửi nhân sự cho PM
+            </Button>,
+          ] : (
+            <Button key="close" onClick={() => setOpen(false)}>Đóng</Button>
+          )
+        }
+      >
+        {target && (
+          <>
+            <Descriptions size="small" bordered column={2} style={{ marginTop: 8 }} labelStyle={{ width: 120 }}>
+              <Descriptions.Item label="Dự án" span={2}>{target.projectName}</Descriptions.Item>
+              <Descriptions.Item label="Task" span={2}>{target.taskTitle || '—'}</Descriptions.Item>
+              <Descriptions.Item label="PM">{target.requestedByName || '—'}</Descriptions.Item>
+              <Descriptions.Item label="Số lượng">{target.quantity}</Descriptions.Item>
+              <Descriptions.Item label="Effort">{target.effortPercent}%</Descriptions.Item>
+              <Descriptions.Item label="Thời gian">
+                {target.startDate ? dayjs(target.startDate).format('DD/MM/YYYY') : '—'} → {target.endDate ? dayjs(target.endDate).format('DD/MM/YYYY') : '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Vị trí">{target.jobPositionName || '—'}</Descriptions.Item>
+              <Descriptions.Item label="Cấp bậc">{target.jobLevelName || '—'}</Descriptions.Item>
+              <Descriptions.Item label="Kỹ năng" span={2}>
+                {Array.isArray(target.requiredSkillNames) && target.requiredSkillNames.length
+                  ? target.requiredSkillNames.map((s) => <Tag key={s}>{s}</Tag>) : '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Ghi chú PM" span={2}>
+                <Paragraph style={{ margin: 0 }}>{target.requestNote || '(không có)'}</Paragraph>
+              </Descriptions.Item>
+            </Descriptions>
+
+            {open_ ? (
+              <>
+                {(target.reviewNote || '').startsWith('PM từ chối') && (
+                  <Alert type="warning" showIcon style={{ marginTop: 12 }}
+                    message="PM đã từ chối ứng viên trước đó" description={target.reviewNote} />
+                )}
+                <Divider style={{ margin: '16px 0' }}>Chọn ứng viên (nhân viên STAFF trong team bạn)</Divider>
+                <Form form={form} layout="vertical">
+                  <Form.Item name="candidateStaffId" label="Ứng viên"
+                    rules={[{ required: true, message: 'Chọn ứng viên khi gửi (bỏ qua nếu báo xung đột)' }]}>
+                    <Select showSearch placeholder="Chọn nhân viên (STAFF) trong team" optionFilterProp="label"
+                      options={members.map((m) => ({
+                        value: m.staffId,
+                        label: `${m.fullName}${m.totalAllocationPercent != null ? ` · ${m.totalAllocationPercent}% đang bận` : ''}`,
+                      }))} />
+                  </Form.Item>
+                  <Form.Item name="note" label="Ghi chú (dùng cho cả xác nhận & báo xung đột)">
+                    <TextArea rows={2} placeholder="Lý do chọn ứng viên, hoặc lý do không đáp ứng được nhân sự..." />
+                  </Form.Item>
+                </Form>
+                <Alert type="info" showIcon
+                  message="Gửi nhân sự → đặt yêu cầu REVIEWED (chờ PM duyệt); chưa tạo phân bổ. PM duyệt mới thành ALLOCATED. Báo xung đột → đặt yêu cầu CONFLICTED để RM/Director xử lý." />
+              </>
+            ) : (
+              <>
+                <Divider style={{ margin: '16px 0' }}>Kết quả xử lý</Divider>
+                <Paragraph style={{ margin: 0 }}><Text strong>TL xử lý: </Text>{target.reviewedByTlName || '—'}</Paragraph>
+                <Paragraph style={{ margin: 0 }}><Text strong>Ứng viên: </Text>{target.requestedStaffName || '—'}</Paragraph>
+                <Paragraph style={{ margin: 0 }}><Text strong>Ghi chú TL: </Text>{target.reviewNote || '(không có)'}</Paragraph>
+              </>
+            )}
+          </>
+        )}
+      </Modal>
+    </div>
+  );
+}

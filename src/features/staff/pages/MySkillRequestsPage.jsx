@@ -46,6 +46,7 @@ function MySkillRequestsPage() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
   // Lịch (mới nhất) gắn với 1 yêu cầu — chỉ để hiển thị, mọi rule ở Backend
@@ -140,8 +141,8 @@ function MySkillRequestsPage() {
               {skillsets.map((s) => <Option key={s.id} value={s.id}>{s.name}</Option>)}
             </Select>
           </Form.Item>
-          <Form.Item name="requestedLevelId" label="Level mong muốn (nếu xin nâng level)">
-            <Select placeholder="Chọn level" allowClear>
+          <Form.Item name="requestedLevelId" label="Level mong muốn" rules={[{ required: true, message: 'Chọn level mong muốn' }]}>
+            <Select placeholder="Chọn level">
               {jobLevels.map((l) => <Option key={l.id} value={l.id}>{l.name}</Option>)}
             </Select>
           </Form.Item>

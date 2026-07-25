@@ -6,6 +6,7 @@ import { CalendarOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
 import { getLeaveRequests, decideLeaveRequest } from '../../shared/services/leaveService';
+import StaffAssignedTasks from '../../shared/components/StaffAssignedTasks';
 import { LEAVE_STATUS } from '../../../utils/enums';
 
 const { Text } = Typography;
@@ -53,16 +54,9 @@ export default function LeaveRequestsPage() {
     });
   };
 
-  const typeLabelOf = (v) => ({
-    Annual: 'Nghỉ phép năm', Sick: 'Nghỉ ốm', Unpaid: 'Nghỉ không lương',
-    Maternity: 'Nghỉ thai sản', Paternity: 'Nghỉ vợ sinh',
-    Compassionate: 'Nghỉ hiếu hỷ', Other: 'Khác',
-  }[v] || v);
-
   const columns = [
     { title: 'Nhân viên', dataIndex: 'staffName', key: 'staffName' },
     { title: 'Team', dataIndex: 'teamName', key: 'teamName', render: (v) => v || '—' },
-    { title: 'Loại nghỉ', dataIndex: 'type', key: 'type', render: typeLabelOf },
     {
       title: 'Thời gian', key: 'period',
       render: (_, r) => `${dayjs(r.startDate).format('DD/MM/YYYY')} → ${dayjs(r.endDate).format('DD/MM/YYYY')}`,
@@ -112,11 +106,18 @@ export default function LeaveRequestsPage() {
       >
         {target && (
           <Form form={form} layout="vertical" initialValues={{ decision: 'APPROVE' }}>
-            <p><b>{target.staffName}</b> — {typeLabelOf(target.type)}</p>
+            <p><b>{target.staffName}</b></p>
             <p style={{ color: '#888' }}>
               {dayjs(target.startDate).format('DD/MM/YYYY')} → {dayjs(target.endDate).format('DD/MM/YYYY')}
             </p>
             <p style={{ color: '#888' }}>{target.reason}</p>
+            {/* SCR-05: hiển thị task đang giao của NV để RM cân nhắc trước khi duyệt nghỉ. */}
+            <div style={{ marginBottom: 12 }}>
+              <Text strong style={{ fontSize: 13 }}>Task đang được giao của nhân viên:</Text>
+              <div style={{ marginTop: 6, maxHeight: 180, overflowY: 'auto' }}>
+                <StaffAssignedTasks staffId={target.staffId} />
+              </div>
+            </div>
             <Form.Item name="decision" label="Quyết định" rules={[{ required: true }]}>
               <Radio.Group>
                 <Radio value="APPROVE">Duyệt</Radio>

@@ -18,6 +18,8 @@ export const getTasks = (projectId, milestoneId) => {
   if (milestoneId) params.milestoneId = milestoneId;
   return axiosClient.get('/pm/tasks', { params });
 };
+export const getTaskAssignableStaff = (projectId) =>
+  axiosClient.get('/pm/tasks/assignable-staff', { params: { projectId } });
 export const createTask = (payload) => axiosClient.post('/pm/tasks', payload);
 // payload: { projectId, title, description?, status?, assignedStaffId?, milestoneId?, syncToAzure? }
 export const updateTask = (id, payload) => axiosClient.put(`/pm/tasks/${id}`, payload);

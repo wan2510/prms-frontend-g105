@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Card, Button, Table, Tag, Space, Modal, Form, Input, Select,
-  Alert, message, Popconfirm, Typography, Tooltip, AutoComplete, Checkbox
+  Alert, message, Popconfirm, Typography, Tooltip, AutoComplete, Checkbox, DatePicker
 } from 'antd';
 import {
   PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined,
@@ -61,6 +61,7 @@ export default function PMProjectsPage() {
       projectName: record.projectName,
       status: record.status,
       azureDevopsProjectId: record.azureDevopsProjectId,
+      dateRange: (record.startDate && record.endDate) ? [dayjs(record.startDate), dayjs(record.endDate)] : null,
     });
     setFormOpen(true);
   };
@@ -69,10 +70,18 @@ export default function PMProjectsPage() {
     setFormLoading(true);
     try {
       if (editTarget) {
-        await updateProject(editTarget.projectId, vals);
+        await updateProject(editTarget.projectId, {
+          ...vals,
+          startDate: vals.dateRange?.[0]?.format('YYYY-MM-DD') ?? null,
+          endDate: vals.dateRange?.[1]?.format('YYYY-MM-DD') ?? null,
+        });
         message.success('Đã cập nhật dự án.');
       } else {
-        const res = await createProject(vals);
+        const res = await createProject({
+          ...vals,
+          startDate: vals.dateRange?.[0]?.format('YYYY-MM-DD') ?? null,
+          endDate: vals.dateRange?.[1]?.format('YYYY-MM-DD') ?? null,
+        });
         message.success('Đã tạo dự án.');
         if (res?.azureSyncNote) message.warning(res.azureSyncNote, 6);
       }
@@ -108,6 +117,7 @@ export default function PMProjectsPage() {
       title: 'Azure DevOps', dataIndex: 'azureDevopsProjectId', key: 'azure', width: 200,
       render: (v) => v ? <Space size={4}><CloudOutlined style={{ color: '#0078d4' }} /><Text code style={{ fontSize: 11 }}>{v}</Text></Space> : <Text type="secondary">Chưa liên kết</Text>
     },
+    { title: 'Timeline', key: 'timeline', width: 190, render: (_, r) => r.startDate && r.endDate ? `${dayjs(r.startDate).format('DD/MM/YYYY')} → ${dayjs(r.endDate).format('DD/MM/YYYY')}` : 'Chưa thiết lập' },
     { title: 'Ngày tạo', dataIndex: 'createdAt', key: 'createdAt', width: 120, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
     {
       title: 'Hành động', key: 'action', width: 120, fixed: 'right',
@@ -156,6 +166,9 @@ export default function PMProjectsPage() {
           </Form.Item>
           <Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}>
             <Select options={STATUS_OPTIONS} />
+          </Form.Item>
+          <Form.Item name="dateRange" label="Timeline dự án" rules={[{ required: true, message: 'Chọn ngày bắt đầu và kết thúc dự án' }]}>
+            <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
           </Form.Item>
           {!editTarget && azureConfigured && (
             <Form.Item name="createAzureProject" valuePropName="checked" initialValue={true} style={{ marginBottom: 8 }}>

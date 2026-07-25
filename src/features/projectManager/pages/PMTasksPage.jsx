@@ -5,15 +5,15 @@ import {
 } from 'antd';
 import {
   PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined,
-  CloudSyncOutlined, CloudDownloadOutlined, ProjectOutlined
+  CloudSyncOutlined, CloudDownloadOutlined, ProjectOutlined, UserAddOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
   getMyProjects, getTasks, createTask, updateTask,
-  updateTaskStatus, syncTask, deleteTask, getAzureStatus, importTasksFromAzure
+  updateTaskStatus, syncTask, deleteTask, getAzureStatus, importTasksFromAzure,
+  getTaskAssignableStaff
 } from '../services/pmService';
-import { getStaffOptions } from '../../humanResource/services/hrStaffService';
-import { listMilestones } from '../../shared/services/planningService';
+import { listMilestones, listScopeItems } from '../../shared/services/planningService';
 import { TASK_STATUS, AZURE_SYNC_STATUS } from '../../../utils/enums';
 
 const { Title, Text } = Typography;
@@ -27,9 +27,11 @@ export default function PMTasksPage() {
   const [projectId, setProjectId] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [staffOptions, setStaffOptions] = useState([]);
+  const [staffOptionsLoading, setStaffOptionsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [azureConfigured, setAzureConfigured] = useState(false);
   const [milestones, setMilestones] = useState([]);
+  const [scopeItems, setScopeItems] = useState([]);
   const [milestoneFilter, setMilestoneFilter] = useState(null);
 
   const [importing, setImporting] = useState(false);
@@ -38,6 +40,13 @@ export default function PMTasksPage() {
   const [formLoading, setFormLoading] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [form] = Form.useForm();
+
+  // Gán nhân sự (SCR-30) — tách khỏi form tạo/sửa task: task tạo ra CHƯA có người
+  // được giao; PM bấm "Gán nhân sự" ở cột Người được giao để giao sau.
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [assignLoading, setAssignLoading] = useState(false);
+  const [assignTarget, setAssignTarget] = useState(null);
+  const [assignForm] = Form.useForm();
 
   // ── tải project + trạng thái Azure ────────────────────────────────
   useEffect(() => {
@@ -52,11 +61,6 @@ export default function PMTasksPage() {
       .catch(() => {});
     getAzureStatus()
       .then((res) => { if (mounted) setAzureConfigured(!!res?.configured); })
-      .catch(() => {});
-    // SCR-30: BE trả sẵn danh sách rút gọn { id, fullName } chỉ gồm staff ACTIVE.
-    // Chưa có API lọc nhân sự theo Assignment của dự án -> hiển thị tất cả staff active.
-    getStaffOptions()
-      .then((res) => { if (mounted) setStaffOptions(Array.isArray(res) ? res : []); })
       .catch(() => {});
     return () => { mounted = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,11 +80,18 @@ export default function PMTasksPage() {
 
   // Tải milestone của dự án đang chọn (cho dropdown + bộ lọc)
   useEffect(() => {
-    if (projectId == null) { setMilestones([]); setMilestoneFilter(null); return; }
+    if (projectId == null) { setMilestones([]); setScopeItems([]); setMilestoneFilter(null); return; }
     setMilestoneFilter(null);
-    listMilestones(projectId)
-      .then((res) => setMilestones(Array.isArray(res) ? res : (res?.content ?? [])))
-      .catch(() => setMilestones([]));
+    Promise.all([
+      listMilestones(projectId),
+      listScopeItems(projectId),
+    ]).then(([ms, scopes]) => {
+      setMilestones(Array.isArray(ms) ? ms : (ms?.content ?? []));
+      setScopeItems(Array.isArray(scopes) ? scopes : (scopes?.content ?? []));
+    }).catch(() => {
+      setMilestones([]);
+      setScopeItems([]);
+    });
   }, [projectId]);
 
   // ── tạo / sửa ─────────────────────────────────────────────────────
@@ -97,8 +108,8 @@ export default function PMTasksPage() {
       title: record.title,
       description: record.description,
       status: record.status,
-      assignedStaffId: record.assignedStaffId ?? undefined,
       milestoneId: record.milestoneId ?? undefined,
+      scopeId: record.scopeId ?? undefined,
       syncToAzure: false,
     });
     setFormOpen(true);
@@ -108,11 +119,16 @@ export default function PMTasksPage() {
     setFormLoading(true);
     try {
       if (editTarget) {
-        // SCR-30: gửi null TƯỜNG MINH khi PM clear ô "Người được giao" (unassign);
-        // antd trả undefined khi clear -> JSON bỏ field -> BE hiểu là "không đổi".
-        await updateTask(editTarget.taskId, { ...vals, assignedStaffId: vals.assignedStaffId ?? null, milestoneId: vals.milestoneId ?? null });
+        // KHÔNG gửi assignedStaffId ở đây -> BE giữ nguyên người được giao.
+        // Việc gán/đổi người được giao làm ở modal "Gán nhân sự" riêng.
+        await updateTask(editTarget.taskId, {
+          ...vals,
+          milestoneId: vals.milestoneId ?? null,
+          scopeId: vals.scopeId ?? null,
+        });
         message.success('Đã cập nhật task.');
       } else {
+        // Task tạo ra CHƯA có người được giao (PM gán sau ở cột Người được giao).
         await createTask({ projectId, ...vals });
         message.success('Đã tạo task.');
       }
@@ -122,6 +138,45 @@ export default function PMTasksPage() {
       message.error(err?.response?.data?.message || 'Thao tác thất bại.');
     } finally {
       setFormLoading(false);
+    }
+  };
+
+  // ── Gán / đổi người được giao (SCR-30) ────────────────────────────
+  const openAssign = async (record) => {
+    setAssignTarget(record);
+    assignForm.setFieldsValue({ assignedStaffId: record.assignedStaffId ?? undefined });
+    setAssignOpen(true);
+    setStaffOptions([]);
+    setStaffOptionsLoading(true);
+    try {
+      const res = await getTaskAssignableStaff(record.projectId);
+      setStaffOptions(Array.isArray(res) ? res : (res?.content ?? []));
+    } catch (err) {
+      setStaffOptions([]);
+      message.error(err?.response?.data?.message || 'Không tải được danh sách nhân sự đã được duyệt.');
+    } finally {
+      setStaffOptionsLoading(false);
+    }
+  };
+
+  const submitAssign = async () => {
+    let vals;
+    try {
+      vals = await assignForm.validateFields();
+    } catch {
+      return;
+    }
+    setAssignLoading(true);
+    try {
+      // Gửi assignedStaffId TƯỜNG MINH (null = bỏ gán) -> BE cập nhật người được giao.
+      await updateTask(assignTarget.taskId, { assignedStaffId: vals.assignedStaffId ?? null });
+      message.success(vals.assignedStaffId ? 'Đã gán nhân sự cho task.' : 'Đã bỏ gán nhân sự.');
+      setAssignOpen(false);
+      fetchTasks();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Gán nhân sự thất bại.');
+    } finally {
+      setAssignLoading(false);
     }
   };
 
@@ -179,8 +234,21 @@ export default function PMTasksPage() {
         </Select>
       )
     },
-    { title: 'Người được giao', dataIndex: 'assignedStaffName', key: 'assignedStaffName', render: (v) => v ?? '—' },
+    {
+      title: 'Người được giao', dataIndex: 'assignedStaffName', key: 'assignedStaffName', width: 200,
+      render: (v, r) => v
+        ? (
+          <Space size={4}>
+            <Text>{v}</Text>
+            <Tooltip title="Đổi người được giao">
+              <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openAssign(r)} />
+            </Tooltip>
+          </Space>
+        )
+        : <Button size="small" type="dashed" icon={<UserAddOutlined />} onClick={() => openAssign(r)}>Gán nhân sự</Button>
+    },
     { title: 'Milestone', dataIndex: 'milestoneName', key: 'milestone', width: 160, render: (v) => v ? <Tag color="blue">{v}</Tag> : '—' },
+    { title: 'Scope', dataIndex: 'scopeDescription', key: 'scope', width: 180, render: (v) => v || '—' },
     {
       title: 'Azure', key: 'azure', width: 150,
       render: (_, r) => {
@@ -268,15 +336,48 @@ export default function PMTasksPage() {
               options={milestones.map((m) => ({ value: m.milestoneId, label: m.name }))}
             />
           </Form.Item>
-          <Form.Item name="assignedStaffId" label="Người được giao">
+          <Form.Item name="scopeId" label="Scope (tuỳ chọn)">
             <Select
-              allowClear showSearch placeholder="Chọn nhân sự (tuỳ chọn)"
+              allowClear showSearch placeholder="Gắn task vào scope của dự án"
               optionFilterProp="label"
-              options={staffOptions.map((s) => ({ value: s.id, label: s.fullName }))}
+              options={scopeItems.map((s) => ({
+                value: s.scopeId,
+                label: `${s.inScope ? 'In-Scope' : 'Out-of-Scope'} · ${s.description}`,
+              }))}
             />
           </Form.Item>
           <Form.Item name="syncToAzure" valuePropName="checked">
             <Checkbox disabled={!azureConfigured}>Đồng bộ sang Azure DevOps ngay {azureConfigured ? '' : '(chưa cấu hình)'}</Checkbox>
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Gán / đổi người được giao (SCR-30) */}
+      <Modal
+        open={assignOpen}
+        title={`Gán nhân sự — ${assignTarget?.title ?? ''}`}
+        onCancel={() => setAssignOpen(false)}
+        onOk={submitAssign}
+        confirmLoading={assignLoading}
+        okText="Lưu"
+        destroyOnClose
+      >
+        <Alert
+          type="info" showIcon style={{ marginBottom: 12 }}
+          message="Chọn nhân sự đã được Team Lead phê duyệt cho dự án. Sau khi gán, nhân sự sẽ thấy task ở màn Timesheet và bấm “Nhận task” — lúc đó trạng thái task chuyển sang “Đã nhận”."
+        />
+        <Form form={assignForm} layout="vertical">
+          <Form.Item name="assignedStaffId" label="Người được giao">
+            <Select
+              allowClear showSearch placeholder="Chọn nhân sự"
+              optionFilterProp="label"
+              loading={staffOptionsLoading}
+              notFoundContent={staffOptionsLoading ? 'Đang tải...' : 'Chưa có nhân sự nào được TL đề xuất và PM duyệt cho dự án này.'}
+              options={staffOptions.map((s) => ({
+                value: s.staffId,
+                label: `${s.fullName}${s.allocationPercent != null ? ` · ${s.allocationPercent}% allocation` : ''}`,
+              }))}
+            />
           </Form.Item>
         </Form>
       </Modal>
