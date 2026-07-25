@@ -162,6 +162,8 @@ function ResourceManagerDashboard() {
         {/* Khối Resource Pool & Conflicts */}
         <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
           <Col xs={24} lg={16}>
+            {/* Trang "Resource Inventory" (/rm/resources) đã bị gộp vào
+                "Staff Work List" (/rm/allocation-plan) — nút bên dưới trỏ thẳng sang đó. */}
             <Card
               title={
                 <span>
@@ -170,7 +172,7 @@ function ResourceManagerDashboard() {
                 </span>
               }
               extra={
-                <Button type="link" size="small" onClick={() => navigate('/rm/resources')}>
+                <Button type="link" size="small" onClick={() => navigate('/rm/allocation-plan')}>
                   Quản lý đầy đủ →
                 </Button>
               }
@@ -266,9 +268,11 @@ function ResourceManagerDashboard() {
               <div style={{ color: '#888', fontSize: 13, marginBottom: 12 }}>
                 Xử lý các Resource Request từ PM và gửi yêu cầu lên Director khi cần.
               </div>
+              {/* Trang "Resource Requests" (/rm/resource-requests) đã bị gộp vào
+                  "Hiring Requests" (/rm/hiring-requests) — cùng dùng bảng hiring_request. */}
               <Button
                 type="primary" block icon={<SolutionOutlined />}
-                onClick={() => navigate('/rm/resource-requests')}
+                onClick={() => navigate('/rm/hiring-requests')}
               >
                 Xem Resource Requests
               </Button>

@@ -10,17 +10,18 @@ import {
 import dayjs from 'dayjs';
 import {
   getMyProjects, getTasks, createTask, updateTask,
-  updateTaskStatus, syncTask, deleteTask, getAzureStatus, importTasksFromAzure,
+  syncTask, deleteTask, getAzureStatus, importTasksFromAzure,
   getTaskAssignableStaff
 } from '../services/pmService';
 import { listMilestones, listScopeItems } from '../../shared/services/planningService';
 import { TASK_STATUS, AZURE_SYNC_STATUS } from '../../../utils/enums';
 
 const { Title, Text } = Typography;
-const { Option } = Select;
 const { TextArea } = Input;
 
-const STATUS_OPTIONS = Object.entries(TASK_STATUS).map(([value, cfg]) => ({ value, label: cfg.label }));
+// FT-28: trạng thái task là HOÀN TOÀN TỰ ĐỘNG (staff nhận -> RECEIVED, staff nộp ->
+// SUBMITTED, PM duyệt -> FULFILLED, PM từ chối -> REQUESTING). PM không được sửa tay,
+// nên cột "Trạng thái" chỉ hiển thị Tag read-only và form tạo/sửa không có ô status.
 
 export default function PMTasksPage() {
   const [projects, setProjects] = useState([]);
@@ -98,7 +99,8 @@ export default function PMTasksPage() {
   const openCreate = () => {
     setEditTarget(null);
     form.resetFields();
-    form.setFieldsValue({ status: 'PENDING', syncToAzure: false });
+    // Không set status: BE luôn tạo task ở PENDING (trạng thái tự động).
+    form.setFieldsValue({ syncToAzure: false });
     setFormOpen(true);
   };
 
@@ -107,7 +109,6 @@ export default function PMTasksPage() {
     form.setFieldsValue({
       title: record.title,
       description: record.description,
-      status: record.status,
       milestoneId: record.milestoneId ?? undefined,
       scopeId: record.scopeId ?? undefined,
       syncToAzure: false,
@@ -180,15 +181,6 @@ export default function PMTasksPage() {
     }
   };
 
-  const changeStatus = async (record, status) => {
-    try {
-      await updateTaskStatus(record.taskId, status);
-      fetchTasks();
-    } catch (err) {
-      message.error(err?.response?.data?.message || 'Không đổi được trạng thái.');
-    }
-  };
-
   const doImport = async () => {
     if (projectId == null) return;
     setImporting(true);
@@ -228,11 +220,15 @@ export default function PMTasksPage() {
     { title: 'Tiêu đề', dataIndex: 'title', key: 'title', render: (v) => <Text strong>{v}</Text> },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 150,
-      render: (s, r) => (
-        <Select size="small" value={s} style={{ width: 120 }} onChange={(val) => changeStatus(r, val)}>
-          {STATUS_OPTIONS.map((o) => <Option key={o.value} value={o.value}>{o.label}</Option>)}
-        </Select>
-      )
+      // Read-only: trạng thái do luồng nghiệp vụ tự cập nhật, PM không sửa tay.
+      render: (s, r) => {
+        const cfg = TASK_STATUS[s] ?? { color: 'default', label: s ?? '—' };
+        return (
+          <Tooltip title={r.reviewNote ? `PM trả lại: ${r.reviewNote}` : 'Trạng thái cập nhật tự động theo luồng nhận / nộp / duyệt task'}>
+            <Tag color={cfg.color}>{cfg.label}</Tag>
+          </Tooltip>
+        );
+      }
     },
     {
       title: 'Người được giao', dataIndex: 'assignedStaffName', key: 'assignedStaffName', width: 200,
@@ -325,9 +321,6 @@ export default function PMTasksPage() {
           </Form.Item>
           <Form.Item name="description" label="Mô tả" rules={[{ max: 2000 }]}>
             <TextArea rows={3} />
-          </Form.Item>
-          <Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}>
-            <Select options={STATUS_OPTIONS} />
           </Form.Item>
           <Form.Item name="milestoneId" label="Milestone (tuỳ chọn)">
             <Select

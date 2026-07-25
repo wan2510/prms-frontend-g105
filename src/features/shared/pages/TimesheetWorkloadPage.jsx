@@ -51,7 +51,7 @@ export default function TimesheetWorkloadPage() {
   const statusTag = (s, r) => {
     const c = TASK_STATUS[s] ?? { color: 'default', label: s };
     return s === 'REQUESTING' && r?.reviewNote
-      ? <Tooltip title={`TL trả lại: ${r.reviewNote}`}><Tag color={c.color}>{c.label}</Tag></Tooltip>
+      ? <Tooltip title={`PM trả lại: ${r.reviewNote}`}><Tag color={c.color}>{c.label}</Tag></Tooltip>
       : <Tag color={c.color}>{c.label}</Tag>;
   };
 

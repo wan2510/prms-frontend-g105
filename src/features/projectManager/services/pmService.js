@@ -23,8 +23,8 @@ export const getTaskAssignableStaff = (projectId) =>
 export const createTask = (payload) => axiosClient.post('/pm/tasks', payload);
 // payload: { projectId, title, description?, status?, assignedStaffId?, milestoneId?, syncToAzure? }
 export const updateTask = (id, payload) => axiosClient.put(`/pm/tasks/${id}`, payload);
-export const updateTaskStatus = (id, status) =>
-  axiosClient.patch(`/pm/tasks/${id}/status`, { status });
+// Không có updateTaskStatus: trạng thái task hoàn toàn tự động theo luồng
+// nhận / nộp / duyệt (TaskWorkflowService), PM không sửa tay được.
 export const syncTask = (id) => axiosClient.post(`/pm/tasks/${id}/sync`);
 export const deleteTask = (id) => axiosClient.delete(`/pm/tasks/${id}`);
 // Inbound: kéo work item Azure của dự án (đã liên kết) về PRMS

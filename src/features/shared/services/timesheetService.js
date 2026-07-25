@@ -26,9 +26,11 @@ export const decideTimesheet = (id, payload) =>
 export const getMyTasks = () => axiosClient.get('/staff/my-tasks');
 // Nhận task PM vừa giao: PENDING (Chờ nhận) -> RECEIVED (Đã nhận).
 export const acceptTask = (id) => axiosClient.post(`/staff/tasks/${id}/accept`);
+// NỘP task đã làm xong -> SUBMITTED (chờ PM duyệt). Cũng dùng để NỘP LẠI sau khi
+// bị PM trả lại (task đang ở REQUESTING).
 export const confirmTaskDone = (id) => axiosClient.post(`/staff/tasks/${id}/confirm`);
-// Team Lead:
-export const getTeamTasks = (status) =>
-  axiosClient.get('/tl/timesheet-tasks', { params: status ? { status } : undefined });
-export const reviewTask = (id, payload) => axiosClient.post(`/tl/tasks/${id}/review`, payload);
+// Project Manager (người duyệt task nộp về — trước đây là TL):
+export const getTasksForReview = (status) =>
+  axiosClient.get('/pm/timesheet-tasks', { params: status ? { status } : undefined });
+export const reviewTask = (id, payload) => axiosClient.post(`/pm/tasks/${id}/review`, payload);
 // payload: { decision: 'APPROVE'|'REJECT', reason? }

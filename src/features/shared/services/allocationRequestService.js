@@ -13,8 +13,20 @@ export const pmListRequests = () => axiosClient.get('/pm/allocation-requests');
 /** POST /api/pm/allocation-requests — tạo yêu cầu (status SUBMITTED). */
 export const pmCreateRequest = (payload) =>
   axiosClient.post('/pm/allocation-requests', payload);
-// payload: { projectId, taskId?, quantity, effortPercent, startDate, endDate,
-//            jobPositionId?, jobLevelId?, skillIds?, requestNote? }
+// payload: { projectId, taskId?, effortPercent, startDate, endDate, requestNote?,
+//            assignedTlStaffId?,                       // TL phụ trách chung
+//            lines: [{ jobPositionId?, jobLevelId?, quantity, effortPercent?,
+//                      skillIds?, assignedTlStaffId? }] }
+// Tương thích ngược: nếu không gửi `lines` thì BE dựng 1 dòng từ
+// jobPositionId/jobLevelId/quantity ở cấp cao.
+
+/** GET /api/pm/allocation-requests/team-leads — danh sách TL để PM chỉ định phụ trách. */
+export const pmGetTeamLeads = () =>
+  axiosClient.get('/pm/allocation-requests/team-leads');
+
+/** GET /api/pm/allocation-requests/{id}/candidates — tải công việc của ứng viên TL đã gửi. */
+export const pmGetCandidateWorkload = (id) =>
+  axiosClient.get(`/pm/allocation-requests/${id}/candidates`);
 
 /** POST /api/pm/allocation-requests/{id}/cancel — huỷ yêu cầu đang mở. */
 export const pmCancelRequest = (id) =>
@@ -32,6 +44,14 @@ export const pmRejectRequest = (id, reason) =>
 /** GET /api/tl/allocation-requests?status= — mặc định SUBMITTED; 'ALL' = tất cả. */
 export const tlListRequests = (status) =>
   axiosClient.get('/tl/allocation-requests', { params: status ? { status } : {} });
+
+/**
+ * GET /api/tl/allocation-requests/{id}/candidates — ứng viên trong team kèm
+ * % đã bận / còn trống TRONG ĐÚNG khoảng thời gian của yêu cầu, và danh sách
+ * nhiệm vụ đang chồng lịch (để TL thấy trước xung đột).
+ */
+export const tlGetCandidates = (id) =>
+  axiosClient.get(`/tl/allocation-requests/${id}/candidates`);
 
 /** POST /api/tl/allocation-requests/{id}/confirm — TL gửi ứng viên cho PM → REVIEWED. */
 export const tlConfirmRequest = (id, payload) =>

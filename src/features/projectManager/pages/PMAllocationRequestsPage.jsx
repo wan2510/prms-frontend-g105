@@ -7,13 +7,16 @@ import {
 import {
   SolutionOutlined, PlusOutlined, ReloadOutlined, EyeOutlined,
   StopOutlined, CheckCircleOutlined, CloseCircleOutlined, SearchOutlined,
+  DeleteOutlined, TeamOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
   pmListRequests, pmCreateRequest, pmCancelRequest, pmApproveRequest, pmRejectRequest,
+  pmGetTeamLeads, pmGetCandidateWorkload,
   getJobPositions, getJobLevels, getSkillsets,
   AR_STATUS, isRequestOpen, canPmDecide,
 } from '../../shared/services/allocationRequestService';
+import CandidateWorkloadPanel from '../../shared/components/CandidateWorkloadPanel';
 import { getMyProjects, getTasks } from '../services/pmService';
 
 const { Title, Text, Paragraph } = Typography;
@@ -22,6 +25,9 @@ const { RangePicker } = DatePicker;
 
 /** Lấy thông điệp lỗi nghiệp vụ do BE trả về (AppException → { message }). */
 const errMsg = (err, fallback) => err?.response?.data?.message || fallback;
+
+const fmtDate = (d) => (d ? dayjs(d).format('DD/MM/YYYY') : '—');
+const fmtRange = (a, b) => `${fmtDate(a)} → ${fmtDate(b)}`;
 
 // SCR-47 Allocation Request List + SCR-49 Create Allocation Request (PM)
 export default function PMAllocationRequestsPage() {
@@ -35,6 +41,7 @@ export default function PMAllocationRequestsPage() {
   const [positions, setPositions] = useState([]);
   const [levels,    setLevels]    = useState([]);
   const [skills,    setSkills]    = useState([]);
+  const [teamLeads, setTeamLeads] = useState([]);
 
   // create modal
   const [formOpen, setFormOpen] = useState(false);
@@ -78,7 +85,46 @@ export default function PMAllocationRequestsPage() {
     getJobPositions().then((d) => setPositions(Array.isArray(d) ? d : [])).catch(() => {});
     getJobLevels().then((d) => setLevels(Array.isArray(d) ? d : [])).catch(() => {});
     getSkillsets().then((d) => setSkills(Array.isArray(d) ? d : [])).catch(() => {});
+    pmGetTeamLeads().then((d) => setTeamLeads(Array.isArray(d) ? d : [])).catch(() => {});
   }, [fetchList]);
+
+  // ── Timeline của dự án/task đang chọn: dùng để chặn RangePicker (khớp validateWindow ở BE) ──
+  const watchProjectId = Form.useWatch('projectId', form);
+  const watchTaskId    = Form.useWatch('taskId', form);
+
+  const planWindow = useMemo(() => {
+    const t = tasks.find((x) => (x.taskId ?? x.id) === watchTaskId);
+    if (t && (t.startDate || t.dueDate)) {
+      return { lo: t.startDate || null, hi: t.dueDate || null, of: `task "${t.title ?? t.name}"` };
+    }
+    const p = projects.find((x) => x.projectId === watchProjectId);
+    if (p && (p.startDate || p.endDate)) {
+      return { lo: p.startDate || null, hi: p.endDate || null, of: `dự án "${p.projectName}"` };
+    }
+    return { lo: null, hi: null, of: null };
+  }, [projects, tasks, watchProjectId, watchTaskId]);
+
+  /** Chặn ngày ngoài timeline ngay trên lịch — BE vẫn kiểm tra lại (chặn cứng 400). */
+  const disabledDate = useCallback((d) => {
+    if (!d) return false;
+    if (planWindow.lo && d.isBefore(dayjs(planWindow.lo), 'day')) return true;
+    if (planWindow.hi && d.isAfter(dayjs(planWindow.hi), 'day')) return true;
+    return false;
+  }, [planWindow]);
+
+  // Khi timeline đổi (chọn dự án/task khác), tự điền mặc định = trọn cửa sổ và
+  // xoá lựa chọn cũ nếu đã nằm ngoài, tránh gửi lên rồi bị BE từ chối.
+  useEffect(() => {
+    if (!formOpen) return;
+    const cur = form.getFieldValue('dateRange');
+    const outside = Array.isArray(cur) && cur.length === 2
+      && (disabledDate(cur[0]) || disabledDate(cur[1]));
+    if (!cur || outside) {
+      form.setFieldsValue({
+        dateRange: (planWindow.lo && planWindow.hi) ? [dayjs(planWindow.lo), dayjs(planWindow.hi)] : undefined,
+      });
+    }
+  }, [formOpen, planWindow, form, disabledDate]);
 
   // Khi đổi project → nạp task của project đó (tuỳ chọn gắn yêu cầu vào 1 task).
   const onProjectChange = (projectId) => {
@@ -93,26 +139,43 @@ export default function PMAllocationRequestsPage() {
   const openCreate = () => {
     form.resetFields();
     setTasks([]);
-    form.setFieldsValue({ quantity: 1, effortPercent: 100 });
+    // Mặc định 1 dòng nhu cầu: 1 người, 100% effort.
+    form.setFieldsValue({
+      effortPercent: 100,
+      lines: [{ quantity: 1 }],
+    });
     setFormOpen(true);
   };
 
   const submitCreate = async (vals) => {
+    const lines = (vals.lines || []).filter(Boolean);
+    if (!lines.length) {
+      message.error('Cần ít nhất 1 vị trí nhân sự.');
+      return;
+    }
     setFormLoad(true);
     try {
       await pmCreateRequest({
-        projectId:      vals.projectId,
-        taskId:         vals.taskId ?? null,
-        quantity:       vals.quantity,
-        effortPercent:  vals.effortPercent,
-        startDate:      vals.dateRange[0].format('YYYY-MM-DD'),
-        endDate:        vals.dateRange[1].format('YYYY-MM-DD'),
-        jobPositionId:  vals.jobPositionId ?? null,
-        jobLevelId:     vals.jobLevelId ?? null,
-        skillIds:       vals.skillIds ?? [],
-        requestNote:    vals.requestNote ?? null,
+        projectId:         vals.projectId,
+        taskId:            vals.taskId ?? null,
+        assignedTlStaffId: vals.assignedTlStaffId ?? null,
+        effortPercent:     vals.effortPercent,
+        startDate:         vals.dateRange[0].format('YYYY-MM-DD'),
+        endDate:           vals.dateRange[1].format('YYYY-MM-DD'),
+        requestNote:       vals.requestNote ?? null,
+        // Mỗi dòng = 1 vị trí riêng. BE tách mỗi dòng thành `quantity` yêu cầu con
+        // (mỗi yêu cầu 1 người) nên 3 người / 3 vị trí khác nhau là hợp lệ.
+        lines: lines.map((l) => ({
+          jobPositionId:     l.jobPositionId ?? null,
+          jobLevelId:        l.jobLevelId ?? null,
+          quantity:          l.quantity ?? 1,
+          effortPercent:     l.effortPercent ?? null,
+          skillIds:          l.skillIds ?? [],
+          assignedTlStaffId: l.assignedTlStaffId ?? null,
+        })),
       });
-      message.success('Đã gửi yêu cầu nguồn lực.');
+      const total = lines.reduce((s, l) => s + (l.quantity ?? 1), 0);
+      message.success(`Đã gửi yêu cầu nguồn lực (${lines.length} vị trí, ${total} người).`);
       setFormOpen(false);
       form.resetFields();
       fetchList();
@@ -146,6 +209,33 @@ export default function PMAllocationRequestsPage() {
     } finally {
       setBulkLoad(false);
     }
+  };
+
+  /**
+   * Trước khi duyệt, cho PM xem nhân sự này đang bận ở đâu trong đúng khoảng thời
+   * gian yêu cầu — để người có thẩm quyền thấy effort & thời gian làm việc thật,
+   * chứ không chỉ nhận thông báo lỗi sau khi bấm duyệt.
+   */
+  const confirmApprove = async (record) => {
+    setBulkLoad(true);
+    let w = null;
+    try {
+      const data = await pmGetCandidateWorkload(record.id);
+      w = Array.isArray(data) ? data[0] : null;
+    } catch {
+      w = null; // không lấy được tải thì vẫn cho duyệt, BE sẽ chặn nếu vi phạm
+    } finally {
+      setBulkLoad(false);
+    }
+    Modal.confirm({
+      title: `Duyệt & phân bổ ${record.requestedStaffName || 'ứng viên'}?`,
+      width: 640,
+      okText: 'Duyệt & phân bổ',
+      cancelText: 'Không',
+      okButtonProps: { disabled: !!(w && !w.available) },
+      content: <CandidateWorkloadPanel w={w} range={fmtRange(record.startDate, record.endDate)} />,
+      onOk: () => doApprove(record),
+    });
   };
 
   /** Danh sách đang chờ PM quyết định, tính trên tập đã lọc để "tất cả" đúng thứ đang xem. */
@@ -271,12 +361,10 @@ export default function PMAllocationRequestsPage() {
             <Button type="text" size="small" icon={<EyeOutlined />} onClick={() => { setDetail(r); setDetailOpen(true); }} />
           </Tooltip>
           {canPmDecide(r.status) && (
-            <Popconfirm title={`Duyệt & phân bổ ${r.requestedStaffName || 'ứng viên'}?`} okText="Duyệt" cancelText="Không"
-              onConfirm={() => doApprove(r)}>
-              <Tooltip title="Duyệt ứng viên TL gửi">
-                <Button type="text" size="small" style={{ color: '#52c41a' }} icon={<CheckCircleOutlined />} disabled={bulkLoad} />
-              </Tooltip>
-            </Popconfirm>
+            <Tooltip title="Xem tải nhân sự & duyệt">
+              <Button type="text" size="small" style={{ color: '#52c41a' }} icon={<CheckCircleOutlined />}
+                disabled={bulkLoad} onClick={() => confirmApprove(r)} />
+            </Tooltip>
           )}
           {canPmDecide(r.status) && (
             <Tooltip title="Từ chối ứng viên — TL chọn người khác">
@@ -372,32 +460,90 @@ export default function PMAllocationRequestsPage() {
             <Select allowClear showSearch placeholder="Gắn yêu cầu vào một task cụ thể" optionFilterProp="label"
               options={tasks.map((t) => ({ value: t.taskId ?? t.id, label: t.title ?? t.name ?? `Task #${t.taskId ?? t.id}` }))} />
           </Form.Item>
-          <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, message: 'Nhập số lượng' }]} style={{ flex: 1 }}>
-              <InputNumber min={1} max={99} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item name="effortPercent" label="Effort (%)" rules={[{ required: true, message: 'Nhập effort' }]} style={{ flex: 1 }}>
-              <InputNumber min={1} max={100} style={{ width: '100%' }} addonAfter="%" />
-            </Form.Item>
-          </Space>
-          <Form.Item name="dateRange" label="Thời gian" rules={[{ required: true, message: 'Chọn khoảng thời gian' }]}>
-            <RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+          <Form.Item name="effortPercent" label="Effort mặc định cho MỖI người (%)"
+            tooltip="Đây là % công suất của từng người, không phải tổng của cả yêu cầu. Mỗi vị trí có thể ghi đè riêng."
+            rules={[{ required: true, message: 'Nhập effort' }]}>
+            <InputNumber min={1} max={100} style={{ width: '100%' }} addonAfter="%" />
           </Form.Item>
-          <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="jobPositionId" label="Vị trí (tuỳ chọn)" style={{ flex: 1 }}>
-              <Select allowClear showSearch placeholder="Vị trí" optionFilterProp="label"
-                options={positions.map((p) => ({ value: p.id, label: p.name }))} />
-            </Form.Item>
-            <Form.Item name="jobLevelId" label="Cấp bậc (tuỳ chọn)" style={{ flex: 1 }}>
-              <Select allowClear showSearch placeholder="Cấp bậc" optionFilterProp="label"
-                options={levels.map((l) => ({ value: l.id, label: l.name }))} />
-            </Form.Item>
-          </Space>
-          <Form.Item name="skillIds" label="Kỹ năng yêu cầu (tuỳ chọn)">
-            <Select mode="multiple" allowClear showSearch placeholder="Chọn kỹ năng" optionFilterProp="label"
-              options={skills.map((s) => ({ value: s.id, label: s.name }))} />
+
+          <Form.Item name="dateRange" label="Thời gian"
+            extra={planWindow.of
+              ? `Phải nằm trong thời gian của ${planWindow.of}: ${planWindow.lo ? dayjs(planWindow.lo).format('DD/MM/YYYY') : '—'} → ${planWindow.hi ? dayjs(planWindow.hi).format('DD/MM/YYYY') : '—'}`
+              : 'Chọn dự án/task để hệ thống giới hạn theo timeline đã lên kế hoạch.'}
+            rules={[{ required: true, message: 'Chọn khoảng thời gian' }]}>
+            <RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" disabledDate={disabledDate} />
           </Form.Item>
-          <Form.Item name="requestNote" label="Ghi chú">
+
+          <Form.Item name="assignedTlStaffId" label="TL phụ trách (mặc định cho mọi vị trí)"
+            tooltip="Chỉ Team Lead được chỉ định mới nhìn thấy và chọn thành viên cho yêu cầu này. Để trống = mọi TL đều thấy.">
+            <Select allowClear showSearch placeholder="Chọn Team Lead nhận yêu cầu" optionFilterProp="label"
+              options={teamLeads.map((t) => ({
+                value: t.staffId,
+                label: `${t.fullName}${t.jobPositionName ? ` · ${t.jobPositionName}` : ''} · ${t.staffCount} nhân sự`,
+              }))} />
+          </Form.Item>
+
+          <Divider style={{ margin: '8px 0' }}>
+            <Space><TeamOutlined />Các vị trí cần tuyển</Space>
+          </Divider>
+          <Alert type="info" showIcon style={{ marginBottom: 12 }}
+            message="Mỗi dòng là MỘT vị trí riêng. Cần 3 người ở 3 vị trí khác nhau thì thêm 3 dòng; cần 3 người cùng một vị trí thì để số lượng = 3. Mỗi dòng có thể giao cho một TL khác nhau." />
+
+          <Form.List name="lines">
+            {(fields, { add, remove }) => (
+              <>
+                {fields.map(({ key, name, ...rest }) => (
+                  <Card key={key} size="small" style={{ marginBottom: 10 }}
+                    title={`Vị trí #${name + 1}`}
+                    extra={fields.length > 1 && (
+                      <Button type="text" danger size="small" icon={<DeleteOutlined />}
+                        onClick={() => remove(name)}>Xoá</Button>
+                    )}>
+                    <Space size="middle" style={{ display: 'flex' }}>
+                      <Form.Item {...rest} name={[name, 'jobPositionId']} label="Vị trí" style={{ flex: 1, marginBottom: 8 }}>
+                        <Select allowClear showSearch placeholder="Vị trí" optionFilterProp="label"
+                          options={positions.map((p) => ({ value: p.id, label: p.name }))} />
+                      </Form.Item>
+                      <Form.Item {...rest} name={[name, 'jobLevelId']} label="Cấp bậc" style={{ flex: 1, marginBottom: 8 }}>
+                        <Select allowClear showSearch placeholder="Cấp bậc" optionFilterProp="label"
+                          options={levels.map((l) => ({ value: l.id, label: l.name }))} />
+                      </Form.Item>
+                    </Space>
+                    <Space size="middle" style={{ display: 'flex' }}>
+                      <Form.Item {...rest} name={[name, 'quantity']} label="Số lượng"
+                        rules={[{ required: true, message: 'Nhập số lượng' }]} style={{ flex: 1, marginBottom: 8 }}>
+                        <InputNumber min={1} max={99} style={{ width: '100%' }} />
+                      </Form.Item>
+                      <Form.Item {...rest} name={[name, 'effortPercent']} label="Effort riêng (%)"
+                        style={{ flex: 1, marginBottom: 8 }}>
+                        <InputNumber min={1} max={100} style={{ width: '100%' }} addonAfter="%"
+                          placeholder="theo mặc định" />
+                      </Form.Item>
+                    </Space>
+                    <Form.Item {...rest} name={[name, 'skillIds']} label="Kỹ năng yêu cầu" style={{ marginBottom: 8 }}>
+                      <Select mode="multiple" allowClear showSearch placeholder="Theo kỹ năng chung nếu để trống"
+                        optionFilterProp="label"
+                        options={skills.map((s) => ({ value: s.id, label: s.name }))} />
+                    </Form.Item>
+                    <Form.Item {...rest} name={[name, 'assignedTlStaffId']} label="TL phụ trách riêng"
+                      style={{ marginBottom: 0 }}>
+                      <Select allowClear showSearch placeholder="Theo TL mặc định nếu để trống"
+                        optionFilterProp="label"
+                        options={teamLeads.map((t) => ({
+                          value: t.staffId,
+                          label: `${t.fullName}${t.jobPositionName ? ` · ${t.jobPositionName}` : ''} · ${t.staffCount} nhân sự`,
+                        }))} />
+                    </Form.Item>
+                  </Card>
+                ))}
+                <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({ quantity: 1 })}>
+                  Thêm vị trí
+                </Button>
+              </>
+            )}
+          </Form.List>
+
+          <Form.Item name="requestNote" label="Ghi chú" style={{ marginTop: 16 }}>
             <TextArea rows={2} placeholder="Mô tả nhu cầu, ràng buộc thời gian, kỹ năng ưu tiên..." />
           </Form.Item>
         </Form>
@@ -441,7 +587,11 @@ export default function PMAllocationRequestsPage() {
           <>
             <Descriptions size="small" bordered column={2} style={{ marginTop: 8 }} labelStyle={{ width: 120 }}>
               <Descriptions.Item label="Dự án" span={2}>{detail.projectName}</Descriptions.Item>
+              <Descriptions.Item label="Timeline dự án" span={2}>{fmtRange(detail.projectStartDate, detail.projectEndDate)}</Descriptions.Item>
               <Descriptions.Item label="Task" span={2}>{detail.taskTitle || '—'}</Descriptions.Item>
+              {detail.taskId && (
+                <Descriptions.Item label="Timeline task" span={2}>{fmtRange(detail.taskStartDate, detail.taskDueDate)}</Descriptions.Item>
+              )}
               <Descriptions.Item label="Số lượng">{detail.quantity}</Descriptions.Item>
               <Descriptions.Item label="Effort">{detail.effortPercent}%</Descriptions.Item>
               <Descriptions.Item label="Bắt đầu">{detail.startDate ? dayjs(detail.startDate).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
@@ -452,7 +602,9 @@ export default function PMAllocationRequestsPage() {
                 {Array.isArray(detail.requiredSkillNames) && detail.requiredSkillNames.length
                   ? detail.requiredSkillNames.map((s) => <Tag key={s}>{s}</Tag>) : '—'}
               </Descriptions.Item>
-              <Descriptions.Item label="TL xử lý" span={2}>{detail.reviewedByTlName || '—'}</Descriptions.Item>
+              <Descriptions.Item label="TL phụ trách" span={2}>
+                {detail.reviewedByTlName || <Text type="secondary">Chưa chỉ định — mọi Team Lead đều thấy yêu cầu này</Text>}
+              </Descriptions.Item>
               <Descriptions.Item label="Ứng viên" span={2}>{detail.requestedStaffName || '—'}</Descriptions.Item>
             </Descriptions>
             <Divider style={{ margin: '12px 0' }}>Ghi chú</Divider>

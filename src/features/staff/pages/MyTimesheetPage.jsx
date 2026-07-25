@@ -12,7 +12,7 @@ import { TASK_STATUS } from '../../../utils/enums';
 
 const { Title, Text, Paragraph } = Typography;
 
-// Đã nhận (RECEIVED) hoặc bị trả lại (REQUESTING) mới được bấm "Hoàn thành".
+// Đã nhận (RECEIVED) hoặc bị PM trả lại (REQUESTING) mới được nộp / nộp lại.
 // PENDING (Chờ nhận) phải bấm "Nhận task" trước.
 const CONFIRMABLE = ['RECEIVED', 'REQUESTING'];
 
@@ -40,7 +40,7 @@ export default function MyTimesheetPage() {
   const doAccept = async (record) => {
     try {
       await acceptTask(record.taskId);
-      message.success('Đã nhận task. Khi làm xong, bấm “Hoàn thành” để gửi Team Lead duyệt.');
+      message.success('Đã nhận task. Khi làm xong, bấm “Nộp task” để gửi PM duyệt.');
       fetchRows();
     } catch (err) {
       message.error(err?.response?.data?.message || 'Nhận task thất bại.');
@@ -50,17 +50,17 @@ export default function MyTimesheetPage() {
   const doConfirm = async (record) => {
     try {
       await confirmTaskDone(record.taskId);
-      message.success('Đã gửi xác nhận hoàn thành — chờ Team Lead duyệt.');
+      message.success('Đã nộp task — chờ PM duyệt.');
       fetchRows();
     } catch (err) {
-      message.error(err?.response?.data?.message || 'Gửi xác nhận thất bại.');
+      message.error(err?.response?.data?.message || 'Nộp task thất bại.');
     }
   };
 
   const statusTag = (s, r) => {
     const c = TASK_STATUS[s] ?? { color: 'default', label: s };
     return s === 'REQUESTING' && r?.reviewNote
-      ? <Tooltip title={`TL trả lại: ${r.reviewNote}`}><Tag color={c.color}>{c.label}</Tag></Tooltip>
+      ? <Tooltip title={`PM trả lại: ${r.reviewNote}`}><Tag color={c.color}>{c.label}</Tag></Tooltip>
       : <Tag color={c.color}>{c.label}</Tag>;
   };
 
@@ -80,11 +80,11 @@ export default function MyTimesheetPage() {
               <Button type="primary" size="small" icon={<CheckCircleOutlined />}>Nhận task</Button>
             </Popconfirm>
           ) : CONFIRMABLE.includes(r.status) ? (
-            <Popconfirm title="Xác nhận bạn đã hoàn thành task này?" okText="Xác nhận" cancelText="Hủy" onConfirm={() => doConfirm(r)}>
-              <Button type="primary" size="small" icon={<CheckCircleOutlined />}>Hoàn thành</Button>
+            <Popconfirm title={r.status === 'REQUESTING' ? 'Nộp lại task này cho PM duyệt?' : 'Xác nhận bạn đã hoàn thành và nộp task này cho PM?'} okText="Nộp" cancelText="Hủy" onConfirm={() => doConfirm(r)}>
+              <Button type="primary" size="small" icon={<CheckCircleOutlined />}>{r.status === 'REQUESTING' ? 'Nộp lại' : 'Nộp task'}</Button>
             </Popconfirm>
           ) : r.status === 'SUBMITTED' ? (
-            <Text type="warning" style={{ fontSize: 12 }}>Chờ TL duyệt</Text>
+            <Text type="warning" style={{ fontSize: 12 }}>Chờ PM duyệt</Text>
           ) : r.status === 'FULFILLED' ? (
             <Text type="success" style={{ fontSize: 12 }}>Đã hoàn thành</Text>
           ) : <Text type="secondary" style={{ fontSize: 12 }}>—</Text>}
@@ -104,7 +104,7 @@ export default function MyTimesheetPage() {
 
       <Alert
         type="info" showIcon style={{ marginBottom: 12 }}
-        message="Danh sách task được PM giao cho bạn. Task mới ở trạng thái “Chờ nhận” — bấm “Nhận task” để nhận. Khi làm xong, bấm “Hoàn thành” để gửi Team Lead duyệt. Nếu bị trả lại, hãy chỉnh và gửi lại."
+        message="Danh sách task được PM giao cho bạn. Task mới ở trạng thái “Chờ nhận” — bấm “Nhận task” để nhận. Khi làm xong, bấm “Nộp task” để gửi PM duyệt. Nếu PM trả lại, hãy chỉnh sửa rồi bấm “Nộp lại”."
       />
 
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
@@ -129,7 +129,7 @@ export default function MyTimesheetPage() {
             <Descriptions.Item label="Hạn">{detail.dueDate ? dayjs(detail.dueDate).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
             <Descriptions.Item label="Mô tả"><Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{detail.description || '—'}</Paragraph></Descriptions.Item>
             {detail.status === 'REQUESTING' && detail.reviewNote && (
-              <Descriptions.Item label="Lý do TL trả lại"><Text type="danger">{detail.reviewNote}</Text></Descriptions.Item>
+              <Descriptions.Item label="Lý do PM trả lại"><Text type="danger">{detail.reviewNote}</Text></Descriptions.Item>
             )}
           </Descriptions>
         )}

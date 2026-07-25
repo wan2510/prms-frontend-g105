@@ -1,19 +1,25 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Card, Button, Table, Tag, Space, Modal, Form, Input, message,
+  Card, Button, Table, Tag, Space, Modal, Form, Input, message, Alert,
   Typography, Tabs, Tooltip, Descriptions, Popconfirm
 } from 'antd';
 import {
   ReloadOutlined, CheckOutlined, CloseOutlined, EyeOutlined, ClockCircleOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { getTeamTasks, reviewTask } from '../../shared/services/timesheetService';
+import { getTasksForReview, reviewTask } from '../../shared/services/timesheetService';
 import { TASK_STATUS } from '../../../utils/enums';
 
 const { Title, Text, Paragraph } = Typography;
 const { TextArea } = Input;
 
-export default function TimesheetApprovalPage() {
+/**
+ * PM duyệt task Staff nộp về (trước đây do TL duyệt).
+ * PM là người ra đề bài nên hiểu task rõ nhất; TL chỉ đề xuất nhân sự lên cho PM duyệt.
+ * Duyệt  -> FULFILLED (hoàn thành).
+ * Từ chối -> REQUESTING + lý do; Staff sửa rồi bấm "Nộp lại" ở màn Timesheet của tôi.
+ */
+export default function PMTaskApprovalPage() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('SUBMITTED');
@@ -26,9 +32,9 @@ export default function TimesheetApprovalPage() {
 
   const fetchRows = useCallback(() => {
     setLoading(true);
-    getTeamTasks(activeTab === 'ALL' ? undefined : activeTab)
+    getTasksForReview(activeTab === 'ALL' ? undefined : activeTab)
       .then((res) => setRows(Array.isArray(res) ? res : (res?.content ?? [])))
-      .catch(() => message.error('Không tải được danh sách task của team.'))
+      .catch(() => message.error('Không tải được danh sách task nộp về.'))
       .finally(() => setLoading(false));
   }, [activeTab]);
 
@@ -54,7 +60,7 @@ export default function TimesheetApprovalPage() {
     setRejectLoading(true);
     try {
       await reviewTask(rejectTarget.taskId, { decision: 'REJECT', reason: vals.reason });
-      message.success('Đã trả lại cho nhân sự chỉnh sửa & gửi lại.');
+      message.success('Đã trả lại cho nhân sự chỉnh sửa & nộp lại.');
       setRejectOpen(false);
       fetchRows();
     } catch (err) {
@@ -75,6 +81,7 @@ export default function TimesheetApprovalPage() {
     { title: 'Nhân sự', dataIndex: 'assignedStaffName', key: 'assignedStaffName', render: (v) => <Text strong>{v || '—'}</Text> },
     { title: 'Task', dataIndex: 'title', key: 'title' },
     { title: 'Dự án', dataIndex: 'projectName', key: 'projectName', render: (v) => v || '—' },
+    { title: 'Milestone', dataIndex: 'milestoneName', key: 'milestoneName', width: 150, render: (v) => v ? <Tag color="blue">{v}</Tag> : '—' },
     { title: 'Hạn', dataIndex: 'dueDate', key: 'dueDate', width: 110, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
     { title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 140, render: statusTag },
     {
@@ -99,10 +106,15 @@ export default function TimesheetApprovalPage() {
     <div>
       <Card size="small" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Title level={4} style={{ margin: 0 }}><ClockCircleOutlined style={{ color: '#52c41a', marginRight: 8 }} />Duyệt Timesheet (Task hoàn thành)</Title>
+          <Title level={4} style={{ margin: 0 }}><ClockCircleOutlined style={{ color: '#185FA5', marginRight: 8 }} />Duyệt task nộp về</Title>
           <Button icon={<ReloadOutlined />} onClick={fetchRows} loading={loading}>Làm mới</Button>
         </div>
       </Card>
+
+      <Alert
+        type="info" showIcon style={{ marginBottom: 12 }}
+        message="Task do nhân sự trong các dự án bạn quản lý nộp lên. Duyệt để đánh dấu hoàn thành, hoặc từ chối kèm lý do để nhân sự chỉnh sửa và nộp lại. Trạng thái task tự cập nhật và được đồng bộ sang Azure DevOps (nếu dự án đã liên kết)."
+      />
 
       <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
         { key: 'SUBMITTED', label: 'Chờ duyệt' },
@@ -111,7 +123,7 @@ export default function TimesheetApprovalPage() {
         { key: 'ALL', label: 'Tất cả' },
       ]} />
 
-      <Table rowKey="taskId" columns={columns} dataSource={rows} loading={loading} size="small" scroll={{ x: 950 }} />
+      <Table rowKey="taskId" columns={columns} dataSource={rows} loading={loading} size="small" scroll={{ x: 1050 }} />
 
       <Modal open={!!detail} title="Chi tiết task" footer={null} onCancel={() => setDetail(null)} width={640}>
         {detail && (
@@ -130,7 +142,7 @@ export default function TimesheetApprovalPage() {
         )}
       </Modal>
 
-      <Modal open={rejectOpen} title="Từ chối xác nhận" onCancel={() => setRejectOpen(false)} onOk={() => rejectForm.submit()} confirmLoading={rejectLoading} okText="Từ chối" okButtonProps={{ danger: true }}>
+      <Modal open={rejectOpen} title="Từ chối & trả lại cho nhân sự" onCancel={() => setRejectOpen(false)} onOk={() => rejectForm.submit()} confirmLoading={rejectLoading} okText="Từ chối" okButtonProps={{ danger: true }}>
         <Form form={rejectForm} layout="vertical" onFinish={submitReject} style={{ marginTop: 12 }}>
           <Form.Item name="reason" label="Lý do trả lại" rules={[{ required: true, message: 'Nhập lý do' }, { max: 500 }]}>
             <TextArea rows={3} placeholder="Ví dụ: hạng mục X chưa đạt, cần bổ sung..." />

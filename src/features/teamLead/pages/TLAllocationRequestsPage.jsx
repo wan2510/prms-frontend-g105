@@ -9,16 +9,19 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
-  tlListRequests, tlConfirmRequest, tlRaiseConflict,
+  tlListRequests, tlConfirmRequest, tlRaiseConflict, tlGetCandidates,
   AR_STATUS, canTlAct as canAct,
 } from '../../shared/services/allocationRequestService';
-import { getStaffCandidates } from '../services/tlService';
+import CandidateWorkloadPanel from '../../shared/components/CandidateWorkloadPanel';
 
 const { Title, Text, Paragraph } = Typography;
 const { TextArea } = Input;
 
 /** Lấy thông điệp lỗi nghiệp vụ do BE trả về (AppException → { message }). */
 const errMsg = (err, fallback) => err?.response?.data?.message || fallback;
+
+const fmtDate = (d) => (d ? dayjs(d).format('DD/MM/YYYY') : '—');
+const fmtRange = (a, b) => `${fmtDate(a)} → ${fmtDate(b)}`;
 
 // SCR-47/48 — Allocation Request List (TL) + Detail: chọn ứng viên team → confirm / raise conflict.
 export default function TLAllocationRequestsPage() {
@@ -27,7 +30,9 @@ export default function TLAllocationRequestsPage() {
   const [error,   setError]   = useState(null);
   const [scope,   setScope]   = useState('SUBMITTED'); // SUBMITTED | ALL
 
-  const [members, setMembers] = useState([]);
+  // Ứng viên kèm TẢI CÔNG VIỆC tính theo đúng khoảng thời gian của yêu cầu đang mở.
+  const [cands,     setCands]     = useState([]);
+  const [candsLoad, setCandsLoad] = useState(false);
 
   // detail / action modal
   const [open,    setOpen]    = useState(false);
@@ -54,16 +59,26 @@ export default function TLAllocationRequestsPage() {
 
   useEffect(() => {
     fetchList(scope);
-    getStaffCandidates()
-      .then((m) => setMembers(Array.isArray(m) ? m : (m?.content ?? [])))
-      .catch(() => {});
   }, [fetchList, scope]);
 
   const openDetail = (record) => {
     setTarget(record);
     form.resetFields();
+    setCands([]);
     setOpen(true);
+    if (!canAct(record.status)) return;
+    // Tải công việc chỉ có nghĩa trong khoảng thời gian của CHÍNH yêu cầu này,
+    // nên phải gọi theo id yêu cầu chứ không dùng danh sách team chung.
+    setCandsLoad(true);
+    tlGetCandidates(record.id)
+      .then((d) => setCands(Array.isArray(d) ? d : []))
+      .catch(() => setCands([]))
+      .finally(() => setCandsLoad(false));
   };
+
+  /** Ứng viên đang được chọn trong form — để hiển thị bảng lịch bận bên dưới. */
+  const pickedId = Form.useWatch('candidateStaffId', form);
+  const picked   = useMemo(() => cands.find((c) => c.staffId === pickedId) || null, [cands, pickedId]);
 
   const doConfirm = async () => {
     let vals;
@@ -238,12 +253,20 @@ export default function TLAllocationRequestsPage() {
           <>
             <Descriptions size="small" bordered column={2} style={{ marginTop: 8 }} labelStyle={{ width: 120 }}>
               <Descriptions.Item label="Dự án" span={2}>{target.projectName}</Descriptions.Item>
+              <Descriptions.Item label="Timeline dự án" span={2}>
+                {fmtRange(target.projectStartDate, target.projectEndDate)}
+              </Descriptions.Item>
               <Descriptions.Item label="Task" span={2}>{target.taskTitle || '—'}</Descriptions.Item>
+              {target.taskId && (
+                <Descriptions.Item label="Timeline task" span={2}>
+                  {fmtRange(target.taskStartDate, target.taskDueDate)}
+                </Descriptions.Item>
+              )}
               <Descriptions.Item label="PM">{target.requestedByName || '—'}</Descriptions.Item>
               <Descriptions.Item label="Số lượng">{target.quantity}</Descriptions.Item>
-              <Descriptions.Item label="Effort">{target.effortPercent}%</Descriptions.Item>
-              <Descriptions.Item label="Thời gian">
-                {target.startDate ? dayjs(target.startDate).format('DD/MM/YYYY') : '—'} → {target.endDate ? dayjs(target.endDate).format('DD/MM/YYYY') : '—'}
+              <Descriptions.Item label="Effort/người">{target.effortPercent}%</Descriptions.Item>
+              <Descriptions.Item label="Thời gian cần người">
+                {fmtRange(target.startDate, target.endDate)}
               </Descriptions.Item>
               <Descriptions.Item label="Vị trí">{target.jobPositionName || '—'}</Descriptions.Item>
               <Descriptions.Item label="Cấp bậc">{target.jobLevelName || '—'}</Descriptions.Item>
@@ -265,13 +288,24 @@ export default function TLAllocationRequestsPage() {
                 <Divider style={{ margin: '16px 0' }}>Chọn ứng viên (nhân viên STAFF trong team bạn)</Divider>
                 <Form form={form} layout="vertical">
                   <Form.Item name="candidateStaffId" label="Ứng viên"
+                    extra={`% hiển thị là công suất ĐANG BỊ CHIẾM trong khoảng ${fmtRange(target.startDate, target.endDate)}. Người đã kín lịch sẽ bị khoá.`}
                     rules={[{ required: true, message: 'Chọn ứng viên khi gửi (bỏ qua nếu báo xung đột)' }]}>
-                    <Select showSearch placeholder="Chọn nhân viên (STAFF) trong team" optionFilterProp="label"
-                      options={members.map((m) => ({
-                        value: m.staffId,
-                        label: `${m.fullName}${m.totalAllocationPercent != null ? ` · ${m.totalAllocationPercent}% đang bận` : ''}`,
+                    <Select showSearch loading={candsLoad}
+                      placeholder="Chọn nhân viên (STAFF) trong team" optionFilterProp="label"
+                      options={cands.map((c) => ({
+                        value: c.staffId,
+                        disabled: !c.available,
+                        label: `${c.fullName} · đang bận ${c.usedPercent ?? 0}%, còn ${c.remainingPercent ?? 0}%`
+                          + (c.available ? '' : ` — ${c.blockReason}`),
                       }))} />
                   </Form.Item>
+
+                  {picked && (
+                    <Card size="small" style={{ marginBottom: 16 }} title="Nhân sự này đang làm gì trong khoảng thời gian trên?">
+                      <CandidateWorkloadPanel w={picked} range={fmtRange(target.startDate, target.endDate)} />
+                    </Card>
+                  )}
+
                   <Form.Item name="note" label="Ghi chú (dùng cho cả xác nhận & báo xung đột)">
                     <TextArea rows={2} placeholder="Lý do chọn ứng viên, hoặc lý do không đáp ứng được nhân sự..." />
                   </Form.Item>

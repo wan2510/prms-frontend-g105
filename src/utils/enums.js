@@ -135,8 +135,9 @@ export const optionsOf = (map) =>
 // Đồng bộ ĐÚNG bộ giá trị của DB CHECK `chk_task_status`:
 //   PENDING | RECEIVED | REQUESTING | CHECKED | SUBMITTED | FULFILLED | CANCELLED
 // Vòng đời gắn với workflow timesheet: PENDING (PM giao, chờ staff nhận)
-//   → RECEIVED (staff đã nhận việc) → SUBMITTED (staff báo xong, chờ TL duyệt)
-//   → FULFILLED (TL duyệt = hoàn thành). REQUESTING/CHECKED cho bước rà soát,
+//   → RECEIVED (staff đã nhận việc) → SUBMITTED (staff nộp task, chờ PM duyệt)
+//   → FULFILLED (PM duyệt = hoàn thành). REQUESTING = PM trả lại kèm lý do,
+//   staff sửa rồi nộp lại. CHECKED cho bước rà soát,
 //   CANCELLED khi huỷ.
 export const TASK_STATUS = {
   PENDING:    { label: 'Chờ nhận',        color: 'default',    badge: 'default' },

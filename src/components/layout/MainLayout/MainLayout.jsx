@@ -6,7 +6,8 @@ import {
     ScheduleOutlined, FileTextOutlined,
     UserOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined,
     CalendarOutlined, BookOutlined, AuditOutlined, SolutionOutlined,
-    WarningOutlined, ClockCircleOutlined, CloudOutlined, FlagOutlined
+    WarningOutlined, ClockCircleOutlined, CloudOutlined, FlagOutlined,
+    CheckCircleOutlined
 } from '@ant-design/icons';
 import { ROLE_COLORS, ROLE_LABELS } from '../../../utils/constants';
 import useLogin from '../../../features/auth/hooks/useLogin';
@@ -48,7 +49,8 @@ const MENU_BY_ROLE = {
 
     // RM (SCR-13/17/34/35/36/43/45/03/05/39-42): đã bỏ 2 mục THỪA khỏi sidebar —
     // "Resource Inventory" (trùng Staff Work List) và "Resource Requests" (trùng Hiring
-    // Requests). Cả hai vẫn vào được từ Dashboard (Resource Pool / card Resource Requests).
+    // Requests). Hai nút tương ứng trên Dashboard đã được trỏ lại về Staff Work List
+    // (/rm/allocation-plan) và Hiring Requests (/rm/hiring-requests).
     RESOURCE_MANAGER: [
         { key: '/rm/dashboard',            icon: <DashboardOutlined />, label: 'Dashboard' },
         { key: '/rm/allocation-plan',      icon: <TeamOutlined />,      label: 'Staff Work List' },
@@ -62,9 +64,10 @@ const MENU_BY_ROLE = {
     PROJECT_MANAGER: [
         { key: '/pm/dashboard',  icon: <DashboardOutlined />, label: 'Dashboard' },
         { key: '/pm/projects',   icon: <ProjectOutlined />,   label: 'Projects của tôi' },
-        { key: '/pm/tasks',      icon: <ScheduleOutlined />,  label: 'Task Management' },
         { key: '/pm/planning',   icon: <FlagOutlined />,      label: 'Planning' },
         { key: '/pm/allocation-requests', icon: <SolutionOutlined />, label: 'Allocation Requests' },
+        { key: '/pm/tasks',      icon: <ScheduleOutlined />,  label: 'Task Management' },
+        { key: '/pm/task-approval', icon: <CheckCircleOutlined />, label: 'Duyệt task nộp về' },
         { key: '/pm/conflicts',  icon: <WarningOutlined />,   label: 'Conflict Cases' },
         { key: '/pm/reports',    icon: <FileTextOutlined />,  label: 'Reports' },
         { key: '/pm/timesheet',  icon: <ClockCircleOutlined />, label: 'Timesheet & Workload' },
@@ -75,7 +78,6 @@ const MENU_BY_ROLE = {
         { key: '/tl/team',           icon: <TeamOutlined />,      label: 'Team của tôi' },
         { key: '/tl/allocation-requests', icon: <SolutionOutlined />, label: 'Allocation Requests' },
         { key: '/tl/skill-requests', icon: <BookOutlined />,      label: 'Skill Requests' },
-        { key: '/tl/timesheets',     icon: <ClockCircleOutlined />, label: 'Duyệt Timesheet' },
         { key: '/tl/conflicts',      icon: <WarningOutlined />,   label: 'Conflict Cases' },
         { key: '/tl/reports',        icon: <FileTextOutlined />,  label: 'Reports' },
     ],

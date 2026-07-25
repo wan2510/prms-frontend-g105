@@ -50,6 +50,7 @@ import LeaveRequestsPage          from '../features/ResourceManager/pages/LeaveR
 // Project Manager
 import ProjectManagerDashboard from '../features/projectManager/pages/ProjectManagerDashboard';
 import PMTasksPage             from '../features/projectManager/pages/PMTasksPage';
+import PMTaskApprovalPage      from '../features/projectManager/pages/PMTaskApprovalPage';
 import PMProjectsPage          from '../features/projectManager/pages/PMProjectsPage';
 import PMReportsPage           from '../features/projectManager/pages/PMReportsPage';
 import PMPlanningPage          from '../features/projectManager/pages/PMPlanningPage';
@@ -58,7 +59,6 @@ import PMAllocationRequestsPage from '../features/projectManager/pages/PMAllocat
 // Team Lead
 import TeamLeadDashboard from '../features/teamLead/pages/TeamLeadDashboard';
 import SkillRequestReviewPage from '../features/teamLead/pages/SkillRequestReviewPage';
-import TimesheetApprovalPage from '../features/teamLead/pages/TimesheetApprovalPage';
 import TLReportsPage from '../features/teamLead/pages/TLReportsPage';
 import TLAllocationRequestsPage from '../features/teamLead/pages/TLAllocationRequestsPage';
 import { TeamManagement } from '../features/teamLead';
@@ -138,13 +138,14 @@ function AppRoutes() {
         <Route path="/pm/resolve-ways" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ResolveWaysPage /></RoleRoute>} />
         <Route path="/pm/reports"    element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMReportsPage /></RoleRoute>} />
         <Route path="/pm/timesheet"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><TimesheetWorkloadPage /></RoleRoute>} />
+        {/* PM duyệt task Staff nộp về — chuyển từ /tl/timesheets sang PM */}
+        <Route path="/pm/task-approval" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMTaskApprovalPage /></RoleRoute>} />
 
         {/* TEAM LEAD */}
         <Route path="/tl/dashboard"  element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamLeadDashboard /></RoleRoute>} />
         <Route path="/tl/team"       element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamManagement /></RoleRoute>} />
         <Route path="/tl/allocation-requests" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLAllocationRequestsPage /></RoleRoute>} />
         <Route path="/tl/skill-requests" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><SkillRequestReviewPage /></RoleRoute>} />
-        <Route path="/tl/timesheets" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TimesheetApprovalPage /></RoleRoute>} />
         <Route path="/tl/conflicts"  element={<RoleRoute allowedRoles={['TEAM_LEAD']}><ConflictListPage /></RoleRoute>} />
         <Route path="/tl/resolve-ways" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><ResolveWaysPage /></RoleRoute>} />
         <Route path="/tl/reports"    element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLReportsPage /></RoleRoute>} />
