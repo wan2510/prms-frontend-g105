@@ -8,6 +8,14 @@ export const getSkillRequest = (id) => axiosClient.get(`/skill-requests/${id}`);
 // UC-05 (Staff): { skillsetId, requestedLevelId?, justification, evidence? }
 export const createSkillRequest = (payload) => axiosClient.post('/skill-requests', payload);
 
+// Staff sửa yêu cầu của chính mình khi còn PENDING — body giống create.
+export const updateSkillRequest = (id, payload) =>
+  axiosClient.put(`/skill-requests/${id}`, payload);
+
+// Staff huỷ yêu cầu của chính mình khi còn PENDING.
+export const cancelSkillRequest = (id) =>
+  axiosClient.patch(`/skill-requests/${id}/cancel`);
+
 // UC-16 (HR): { decision: 'APPROVE'|'REJECT', newLevelId?, hrComment? }
 export const decideSkillRequest = (id, payload) =>
   axiosClient.patch(`/skill-requests/${id}/decision`, payload);

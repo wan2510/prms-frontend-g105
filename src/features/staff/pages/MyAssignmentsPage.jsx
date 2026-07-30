@@ -5,19 +5,27 @@ import dayjs from 'dayjs';
 import { getMyAssignments, getMySchedule } from '../services/staffSelfService';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
 
+// Backend ghi status bằng CHỮ HOA ('CONFIRMED', 'COMPLETED'...) theo chk_alloc_status,
+// nên mọi so sánh ở đây phải chuẩn hoá về chữ hoa — trước đây so khớp đúng-chữ với
+// 'Confirmed'/'Active' nên tổng % luôn ra 0 và Tag hiển thị trạng thái thô.
+const norm = (s) => (s || '').trim().toUpperCase();
+
+/** Allocation còn đang chiếm công suất của Staff. COMPLETED = đã trả % (task xong). */
+const OCCUPYING_STATUS = ['CONFIRMED', 'ACTIVE'];
+
 const STATUS_COLORS = {
-  Proposed:  'default',
-  Confirmed: 'blue',
-  Active:    'green',
-  Completed: 'purple',
-  Cancelled: 'red',
+  PROPOSED:  'default',
+  CONFIRMED: 'blue',
+  ACTIVE:    'green',
+  COMPLETED: 'purple',
+  CANCELLED: 'red',
 };
 const STATUS_LABELS = {
-  Proposed:  'Chờ xác nhận',
-  Confirmed: 'Đã xác nhận',
-  Active:    'Đang thực hiện',
-  Completed: 'Đã hoàn thành',
-  Cancelled: 'Đã hủy',
+  PROPOSED:  'Chờ xác nhận',
+  CONFIRMED: 'Đã xác nhận',
+  ACTIVE:    'Đang thực hiện',
+  COMPLETED: 'Đã hoàn thành',
+  CANCELLED: 'Đã hủy',
 };
 
 /**
@@ -53,7 +61,7 @@ function MyAssignmentsPage() {
   }, [mode, load]);
 
   const totalActiveAllocation = data
-    .filter((a) => a.status === 'Active' || a.status === 'Confirmed')
+    .filter((a) => OCCUPYING_STATUS.includes(norm(a.status)))
     .reduce((sum, a) => sum + Number(a.allocationPercent || 0), 0);
 
   const columns = [
@@ -88,7 +96,7 @@ function MyAssignmentsPage() {
     },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 140,
-      render: (s) => <Tag color={STATUS_COLORS[s] || 'default'}>{STATUS_LABELS[s] || s}</Tag>,
+      render: (s) => <Tag color={STATUS_COLORS[norm(s)] || 'default'}>{STATUS_LABELS[norm(s)] || s}</Tag>,
     },
   ];
 

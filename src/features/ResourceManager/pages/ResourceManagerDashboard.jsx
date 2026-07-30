@@ -284,4 +284,4 @@ function ResourceManagerDashboard() {
   );
 }
 
-export default ResourceManagerDashboard;
+export default ResourceManagerDashboard;  

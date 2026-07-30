@@ -28,6 +28,14 @@ export const pmGetTeamLeads = () =>
 export const pmGetCandidateWorkload = (id) =>
   axiosClient.get(`/pm/allocation-requests/${id}/candidates`);
 
+/** PUT /api/pm/allocation-requests/{id} — sửa yêu cầu khi TL chưa gửi ứng viên. */
+export const pmUpdateRequest = (id, payload) =>
+  axiosClient.put(`/pm/allocation-requests/${id}`, payload);
+// payload: { taskId?, assignedTlStaffId?, jobPositionId?, jobLevelId?, skillIds?,
+//            effortPercent, startDate, endDate, requestNote? }
+// Khác pmCreateRequest: KHÔNG có `lines`/`quantity` — mỗi lần sửa đúng 1 yêu cầu
+// (1 người), và không đổi được projectId.
+
 /** POST /api/pm/allocation-requests/{id}/cancel — huỷ yêu cầu đang mở. */
 export const pmCancelRequest = (id) =>
   axiosClient.post(`/pm/allocation-requests/${id}/cancel`);
@@ -57,6 +65,11 @@ export const tlGetCandidates = (id) =>
 export const tlConfirmRequest = (id, payload) =>
   axiosClient.post(`/tl/allocation-requests/${id}/confirm`, payload);
 // payload: { candidateStaffId, note? }
+
+/** PUT /api/tl/allocation-requests/{id}/candidate — đổi ứng viên khi PM chưa duyệt. */
+export const tlChangeCandidate = (id, payload) =>
+  axiosClient.put(`/tl/allocation-requests/${id}/candidate`, payload);
+// payload: { candidateStaffId, note? } — giống confirm, nhưng chỉ chạy khi REVIEWED.
 
 /** POST /api/tl/allocation-requests/{id}/raise-conflict — không đáp ứng được → CONFLICTED. */
 export const tlRaiseConflict = (id, payload) =>
@@ -89,3 +102,11 @@ export const canTlAct = (status) =>
 
 /** PM duyệt/từ chối được — khớp điều kiện approve()/reject() ở BE. */
 export const canPmDecide = (status) => (status || '').toUpperCase() === 'REVIEWED';
+
+/** PM sửa được yêu cầu — khớp điều kiện update() ở BE (TL chưa gửi ứng viên). */
+export const canPmEdit = (status) =>
+  ['SUBMITTED', 'PENDING'].includes((status || '').toUpperCase());
+
+/** TL đổi được ứng viên — khớp điều kiện changeCandidate() ở BE. */
+export const canTlChangeCandidate = (status) =>
+  (status || '').toUpperCase() === 'REVIEWED';

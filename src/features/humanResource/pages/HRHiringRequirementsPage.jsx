@@ -9,7 +9,9 @@ import {
 const { Option } = Select;
 
 // SCR-26: "status update only to [HR] on APPROVED rows" — HR theo dõi tiến độ tuyển dụng
-// sau khi Director đã duyệt (Approved -> InProgress -> Fulfilled, hoặc Cancelled).
+// sau khi Director đã duyệt: APPROVED -> FULFILLED, hoặc APPROVED -> CANCELLED.
+// Bỏ trạng thái trung gian "Đang tuyển" (INPROGRESS) vì không nằm trong CHECK
+// constraint chk_hrq_status của bảng hiring_request — chọn nó sẽ lỗi SQL Server 547.
 // FT-17: HR xem toàn bộ danh sách yêu cầu tuyển dụng.
 function HRHiringRequirementsPage() {
   const [items, setItems] = useState([]);
@@ -61,7 +63,7 @@ function HRHiringRequirementsPage() {
     { title: 'Ngày gửi', dataIndex: 'createdAt', key: 'createdAt', render: (v) => dayjs(v).format('DD/MM/YYYY') },
     {
       title: 'Thao tác', key: 'action',
-      render: (_, r) => (r.status === 'APPROVED' || r.status === 'INPROGRESS')
+      render: (_, r) => r.status === 'APPROVED'
         ? <Button size="small" type="primary" onClick={() => setTarget(r)}>Cập nhật tiến độ</Button>
         : null,
     },
@@ -86,7 +88,6 @@ function HRHiringRequirementsPage() {
             <p><b>{target.jobPositionName || 'Vị trí chưa xác định'}</b> — SL: {target.quantity}</p>
             <Form.Item name="status" label="Trạng thái mới" rules={[{ required: true, message: 'Chọn trạng thái' }]}>
               <Select placeholder="Chọn trạng thái">
-                <Option value="INPROGRESS">Đang tuyển</Option>
                 <Option value="FULFILLED">Đã tuyển đủ</Option>
                 <Option value="CANCELLED">Hủy yêu cầu</Option>
               </Select>

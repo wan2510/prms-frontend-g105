@@ -1,21 +1,21 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  Table, Button, Tag, Space, Modal, Form, Input,
+  Table, Button, Tag, Space, Modal, Input,
   Select, Popconfirm, message, Badge, Tooltip,
-  Card, Row, Col, Statistic, Divider, DatePicker,
+  Card, Row, Col, Statistic, DatePicker,
 } from 'antd';
 import {
   PlusOutlined, EditOutlined, StopOutlined,
   CheckCircleOutlined, UserOutlined, SearchOutlined,
-  TeamOutlined, FileExcelOutlined, DownloadOutlined, InfoCircleOutlined,
+  TeamOutlined, FileExcelOutlined, DownloadOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import ImportExcelModal from '../components/ImportExcelModal';
-import { VALID_SYSTEM_ROLES, VALID_CONTRACT_TYPES } from '../../../utils/constants';
+import { VALID_SYSTEM_ROLES } from '../../../utils/constants';
 import {
-  getStaffList, getTeamOptions, createStaff, updateStaff, toggleStaffStatus,
-  toDbContractType, toFeContractType, exportNewStaff, saveBlob,
-  getJobLevels, getJobPositions, getSkillsets,
+  getStaffList, toggleStaffStatus,
+  toFeContractType, exportNewStaff, saveBlob,
 } from '../services/hrStaffService';
 
 const { Option } = Select;
@@ -59,34 +59,23 @@ function fromDto(dto) {
 }
 
 function HREmployeesPage() {
+  const navigate = useNavigate();
+
   const [employees,   setEmployees]   = useState([]);
-  const [teamOptions, setTeamOptions] = useState([]);
-  const [jobLevels,    setJobLevels]    = useState([]);
-  const [jobPositions, setJobPositions] = useState([]);
-  const [skillsets,    setSkillsets]    = useState([]);
   const [loading,     setLoading]     = useState(false);
   const [search,      setSearch]      = useState('');
   const [filterRole,  setFilterRole]  = useState('all');
   const [filterStatus,setFilterStatus]= useState('all');
-  const [modalOpen,   setModalOpen]   = useState(false);
-  const [modalMode,   setModalMode]   = useState('add'); // 'add' | 'edit'
-  const [selected,    setSelected]    = useState(null);
   const [importOpen,  setImportOpen]  = useState(false);
-  const [saving,      setSaving]      = useState(false);
-  const [form]                        = Form.useForm();
 
   // ── Load dữ liệu thật từ Backend ─────────────────────────────
+  // Trang này chỉ còn lo DANH SÁCH; các dictionary (team/level/vị trí/kỹ năng) đã
+  // chuyển sang StaffFormPage vì chỉ form nhập liệu mới cần tới.
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [staffRes, teamRes, levelRes, positionRes, skillRes] = await Promise.allSettled([
-        getStaffList(), getTeamOptions(), getJobLevels(), getJobPositions(), getSkillsets(),
-      ]);
-      setEmployees(staffRes.value?.map(fromDto) || []);
-      setTeamOptions(teamRes.value || []);
-      setJobLevels(levelRes.value?.filter((l) => l.active !== false) || []);
-      setJobPositions(positionRes.value?.filter((p) => p.active !== false) || []);
-      setSkillsets(skillRes.value?.filter((s) => s.active !== false) || []);
+      const staffRes = await getStaffList();
+      setEmployees((staffRes || []).map(fromDto));
     } catch (err) {
       message.error(err?.response?.data?.message || 'Không tải được danh sách nhân viên.');
     } finally {
@@ -112,81 +101,10 @@ function HREmployeesPage() {
   const activeCount   = employees.filter((e) => e.status === 'active').length;
   const inactiveCount = employees.filter((e) => e.status === 'inactive').length;
 
-  // ── Handlers: Add / Edit ────────────────────────────────────────
-  const openAdd = () => {
-    setModalMode('add');
-    setSelected(null);
-    form.resetFields();
-    setModalOpen(true);
-  };
-
-  const openEdit = (record) => {
-    setModalMode('edit');
-    setSelected(record);
-    form.setFieldsValue({
-      ...record,
-      startDate: record.startDate ? dayjs(record.startDate, DATE_FORMAT) : null,
-      endDate:   record.endDate   ? dayjs(record.endDate, DATE_FORMAT)   : null,
-    });
-    setModalOpen(true);
-  };
-
-  const handleSave = () => {
-    form.validateFields().then(async (values) => {
-      const payload = {
-        // UC-01 BR-01: Employee Code bắt buộc & duy nhất (Backend kiểm tra trùng)
-        employeeCode: values.employeeCode,
-        fullName: values.fullName,
-        email: values.email,
-        phone: values.phone || null,
-        systemRole: values.systemRole,
-        contractType: toDbContractType(values.contractType),
-        teamId: values.teamId || null,
-        startDate: values.startDate ? values.startDate.format(API_DATE_FORMAT) : null,
-        endDate:   values.endDate   ? values.endDate.format(API_DATE_FORMAT)   : null,
-        // UC-01 BR-02: bắt buộc 1 JobLevel + 1 JobPosition + >=1 Skillset
-        jobLevelId: values.jobLevelId,
-        jobPositionId: values.jobPositionId,
-        department: values.department || null,
-        skillIds: values.skillIds || [],
-      };
-
-      setSaving(true);
-      try {
-        if (modalMode === 'add') {
-          const created = await createStaff({ ...payload, username: values.username });
-          // Backend trả mật khẩu tạm DUY NHẤT MỘT LẦN trong response tạo mới
-          Modal.success({
-            title: `Đã tạo nhân viên "${payload.fullName}"`,
-            content: (
-              <div>
-                <p>Tài khoản: <b style={{ fontFamily: 'monospace' }}>{values.username}</b></p>
-                <p>
-                  Mật khẩu tạm thời:{' '}
-                  <b style={{ fontFamily: 'monospace', fontSize: 16 }}>
-                    {created?.temporaryPassword || '(không nhận được — dùng chức năng reset mật khẩu)'}
-                  </b>
-                </p>
-                <p style={{ color: '#888', fontSize: 12 }}>
-                  Mật khẩu chỉ hiển thị một lần — hãy bàn giao cho nhân viên qua kênh nội bộ ngay.
-                </p>
-              </div>
-            ),
-          });
-        } else {
-          await updateStaff(selected.id, payload);
-          message.success('Cập nhật thông tin nhân viên thành công!');
-        }
-        setModalOpen(false);
-        form.resetFields();
-        loadData();
-      } catch (err) {
-        message.error(err?.response?.data?.message || 'Có lỗi xảy ra, vui lòng thử lại.');
-      } finally {
-        setSaving(false);
-      }
-    });
-  };
+  // Form Thêm / Sửa đã tách thành TRANG RIÊNG (StaffFormPage) — 14 trường không
+  // còn nhồi trong pop-up phải cuộn. Ở đây chỉ điều hướng.
+  const openAdd = () => navigate('/hr/employees/new');
+  const openEdit = (record) => navigate(`/hr/employees/${record.id}/edit`);
 
   const handleToggleStatus = async (record) => {
     try {
@@ -373,130 +291,6 @@ function HREmployeesPage() {
           rowClassName={(r) => r.status === 'inactive' ? 'row-inactive' : ''}
         />
       </Card>
-
-      {/* Modal Thêm / Sửa */}
-      <Modal
-        title={modalMode === 'add' ? 'Thêm nhân viên mới' : 'Chỉnh sửa nhân viên'}
-        open={modalOpen}
-        onOk={handleSave}
-        confirmLoading={saving}
-        onCancel={() => { setModalOpen(false); form.resetFields(); }}
-        okText={modalMode === 'add' ? 'Tạo nhân viên' : 'Lưu thay đổi'}
-        cancelText="Hủy"
-        width={640}
-        destroyOnClose
-      >
-        <Divider style={{ margin: '12px 0' }} />
-        <Form form={form} layout="vertical" style={{ marginTop: 8 }}>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item
-                name="employeeCode" label="Mã nhân viên"
-                rules={[{ required: true, message: 'Vui lòng nhập mã nhân viên' }, { max: 20, message: 'Tối đa 20 ký tự' }]}
-              >
-                <Input placeholder="EMP-001" />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="phone" label="Số điện thoại" rules={[{ max: 20, message: 'Tối đa 20 ký tự' }]}>
-                <Input placeholder="0900000000" />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="fullName" label="Họ và tên" rules={[{ required: true, message: 'Vui lòng nhập họ tên' }]}>
-                <Input placeholder="Nguyen Van A" />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="email" label="Email" rules={[{ required: true, message: 'Vui lòng nhập email' }, { type: 'email', message: 'Email không hợp lệ' }]}>
-                <Input placeholder="email@prms.com" />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="username" label="Username" rules={[{ required: true, message: 'Vui lòng nhập username' }]}>
-                <Input placeholder="username" disabled={modalMode === 'edit'} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="systemRole" label="Vai trò hệ thống" rules={[{ required: true, message: 'Vui lòng chọn vai trò' }]}>
-                <Select placeholder="Chọn vai trò">
-                  {VALID_SYSTEM_ROLES.map((r) => (
-                    <Option key={r} value={r}><Tag color={ROLE_COLORS[r]}>{r.replace('_', ' ')}</Tag></Option>
-                  ))}
-                </Select>
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="jobPositionId" label="Vị trí công việc" rules={[{ required: true, message: 'Vui lòng chọn vị trí công việc' }]}>
-                <Select placeholder="Chọn vị trí công việc" showSearch optionFilterProp="children">
-                  {jobPositions.map((p) => <Option key={p.id} value={p.id}>{p.name}</Option>)}
-                </Select>
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="teamId" label="Team">
-                <Select placeholder="Chọn team" allowClear>
-                  {teamOptions.map((t) => <Option key={t.id} value={t.id}>{t.name}</Option>)}
-                </Select>
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="jobLevelId" label="Level" rules={[{ required: true, message: 'Vui lòng chọn level' }]}>
-                <Select placeholder="Chọn level">
-                  {jobLevels.map((l) => <Option key={l.id} value={l.id}>{l.name}</Option>)}
-                </Select>
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="contractType" label="Loại hợp đồng" rules={[{ required: true, message: 'Vui lòng chọn loại hợp đồng' }]}>
-                <Select placeholder="Chọn loại hợp đồng">
-                  {VALID_CONTRACT_TYPES.map((c) => <Option key={c} value={c}>{c}</Option>)}
-                </Select>
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="department" label="Bộ phận">
-                <Input placeholder="Vd: Engineering, QA..." />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="skillIds" label="Kỹ năng" rules={[{ required: true, message: 'Chọn ít nhất một kỹ năng' }]}>
-                <Select mode="multiple" placeholder="Chọn kỹ năng" showSearch optionFilterProp="children">
-                  {skillsets.map((s) => <Option key={s.id} value={s.id}>{s.name}</Option>)}
-                </Select>
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="startDate" label="Ngày bắt đầu" rules={[{ required: true, message: 'Vui lòng chọn ngày bắt đầu' }]}>
-                <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="endDate" label="Ngày kết thúc (nếu có)">
-                <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-          </Row>
-          {modalMode === 'add' && (
-            <p style={{ color: '#888', fontSize: 13, marginTop: -8 }}>
-              <InfoCircleOutlined style={{ marginRight: 4 }} />
-              Hệ thống sẽ tự sinh một mật khẩu tạm thời ngẫu nhiên cho tài khoản mới và hiển thị DUY NHẤT MỘT LẦN sau khi tạo — hãy bàn giao cho nhân viên qua kênh nội bộ ngay.
-            </p>
-          )}
-        </Form>
-      </Modal>
 
       {/* Modal Import Excel — toàn bộ parse/validate ở Backend (UC-14) */}
       <ImportExcelModal

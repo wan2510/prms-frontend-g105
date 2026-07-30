@@ -56,6 +56,12 @@ export const createEscalationCase = (conflictCaseId, payload) =>
   axiosClient.post(`/escalations`, { conflictCaseId, ...payload });
 // payload: { recommendedOption, finalAnalysis }
 
+/** RM sửa phân tích / phương án đề xuất khi Director CHƯA quyết. */
+export const updateEscalationCase = (escalationId, conflictCaseId, payload) =>
+  axiosClient.put(`/escalations/${escalationId}`, { conflictCaseId, ...payload });
+// payload: { recommendedOption, finalAnalysis }
+// conflictCaseId phải trùng conflict gốc — BE báo lỗi nếu đổi.
+
 /** Director lists escalation cases */
 export const getEscalationCases = (params = {}) =>
   axiosClient.get('/escalations', { params });

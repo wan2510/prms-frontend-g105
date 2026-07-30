@@ -1,14 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Card, Table, Tag, Button, Modal, Form, Select, Input,
-  message, Descriptions, Radio,
+  message, Descriptions, Radio, Space, Popconfirm,
 } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
 import { getSkillsets, getJobLevels } from '../../humanResource/services/hrStaffService';
 import {
-  listSkillRequests, createSkillRequest,
+  listSkillRequests, createSkillRequest, updateSkillRequest, cancelSkillRequest,
   listEvaluationSchedules, respondEvaluationSchedule,
   SKILL_REQUEST_STATUS_LABEL, SCHEDULE_STATUS_LABEL,
 } from '../../shared/services/skillRequestService';
@@ -25,6 +25,7 @@ function MySkillRequestsPage() {
   const [jobLevels, setJobLevels] = useState([]);
   const [loading, setLoading] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null); // null = đang tạo mới
   const [respondTarget, setRespondTarget] = useState(null); // EvaluationScheduleDto
   const [form] = Form.useForm();
   const [respondForm] = Form.useForm();
@@ -53,18 +54,57 @@ function MySkillRequestsPage() {
   const scheduleOf = (requestId) =>
     schedules.find((s) => s.skillRequestId === requestId);
 
-  const handleCreate = () => {
+  const closeForm = () => {
+    setCreateOpen(false);
+    setEditingId(null);
+    form.resetFields();
+  };
+
+  const openCreate = () => {
+    setEditingId(null);
+    form.resetFields();
+    setCreateOpen(true);
+  };
+
+  // Chỉ mở được với yêu cầu còn PENDING — Backend chặn lại lần nữa.
+  const openEdit = (r) => {
+    setEditingId(r.id);
+    form.setFieldsValue({
+      skillsetId: r.skillsetId,
+      requestedLevelId: r.requestedLevelId,
+      justification: r.justification,
+      evidence: r.evidence,
+    });
+    setCreateOpen(true);
+  };
+
+  const handleSubmit = () => {
     form.validateFields().then(async (values) => {
       try {
-        await createSkillRequest(values);
-        message.success('Đã gửi yêu cầu cập nhật kỹ năng.');
-        setCreateOpen(false);
-        form.resetFields();
+        if (editingId) {
+          await updateSkillRequest(editingId, values);
+          message.success('Đã cập nhật yêu cầu.');
+        } else {
+          await createSkillRequest(values);
+          message.success('Đã gửi yêu cầu cập nhật kỹ năng.');
+        }
+        closeForm();
         load();
       } catch (err) {
-        message.error(err?.response?.data?.message || 'Không gửi được yêu cầu.');
+        message.error(err?.response?.data?.message
+          || (editingId ? 'Không cập nhật được yêu cầu.' : 'Không gửi được yêu cầu.'));
       }
     });
+  };
+
+  const handleCancelRequest = async (id) => {
+    try {
+      await cancelSkillRequest(id);
+      message.success('Đã huỷ yêu cầu.');
+      load();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Không huỷ được yêu cầu.');
+    }
   };
 
   const handleRespond = () => {
@@ -108,12 +148,34 @@ function MySkillRequestsPage() {
     },
     { title: 'Ngày gửi', dataIndex: 'createdAt', key: 'createdAt', render: (v) => dayjs(v).format('DD/MM/YYYY') },
     {
-      title: 'Thao tác', key: 'action',
+      title: 'Thao tác', key: 'action', width: 240,
       render: (_, r) => {
         const s = scheduleOf(r.id);
-        return s && s.status === 'PENDING'
-          ? <Button size="small" type="primary" onClick={() => setRespondTarget(s)}>Phản hồi lịch</Button>
-          : null;
+        // Sửa/huỷ chỉ khi chưa ai lên lịch đánh giá — cùng điều kiện Backend áp.
+        const editable = r.status === 'PENDING';
+        return (
+          <Space size={4} wrap>
+            {s && s.status === 'PENDING' && (
+              <Button size="small" type="primary" onClick={() => setRespondTarget(s)}>
+                Phản hồi lịch
+              </Button>
+            )}
+            {editable && (
+              <Button size="small" onClick={() => openEdit(r)}>Sửa</Button>
+            )}
+            {editable && (
+              <Popconfirm
+                title="Huỷ yêu cầu này?"
+                description="Yêu cầu đã huỷ không khôi phục lại được."
+                okText="Huỷ yêu cầu"
+                cancelText="Không"
+                onConfirm={() => handleCancelRequest(r.id)}
+              >
+                <Button size="small" danger>Huỷ</Button>
+              </Popconfirm>
+            )}
+          </Space>
+        );
       },
     },
   ];
@@ -123,17 +185,20 @@ function MySkillRequestsPage() {
       <DashboardHeader role="STAFF" description="Yêu cầu cập nhật kỹ năng" />
       <Card
         title="Yêu cầu cập nhật kỹ năng của tôi"
-        extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>Gửi yêu cầu mới</Button>}
+        extra={<Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Gửi yêu cầu mới</Button>}
       >
         <Table rowKey="id" dataSource={items} columns={columns} loading={loading} />
       </Card>
 
       <Modal
-        title="Gửi yêu cầu cập nhật kỹ năng"
+        title={editingId ? 'Sửa yêu cầu cập nhật kỹ năng' : 'Gửi yêu cầu cập nhật kỹ năng'}
         open={createOpen}
-        onOk={handleCreate}
-        onCancel={() => { setCreateOpen(false); form.resetFields(); }}
-        okText="Gửi yêu cầu"
+        onOk={handleSubmit}
+        onCancel={closeForm}
+        okText={editingId ? 'Lưu thay đổi' : 'Gửi yêu cầu'}
+        // forceRender: Form phải mount sẵn thì openEdit() mới setFieldsValue được
+        // (mặc định Modal chỉ render nội dung ở lần mở đầu tiên).
+        forceRender
       >
         <Form form={form} layout="vertical">
           <Form.Item name="skillsetId" label="Kỹ năng" rules={[{ required: true, message: 'Chọn kỹ năng' }]}>

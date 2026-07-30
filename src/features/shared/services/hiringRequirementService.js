@@ -14,7 +14,9 @@ export const createHiringRequirement = (payload) => axiosClient.post('/hiring-re
 export const decideHiringRequirement = (id, payload) =>
   axiosClient.patch(`/hiring-requirements/${id}/decision`, payload);
 
-// FT-17/SCR-25 (HR, chỉ khi APPROVED/INPROGRESS): { status: 'INPROGRESS'|'FULFILLED'|'CANCELLED' }
+// FT-17/SCR-25 (HR, chỉ khi status = APPROVED): { status: 'FULFILLED'|'CANCELLED' }
+// 'INPROGRESS' đã bị bỏ: giá trị này không nằm trong CHECK constraint chk_hrq_status
+// của bảng hiring_request nên ghi xuống DB sẽ lỗi SQL Server 547.
 export const updateHiringRequirementHrStatus = (id, payload) =>
   axiosClient.patch(`/hiring-requirements/${id}/hr-status`, payload);
 
@@ -22,12 +24,12 @@ export const updateHiringRequirementHrStatus = (id, payload) =>
 export const cancelHiringRequirement = (id) =>
   axiosClient.post(`/resource-requests/${id}/recall`);
 
-// Backend trả status CHỮ HOA: PENDING | APPROVED | REJECTED | INPROGRESS | FULFILLED | CANCELLED
+// Backend trả status CHỮ HOA, đúng bằng chk_hrq_status:
+// PENDING | APPROVED | REJECTED | CANCELLED | FULFILLED
 export const HIRING_STATUS_LABEL = {
   PENDING:    { text: 'Chờ Director duyệt', color: 'default' },
   APPROVED:   { text: 'Đã duyệt', color: 'blue' },
   REJECTED:   { text: 'Từ chối', color: 'error' },
-  INPROGRESS: { text: 'Đang tuyển', color: 'processing' },
   FULFILLED:  { text: 'Đã tuyển đủ', color: 'success' },
   CANCELLED:  { text: 'Đã hủy', color: 'default' },
 };

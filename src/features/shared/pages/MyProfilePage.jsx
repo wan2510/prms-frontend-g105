@@ -99,12 +99,9 @@ function MyProfilePage() {
   };
 
   const handleChangePassword = () => {
+    // Khớp mật khẩu đã được validate ngay trên Form.Item "confirmPassword",
+    // nên tới đây values chắc chắn hợp lệ.
     pwdForm.validateFields().then(async (values) => {
-      if (values.newPassword !== values.confirmPassword) {
-        message.error('Mật khẩu xác nhận không khớp.');
-        return;
-      }
-
       setSaving(true);
 
       try {
@@ -344,6 +341,7 @@ function MyProfilePage() {
           <Form.Item
             name="email"
             label="Email"
+            normalize={(v) => (v ?? '').trim()}
             rules={[
               {
                 required: true,
@@ -353,11 +351,16 @@ function MyProfilePage() {
                 type: 'email',
                 message: 'Email không hợp lệ',
               },
+              {
+                max: 254,
+                message: 'Email tối đa 254 ký tự',
+              },
             ]}
           >
             <Input
               prefix={<MailOutlined />}
               placeholder="email@prms.com"
+              maxLength={254}
             />
           </Form.Item>
         </Form>
@@ -399,13 +402,32 @@ function MyProfilePage() {
           <Form.Item
             name="newPassword"
             label="Mật khẩu mới"
+            dependencies={['currentPassword']}
             rules={[
               {
                 required: true,
+                message: 'Vui lòng nhập mật khẩu mới',
+              },
+              {
                 min: 6,
                 message:
                   'Mật khẩu mới tối thiểu 6 ký tự',
               },
+              // Trùng mật khẩu cũ thì đổi mật khẩu không có tác dụng gì —
+              // Backend cũng chặn, đây là lớp chặn sớm cho người dùng.
+              ({ getFieldValue }) => ({
+                validator(_, value) {
+                  if (!value || value !== getFieldValue('currentPassword')) {
+                    return Promise.resolve();
+                  }
+
+                  return Promise.reject(
+                    new Error(
+                      'Mật khẩu mới phải khác mật khẩu hiện tại'
+                    )
+                  );
+                },
+              }),
             ]}
           >
             <Input.Password
@@ -416,12 +438,24 @@ function MyProfilePage() {
           <Form.Item
             name="confirmPassword"
             label="Xác nhận mật khẩu mới"
+            dependencies={['newPassword']}
             rules={[
               {
                 required: true,
                 message:
                   'Vui lòng xác nhận mật khẩu mới',
               },
+              ({ getFieldValue }) => ({
+                validator(_, value) {
+                  if (!value || value === getFieldValue('newPassword')) {
+                    return Promise.resolve();
+                  }
+
+                  return Promise.reject(
+                    new Error('Mật khẩu xác nhận không khớp')
+                  );
+                },
+              }),
             ]}
           >
             <Input.Password

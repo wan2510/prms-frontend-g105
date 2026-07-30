@@ -5,12 +5,12 @@ import {
 } from 'antd';
 import {
   SolutionOutlined, ReloadOutlined, CheckCircleOutlined,
-  WarningOutlined, EyeOutlined, SearchOutlined,
+  WarningOutlined, EyeOutlined, SearchOutlined, SwapOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
-  tlListRequests, tlConfirmRequest, tlRaiseConflict, tlGetCandidates,
-  AR_STATUS, canTlAct as canAct,
+  tlListRequests, tlConfirmRequest, tlChangeCandidate, tlRaiseConflict, tlGetCandidates,
+  AR_STATUS, canTlAct as canAct, canTlChangeCandidate,
 } from '../../shared/services/allocationRequestService';
 import CandidateWorkloadPanel from '../../shared/components/CandidateWorkloadPanel';
 
@@ -66,7 +66,9 @@ export default function TLAllocationRequestsPage() {
     form.resetFields();
     setCands([]);
     setOpen(true);
-    if (!canAct(record.status)) return;
+    // Cần danh sách ứng viên ở cả 2 chế độ: gửi lần đầu (SUBMITTED/PENDING) và
+    // đổi lại ứng viên khi PM chưa duyệt (REVIEWED).
+    if (!canAct(record.status) && !canTlChangeCandidate(record.status)) return;
     // Tải công việc chỉ có nghĩa trong khoảng thời gian của CHÍNH yêu cầu này,
     // nên phải gọi theo id yêu cầu chứ không dùng danh sách team chung.
     setCandsLoad(true);
@@ -76,9 +78,47 @@ export default function TLAllocationRequestsPage() {
       .finally(() => setCandsLoad(false));
   };
 
+  // Đổ sẵn ứng viên đã gửi khi mở ở chế độ "đổi ứng viên". Phải làm trong effect
+  // (chạy SAU render) vì lúc openDetail chạy thì Form bên trong Modal chưa mount.
+  useEffect(() => {
+    if (!open || !target || !canTlChangeCandidate(target.status)) return;
+    form.setFieldsValue({
+      candidateStaffId: target.requestedStaffId ?? undefined,
+      note: target.reviewNote ?? undefined,
+    });
+  }, [open, target, form]);
+
   /** Ứng viên đang được chọn trong form — để hiển thị bảng lịch bận bên dưới. */
   const pickedId = Form.useWatch('candidateStaffId', form);
   const picked   = useMemo(() => cands.find((c) => c.staffId === pickedId) || null, [cands, pickedId]);
+
+  /**
+   * Ứng viên vượt 100% vẫn gửi được, nhưng phải xác nhận có ý thức: gửi xong sẽ
+   * sinh xung đột phân bổ cho RM/Director xử lý.
+   */
+  const confirmIfOverCapacity = (candidateId, onOk) => {
+    const c = cands.find((x) => x.staffId === candidateId);
+    if (!c || c.available || c.hardBlocked) {
+      onOk();
+      return;
+    }
+    Modal.confirm({
+      title: 'Nhân sự này đã vượt công suất',
+      okText: 'Vẫn gửi và chấp nhận xung đột',
+      cancelText: 'Chọn người khác',
+      okButtonProps: { danger: true },
+      content: (
+        <div>
+          <Paragraph style={{ marginBottom: 8 }}>{c.blockReason}</Paragraph>
+          <Text type="secondary">
+            Gửi tiếp vẫn được, nhưng khi PM duyệt hệ thống sẽ tạo một xung đột
+            over-allocation để RM/Director xử lý.
+          </Text>
+        </div>
+      ),
+      onOk,
+    });
+  };
 
   const doConfirm = async () => {
     let vals;
@@ -87,10 +127,14 @@ export default function TLAllocationRequestsPage() {
     } catch {
       return; // thiếu ứng viên
     }
+    confirmIfOverCapacity(vals.candidateStaffId, () => sendCandidate(vals.candidateStaffId));
+  };
+
+  const sendCandidate = async (candidateStaffId) => {
     setActing(true);
     try {
       await tlConfirmRequest(target.id, {
-        candidateStaffId: vals.candidateStaffId,
+        candidateStaffId,
         note: form.getFieldValue('note') ?? null,
       });
       message.success('Đã gửi ứng viên cho PM duyệt.');
@@ -99,6 +143,34 @@ export default function TLAllocationRequestsPage() {
     } catch (err) {
       // Lỗi xung đột (trùng nhân sự trong dự án / vượt 100% công suất) hiện đầy đủ.
       Modal.error({ title: 'Không gửi được ứng viên này', content: errMsg(err, 'Xác nhận thất bại.') });
+    } finally {
+      setActing(false);
+    }
+  };
+
+  /** Đổi ứng viên khi PM chưa duyệt — giữ nguyên trạng thái REVIEWED. */
+  const doChangeCandidate = async () => {
+    let vals;
+    try {
+      vals = await form.validateFields(['candidateStaffId']);
+    } catch {
+      return;
+    }
+    confirmIfOverCapacity(vals.candidateStaffId, () => swapCandidate(vals.candidateStaffId));
+  };
+
+  const swapCandidate = async (candidateStaffId) => {
+    setActing(true);
+    try {
+      await tlChangeCandidate(target.id, {
+        candidateStaffId,
+        note: form.getFieldValue('note') ?? null,
+      });
+      message.success('Đã đổi ứng viên, yêu cầu vẫn đang chờ PM duyệt.');
+      setOpen(false);
+      fetchList();
+    } catch (err) {
+      Modal.error({ title: 'Không đổi được ứng viên', content: errMsg(err, 'Đổi ứng viên thất bại.') });
     } finally {
       setActing(false);
     }
@@ -176,6 +248,8 @@ export default function TLAllocationRequestsPage() {
   ];
 
   const open_ = target && canAct(target.status);
+  /** Chế độ đổi ứng viên: TL đã gửi, PM chưa duyệt cũng chưa từ chối. */
+  const changeMode = target && canTlChangeCandidate(target.status);
 
   return (
     <div>
@@ -244,6 +318,12 @@ export default function TLAllocationRequestsPage() {
             <Button key="confirm" type="primary" icon={<CheckCircleOutlined />} loading={acting} onClick={doConfirm}>
               Gửi nhân sự cho PM
             </Button>,
+          ] : changeMode ? [
+            <Button key="close" onClick={() => setOpen(false)}>Đóng</Button>,
+            <Button key="change" type="primary" icon={<SwapOutlined />} loading={acting}
+              onClick={doChangeCandidate}>
+              Đổi ứng viên
+            </Button>,
           ] : (
             <Button key="close" onClick={() => setOpen(false)}>Đóng</Button>
           )
@@ -279,24 +359,37 @@ export default function TLAllocationRequestsPage() {
               </Descriptions.Item>
             </Descriptions>
 
-            {open_ ? (
+            {(open_ || changeMode) ? (
               <>
                 {(target.reviewNote || '').startsWith('PM từ chối') && (
                   <Alert type="warning" showIcon style={{ marginTop: 12 }}
                     message="PM đã từ chối ứng viên trước đó" description={target.reviewNote} />
                 )}
-                <Divider style={{ margin: '16px 0' }}>Chọn ứng viên (nhân viên STAFF trong team bạn)</Divider>
+                {changeMode && (
+                  <Alert type="info" showIcon style={{ marginTop: 12 }}
+                    message={`Đang chờ PM duyệt ${target.requestedStaffName || 'ứng viên đã gửi'}`}
+                    description="Bạn vẫn đổi được sang người khác cho tới khi PM bấm duyệt hoặc từ chối." />
+                )}
+                <Divider style={{ margin: '16px 0' }}>
+                  {changeMode
+                    ? 'Đổi sang ứng viên khác (nhân viên STAFF trong team bạn)'
+                    : 'Chọn ứng viên (nhân viên STAFF trong team bạn)'}
+                </Divider>
                 <Form form={form} layout="vertical">
                   <Form.Item name="candidateStaffId" label="Ứng viên"
-                    extra={`% hiển thị là công suất ĐANG BỊ CHIẾM trong khoảng ${fmtRange(target.startDate, target.endDate)}. Người đã kín lịch sẽ bị khoá.`}
+                    extra={`% hiển thị là công suất ĐANG BỊ CHIẾM trong khoảng ${fmtRange(target.startDate, target.endDate)}. Người vượt 100% hiện màu đỏ — vẫn chọn được nhưng sẽ tạo xung đột phân bổ.`}
                     rules={[{ required: true, message: 'Chọn ứng viên khi gửi (bỏ qua nếu báo xung đột)' }]}>
                     <Select showSearch loading={candsLoad}
                       placeholder="Chọn nhân viên (STAFF) trong team" optionFilterProp="label"
                       options={cands.map((c) => ({
                         value: c.staffId,
-                        disabled: !c.available,
+                        // Chỉ khoá khi CHẶN CỨNG (trùng phân bổ trong cùng dự án).
+                        // Vượt công suất chỉ tô đỏ, TL vẫn chọn được.
+                        disabled: c.hardBlocked,
                         label: `${c.fullName} · đang bận ${c.usedPercent ?? 0}%, còn ${c.remainingPercent ?? 0}%`
                           + (c.available ? '' : ` — ${c.blockReason}`),
+                        style: (!c.available && !c.hardBlocked)
+                          ? { color: '#cf1322', fontWeight: 500 } : undefined,
                       }))} />
                   </Form.Item>
 
@@ -306,12 +399,18 @@ export default function TLAllocationRequestsPage() {
                     </Card>
                   )}
 
-                  <Form.Item name="note" label="Ghi chú (dùng cho cả xác nhận & báo xung đột)">
+                  <Form.Item
+                    name="note"
+                    label={changeMode
+                      ? 'Ghi chú (lý do đổi ứng viên)'
+                      : 'Ghi chú (dùng cho cả xác nhận & báo xung đột)'}>
                     <TextArea rows={2} placeholder="Lý do chọn ứng viên, hoặc lý do không đáp ứng được nhân sự..." />
                   </Form.Item>
                 </Form>
-                <Alert type="info" showIcon
-                  message="Gửi nhân sự → đặt yêu cầu REVIEWED (chờ PM duyệt); chưa tạo phân bổ. PM duyệt mới thành ALLOCATED. Báo xung đột → đặt yêu cầu CONFLICTED để RM/Director xử lý." />
+                {!changeMode && (
+                  <Alert type="info" showIcon
+                    message="Gửi nhân sự → đặt yêu cầu REVIEWED (chờ PM duyệt); chưa tạo phân bổ. PM duyệt mới thành ALLOCATED. Báo xung đột → đặt yêu cầu CONFLICTED để RM/Director xử lý." />
+                )}
               </>
             ) : (
               <>

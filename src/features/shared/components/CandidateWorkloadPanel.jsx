@@ -61,11 +61,20 @@ export default function CandidateWorkloadPanel({ w, range }) {
         </Text>
       </Space>
 
-      {w.available
-        ? <Alert type="success" showIcon style={{ marginBottom: 12 }}
-            message="Nhân sự này còn đủ công suất trong khoảng thời gian yêu cầu." />
-        : <Alert type="error" showIcon style={{ marginBottom: 12 }}
-            message="Không chọn được nhân sự này" description={w.blockReason} />}
+      {/* 3 mức: đủ công suất · vượt công suất (VẪN chọn được) · chặn cứng. */}
+      {w.available && (
+        <Alert type="success" showIcon style={{ marginBottom: 12 }}
+          message="Nhân sự này còn đủ công suất trong khoảng thời gian yêu cầu." />
+      )}
+      {!w.available && w.hardBlocked && (
+        <Alert type="error" showIcon style={{ marginBottom: 12 }}
+          message="Không chọn được nhân sự này" description={w.blockReason} />
+      )}
+      {!w.available && !w.hardBlocked && (
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+          message="Vượt công suất — vẫn chọn được, nhưng sẽ tạo xung đột"
+          description={w.blockReason} />
+      )}
 
       <Table
         rowKey={(r, i) => `${r.kind}-${r.projectId}-${i}`}

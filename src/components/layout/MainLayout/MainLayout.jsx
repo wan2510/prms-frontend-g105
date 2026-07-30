@@ -78,6 +78,7 @@ const MENU_BY_ROLE = {
         { key: '/tl/team',           icon: <TeamOutlined />,      label: 'Team của tôi' },
         { key: '/tl/allocation-requests', icon: <SolutionOutlined />, label: 'Allocation Requests' },
         { key: '/tl/skill-requests', icon: <BookOutlined />,      label: 'Skill Requests' },
+        { key: '/tl/leave-requests', icon: <CalendarOutlined />,  label: 'Đơn nghỉ phép' },
         { key: '/tl/conflicts',      icon: <WarningOutlined />,   label: 'Conflict Cases' },
         { key: '/tl/reports',        icon: <FileTextOutlined />,  label: 'Reports' },
     ],

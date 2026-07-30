@@ -35,6 +35,7 @@ import DirectorPlanningPage       from '../features/director/pages/DirectorPlann
 // HR
 import HRDashboard     from '../features/humanResource/pages/HRDashboard';
 import HREmployeesPage from '../features/humanResource/pages/HREmployeesPage';
+import StaffFormPage from '../features/humanResource/pages/StaffFormPage';
 import HRSkillRequestsPage from '../features/humanResource/pages/HRSkillRequestsPage';
 import HRHiringRequirementsPage from '../features/humanResource/pages/HRHiringRequirementsPage';
 import HRReportsPage from '../features/humanResource/pages/HRReportsPage';
@@ -45,6 +46,9 @@ import ResourceManagerDashboard    from '../features/ResourceManager/pages/Resou
 import AllocationPlanPage         from '../features/ResourceManager/pages/AllocationPlanPage';
 import ReportsPage                from '../features/ResourceManager/pages/ReportsPage';
 import HiringRequestsPage         from '../features/ResourceManager/pages/HiringRequestsPage';
+import HiringRequestFormPage      from '../features/ResourceManager/pages/HiringRequestFormPage';
+import ResourceRequestsPage       from '../features/ResourceManager/pages/ResourceRequestsPage';
+import ResourceRequestFormPage    from '../features/ResourceManager/pages/ResourceRequestFormPage';
 import LeaveRequestsPage          from '../features/ResourceManager/pages/LeaveRequestsPage';
 
 // Project Manager
@@ -55,12 +59,14 @@ import PMProjectsPage          from '../features/projectManager/pages/PMProjects
 import PMReportsPage           from '../features/projectManager/pages/PMReportsPage';
 import PMPlanningPage          from '../features/projectManager/pages/PMPlanningPage';
 import PMAllocationRequestsPage from '../features/projectManager/pages/PMAllocationRequestsPage';
+import AllocationRequestFormPage from '../features/projectManager/pages/AllocationRequestFormPage';
 
 // Team Lead
 import TeamLeadDashboard from '../features/teamLead/pages/TeamLeadDashboard';
 import SkillRequestReviewPage from '../features/teamLead/pages/SkillRequestReviewPage';
 import TLReportsPage from '../features/teamLead/pages/TLReportsPage';
 import TLAllocationRequestsPage from '../features/teamLead/pages/TLAllocationRequestsPage';
+import TLLeaveRequestsPage from '../features/teamLead/pages/TLLeaveRequestsPage';
 import { TeamManagement } from '../features/teamLead';
 
 // Staff
@@ -112,6 +118,9 @@ function AppRoutes() {
         {/* HR */}
         <Route path="/hr/dashboard"  element={<RoleRoute allowedRoles={['HR']}><HRDashboard /></RoleRoute>} />
         <Route path="/hr/employees"  element={<RoleRoute allowedRoles={['HR']}><HREmployeesPage /></RoleRoute>} />
+        {/* Form Thêm/Sửa nhân viên tách khỏi pop-up thành trang riêng (14 trường). */}
+        <Route path="/hr/employees/new"       element={<RoleRoute allowedRoles={['HR']}><StaffFormPage /></RoleRoute>} />
+        <Route path="/hr/employees/:id/edit"  element={<RoleRoute allowedRoles={['HR']}><StaffFormPage /></RoleRoute>} />
         <Route path="/hr/skill-requests" element={<RoleRoute allowedRoles={['HR']}><HRSkillRequestsPage /></RoleRoute>} />
         <Route path="/hr/hiring-requirements" element={<RoleRoute allowedRoles={['HR']}><HRHiringRequirementsPage /></RoleRoute>} />
         <Route path="/hr/reports" element={<RoleRoute allowedRoles={['HR']}><HRReportsPage /></RoleRoute>} />
@@ -126,6 +135,13 @@ function AppRoutes() {
         <Route path="/rm/resolve-ways"       element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResolveWaysPage /></RoleRoute>} />
         <Route path="/rm/leave-requests"     element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><LeaveRequestsPage /></RoleRoute>} />
         <Route path="/rm/hiring-requests"    element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><HiringRequestsPage /></RoleRoute>} />
+        {/* Form lập phiếu xin tuyển tách khỏi pop-up (9 trường). */}
+        <Route path="/rm/hiring-requests/new" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><HiringRequestFormPage /></RoleRoute>} />
+        {/* Resource Request: trước đây KHÔNG có route lẫn menu — màn không truy cập
+            được. Nối route để cặp list/form dùng được, chưa thêm vào menu vì màn này
+            trùng nghiệp vụ với Hiring Requests (cùng ghi bảng hiring_request). */}
+        <Route path="/rm/resource-requests"     element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequestsPage /></RoleRoute>} />
+        <Route path="/rm/resource-requests/new" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequestFormPage /></RoleRoute>} />
         <Route path="/rm/timesheet"          element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><TimesheetWorkloadPage /></RoleRoute>} />
 
         {/* PROJECT MANAGER */}
@@ -134,6 +150,9 @@ function AppRoutes() {
         <Route path="/pm/tasks"      element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMTasksPage /></RoleRoute>} />
         <Route path="/pm/planning"   element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMPlanningPage /></RoleRoute>} />
         <Route path="/pm/allocation-requests" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMAllocationRequestsPage /></RoleRoute>} />
+        {/* Form Tạo/Sửa yêu cầu nguồn lực tách khỏi pop-up (12 trường). */}
+        <Route path="/pm/allocation-requests/new"      element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><AllocationRequestFormPage /></RoleRoute>} />
+        <Route path="/pm/allocation-requests/:id/edit" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><AllocationRequestFormPage /></RoleRoute>} />
         <Route path="/pm/conflicts"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ConflictListPage /></RoleRoute>} />
         <Route path="/pm/resolve-ways" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ResolveWaysPage /></RoleRoute>} />
         <Route path="/pm/reports"    element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMReportsPage /></RoleRoute>} />
@@ -146,6 +165,8 @@ function AppRoutes() {
         <Route path="/tl/team"       element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamManagement /></RoleRoute>} />
         <Route path="/tl/allocation-requests" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLAllocationRequestsPage /></RoleRoute>} />
         <Route path="/tl/skill-requests" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><SkillRequestReviewPage /></RoleRoute>} />
+        {/* TL là người duyệt đơn nghỉ phép của team mình (đổi từ RM sang TL, 2026-07). */}
+        <Route path="/tl/leave-requests" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLLeaveRequestsPage /></RoleRoute>} />
         <Route path="/tl/conflicts"  element={<RoleRoute allowedRoles={['TEAM_LEAD']}><ConflictListPage /></RoleRoute>} />
         <Route path="/tl/resolve-ways" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><ResolveWaysPage /></RoleRoute>} />
         <Route path="/tl/reports"    element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLReportsPage /></RoleRoute>} />
