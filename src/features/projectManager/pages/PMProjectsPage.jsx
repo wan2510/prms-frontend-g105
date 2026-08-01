@@ -117,7 +117,7 @@ export default function PMProjectsPage() {
       title: 'Azure DevOps', dataIndex: 'azureDevopsProjectId', key: 'azure', width: 200,
       render: (v) => v ? <Space size={4}><CloudOutlined style={{ color: '#0078d4' }} /><Text code style={{ fontSize: 11 }}>{v}</Text></Space> : <Text type="secondary">Chưa liên kết</Text>
     },
-    { title: 'Timeline', key: 'timeline', width: 190, render: (_, r) => r.startDate && r.endDate ? `${dayjs(r.startDate).format('DD/MM/YYYY')} → ${dayjs(r.endDate).format('DD/MM/YYYY')}` : 'Chưa thiết lập' },
+    { title: 'Thời gian', key: 'timeline', width: 190, render: (_, r) => r.startDate && r.endDate ? `${dayjs(r.startDate).format('DD/MM/YYYY')} → ${dayjs(r.endDate).format('DD/MM/YYYY')}` : 'Chưa thiết lập' },
     { title: 'Ngày tạo', dataIndex: 'createdAt', key: 'createdAt', width: 120, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
     {
       title: 'Hành động', key: 'action', width: 120, fixed: 'right',

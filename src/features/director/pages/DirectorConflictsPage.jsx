@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Card, Table, Tag, Button, Alert, Typography } from 'antd';
-import { EyeOutlined, ReloadOutlined } from '@ant-design/icons';
+import { EyeOutlined, ReloadOutlined, SolutionOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
@@ -49,7 +49,7 @@ export default function DirectorConflictsPage() {
 
   const columns = [
     {
-      title: 'Conflict ID',
+      title: 'Mã xung đột',
       dataIndex: 'caseId',
       key: 'caseId',
       render: (v) => <Text code>#{v}</Text>,
@@ -80,14 +80,27 @@ export default function DirectorConflictsPage() {
     {
       title: 'Hành động',
       key: 'action',
+      width: 260,
       render: (_, r) => (
-        <Button
-          type="link"
-          icon={<EyeOutlined />}
-          onClick={() => navigate(`/director/conflicts/${r.caseId}/resolve-ways`)}
-        >
-          Xem phương án giải quyết
-        </Button>
+        // Hai lối vào khác nhau: "Xem chi tiết" mở màn xử lý xung đột (có dải tải
+        // theo thời gian, thấy được quá tải ở đoạn nào); "Phương án" đi thẳng tới
+        // màn bỏ phiếu phương án của luồng escalation.
+        <>
+          <Button
+            type="link"
+            icon={<EyeOutlined />}
+            onClick={() => navigate(`/director/conflicts/${r.caseId}`)}
+          >
+            Xem chi tiết
+          </Button>
+          <Button
+            type="link"
+            icon={<SolutionOutlined />}
+            onClick={() => navigate(`/director/conflicts/${r.caseId}/resolve-ways`)}
+          >
+            Phương án
+          </Button>
+        </>
       ),
     },
   ];

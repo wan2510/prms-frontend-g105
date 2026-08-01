@@ -2,7 +2,12 @@ import axios from 'axios';
 
 const axiosClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api',
-  timeout: 10000,
+  // 45s thay vì 10s: backend chạy trên gói hosting miễn phí (Azure App Service F1,
+  // Render Free...) sẽ NGỦ sau ~15-20 phút không ai truy cập, và lần gọi đầu tiên
+  // sau đó mất 30-60 giây để đánh thức. Với timeout 10s thì request đầu LUÔN LUÔN
+  // báo lỗi, người dùng tưởng web hỏng trong khi backend vẫn đang khởi động.
+  // Chạy local không ảnh hưởng gì vì API trả về trong vài chục ms.
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },

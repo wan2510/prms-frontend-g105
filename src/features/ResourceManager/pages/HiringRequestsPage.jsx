@@ -83,14 +83,14 @@ function HiringRequestsPage() {
 
   const columns = [
     { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', render: (v) => v || '—' },
-    { title: 'Level', dataIndex: 'jobLevelName', key: 'jobLevelName', render: (v) => v || '—' },
+    { title: 'Cấp bậc', dataIndex: 'jobLevelName', key: 'jobLevelName', render: (v) => v || '—' },
     {
       title: 'Skill yêu cầu', dataIndex: 'requiredSkillNames', key: 'requiredSkillNames',
       render: (v) => v?.length ? v.map((s) => <Tag key={s}>{s}</Tag>) : '—',
     },
-    { title: 'SL', dataIndex: 'quantity', key: 'quantity', width: 60 },
+    { title: 'Số lượng', dataIndex: 'quantity', key: 'quantity', width: 60 },
     { title: 'Lý do', dataIndex: 'reason', key: 'reason', ellipsis: true, render: (v) => prettifyReason(v) },
-    { title: 'Requested By', dataIndex: 'requestedByName', key: 'requestedByName', render: (v) => v || '—' },
+    { title: 'Người tạo', dataIndex: 'requestedByName', key: 'requestedByName', render: (v) => v || '—' },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status',
       render: (s) => <Tag color={HIRING_STATUS_LABEL[s]?.color}>{HIRING_STATUS_LABEL[s]?.text || s}</Tag>,
@@ -101,7 +101,7 @@ function HiringRequestsPage() {
       render: (_, r) => (
         <Space>
           <Button type="text" size="small" icon={<HistoryOutlined />} onClick={() => openHistory(r)}>
-            History
+            Lịch sử
           </Button>
           {r.status === 'PENDING' && (
             <Popconfirm
@@ -110,7 +110,7 @@ function HiringRequestsPage() {
               okText="Hủy yêu cầu" cancelText="Đóng" okButtonProps={{ danger: true }}
             >
               <Button type="text" size="small" danger icon={<StopOutlined />} loading={cancelLoadingId === r.id}>
-                Cancel
+                Huỷ
               </Button>
             </Popconfirm>
           )}
@@ -145,11 +145,11 @@ function HiringRequestsPage() {
         {historyItem && (
           <Descriptions size="small" bordered column={1}>
             <Descriptions.Item label="Vị trí">{historyItem.jobPositionName || '—'}</Descriptions.Item>
-            <Descriptions.Item label="Level">{historyItem.jobLevelName || '—'}</Descriptions.Item>
+            <Descriptions.Item label="Cấp bậc">{historyItem.jobLevelName || '—'}</Descriptions.Item>
             <Descriptions.Item label="Skill yêu cầu">{historyItem.requiredSkillNames?.join(', ') || '—'}</Descriptions.Item>
             <Descriptions.Item label="Số lượng">{historyItem.quantity}</Descriptions.Item>
             <Descriptions.Item label="Lý do"><span style={{ whiteSpace: 'pre-line' }}>{prettifyReason(historyItem.reason) || '—'}</span></Descriptions.Item>
-            <Descriptions.Item label="Requested By">{historyItem.requestedByName || '—'}</Descriptions.Item>
+            <Descriptions.Item label="Người tạo">{historyItem.requestedByName || '—'}</Descriptions.Item>
             <Descriptions.Item label="Ngày gửi">{dayjs(historyItem.createdAt).format('DD/MM/YYYY HH:mm')}</Descriptions.Item>
             <Descriptions.Item label="Trạng thái">
               <Tag color={HIRING_STATUS_LABEL[historyItem.status]?.color}>

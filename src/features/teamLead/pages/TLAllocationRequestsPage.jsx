@@ -210,10 +210,10 @@ export default function TLAllocationRequestsPage() {
   const columns = [
     { title: 'Dự án', dataIndex: 'projectName', key: 'projectName', width: 160,
       render: (v) => <Tag color="blue">{v}</Tag> },
-    { title: 'Task', dataIndex: 'taskTitle', key: 'taskTitle', width: 140,
+    { title: 'Công việc', dataIndex: 'taskTitle', key: 'taskTitle', width: 140,
       render: (v) => v || <Text type="secondary">—</Text> },
     { title: 'PM yêu cầu', dataIndex: 'requestedByName', key: 'requestedByName', width: 140 },
-    { title: 'SL', dataIndex: 'quantity', key: 'quantity', width: 55, align: 'center' },
+    { title: 'Số lượng', dataIndex: 'quantity', key: 'quantity', width: 55, align: 'center' },
     { title: 'Effort', dataIndex: 'effortPercent', key: 'effortPercent', width: 75,
       render: (v) => `${v}%` },
     { title: 'Thời gian', key: 'dates', width: 185,
@@ -336,9 +336,9 @@ export default function TLAllocationRequestsPage() {
               <Descriptions.Item label="Timeline dự án" span={2}>
                 {fmtRange(target.projectStartDate, target.projectEndDate)}
               </Descriptions.Item>
-              <Descriptions.Item label="Task" span={2}>{target.taskTitle || '—'}</Descriptions.Item>
+              <Descriptions.Item label="Công việc" span={2}>{target.taskTitle || '—'}</Descriptions.Item>
               {target.taskId && (
-                <Descriptions.Item label="Timeline task" span={2}>
+                <Descriptions.Item label="Thời gian công việc" span={2}>
                   {fmtRange(target.taskStartDate, target.taskDueDate)}
                 </Descriptions.Item>
               )}

@@ -194,7 +194,7 @@ export default function ResolveWaysPage() {
           <>
             <Card size="small" style={{ marginBottom: 16 }}>
               <Descriptions size="small" bordered column={2}>
-                <Descriptions.Item label="Conflict ID"><Text code>#{detail.caseId}</Text></Descriptions.Item>
+                <Descriptions.Item label="Mã xung đột"><Text code>#{detail.caseId}</Text></Descriptions.Item>
                 <Descriptions.Item label="Trạng thái">
                   <Tag color={CONFLICT_STATUS[status]?.color}>{CONFLICT_STATUS[status]?.label || status}</Tag>
                 </Descriptions.Item>
@@ -254,10 +254,10 @@ export default function ResolveWaysPage() {
 
                       <Space size="large" style={{ marginBottom: 8 }}>
                         <Badge count={p.approveCount} showZero color="#52c41a" overflowCount={99}>
-                          <Tag icon={<CheckCircleOutlined />} color="green">Approve</Tag>
+                          <Tag icon={<CheckCircleOutlined />} color="green">Duyệt</Tag>
                         </Badge>
                         <Badge count={p.rejectCount} showZero color="#ff4d4f" overflowCount={99}>
-                          <Tag icon={<CloseCircleOutlined />} color="red">Reject</Tag>
+                          <Tag icon={<CloseCircleOutlined />} color="red">Từ chối</Tag>
                         </Badge>
                         <Text type="secondary">{p.voteCount} phiếu</Text>
                       </Space>
@@ -265,14 +265,14 @@ export default function ResolveWaysPage() {
                       <div>
                         {p.myVote ? (
                           <Tag color={p.myVote === 'APPROVE' ? 'green' : 'red'}>
-                            Bạn đã bầu: {p.myVote === 'APPROVE' ? 'Approve' : 'Reject'}
+                            Bạn đã bầu: {p.myVote === 'APPROVE' ? 'Duyệt' : 'Từ chối'}
                           </Tag>
                         ) : (
                           <Space>
                             <Button size="small" icon={<LikeOutlined />} disabled={votingLocked}
-                              onClick={() => openVote(p, 'APPROVE')}>Approve</Button>
+                              onClick={() => openVote(p, 'APPROVE')}>Duyệt</Button>
                             <Button size="small" danger icon={<DislikeOutlined />} disabled={votingLocked}
-                              onClick={() => openVote(p, 'REJECT')}>Reject</Button>
+                              onClick={() => openVote(p, 'REJECT')}>Từ chối</Button>
                           </Space>
                         )}
                       </div>
@@ -318,8 +318,8 @@ export default function ResolveWaysPage() {
           <Form.Item name="decision" label="Phiếu bầu"
             rules={[{ required: true, message: 'Chọn Approve hoặc Reject' }]}>
             <Radio.Group>
-              <Radio value="APPROVE"><Text type="success" strong>Approve</Text></Radio>
-              <Radio value="REJECT"><Text type="danger" strong>Reject</Text></Radio>
+              <Radio value="APPROVE"><Text type="success" strong>Duyệt</Text></Radio>
+              <Radio value="REJECT"><Text type="danger" strong>Từ chối</Text></Radio>
             </Radio.Group>
           </Form.Item>
           <Form.Item name="comment" label="Ý kiến (tuỳ chọn)" rules={[{ max: 300 }]}>

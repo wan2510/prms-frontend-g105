@@ -38,7 +38,7 @@ const UTIL_ROW_BG = (p) => {
 const STATUS_CONFIG = {
   available: { color: 'success',    label: 'Khả dụng' },
   allocated: { color: 'processing', label: 'Đang phân bổ' },
-  over:      { color: 'error',      label: 'Over-allocated' },
+  over:      { color: 'error',      label: 'Quá tải' },
   on_leave:  { color: 'warning',    label: 'Nghỉ phép' },
 };
 
@@ -325,10 +325,10 @@ export default function AllocationPlanPage() {
 
   // ── columns ────────────────────────────────────────────────────────
   const columns = [
-    { title: 'Project',   dataIndex: 'projectName', key: 'projectName', width: 180,
+    { title: 'Dự án',   dataIndex: 'projectName', key: 'projectName', width: 180,
       render: (v) => <Tag color="blue">{v}</Tag> },
-    { title: 'Staff', dataIndex: 'staffName',  key: 'staffName',  width: 160 },
-    { title: 'Role',      dataIndex: 'role',        key: 'role',        width: 130 },
+    { title: 'Nhân sự', dataIndex: 'staffName',  key: 'staffName',  width: 160 },
+    { title: 'Vai trò',      dataIndex: 'role',        key: 'role',        width: 130 },
     {
       title: 'Thời gian', key: 'dates', width: 210,
       render: (_, r) => (
@@ -338,7 +338,7 @@ export default function AllocationPlanPage() {
       ),
     },
     {
-      title: 'Allocation', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 130,
+      title: 'Phân bổ', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 130,
       render: (v) => (
         <Progress
           percent={v}
@@ -349,19 +349,19 @@ export default function AllocationPlanPage() {
       ),
     },
     {
-      title: 'Capacity', key: 'capacity', width: 100,
+      title: 'Công suất', key: 'capacity', width: 100,
       render: (_, r) => {
         const remain = Math.max(0, 100 - (r.allocationPercent ?? 0));
         return remain === 0
-          ? <Tag color="red">Full</Tag>
+          ? <Tag color="red">Kín lịch</Tag>
           : <span>{remain}% free</span>;
       },
     },
     {
-      title: 'Conflict', key: 'conflict', width: 130,
+      title: 'Xung đột', key: 'conflict', width: 130,
       render: (_, r) => (
         (r.allocationPercent ?? 0) > 100
-          ? <Tag icon={<WarningOutlined />} color="red">Overallocated</Tag>
+          ? <Tag icon={<WarningOutlined />} color="red">Quá tải</Tag>
           : <Tag color="green">OK</Tag>
       ),
     },
@@ -391,7 +391,7 @@ export default function AllocationPlanPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <Title level={4} style={{ margin: 0 }}>
           <ScheduleOutlined style={{ color: '#1677ff', marginRight: 8 }} />
-          Staff Work List
+          Tải việc nhân sự
         </Title>
         <Space>
           <Segmented
@@ -399,7 +399,7 @@ export default function AllocationPlanPage() {
             onChange={setViewMode}
             options={[
               { value: 'list',  icon: <UnorderedListOutlined />, label: 'Danh sách' },
-              { value: 'gantt', icon: <BarChartOutlined />,      label: 'Timeline' },
+              { value: 'gantt', icon: <BarChartOutlined />,      label: 'Thời gian' },
             ]}
           />
           <Button icon={<ReloadOutlined />} onClick={() => { fetchList(); fetchGantt(); }} loading={loading}>
@@ -420,14 +420,14 @@ export default function AllocationPlanPage() {
           <Card size="small" style={{ marginBottom: 12 }} bodyStyle={{ padding: '10px 16px' }}>
             <Form form={filterForm} layout="inline" onFinish={applyFilters}>
               <Form.Item name="projectId" style={{ marginBottom: 0 }}>
-                <Select placeholder="Project" allowClear showSearch style={{ width: 180 }} optionFilterProp="children">
+                <Select placeholder="Dự án" allowClear showSearch style={{ width: 180 }} optionFilterProp="children">
                   {projects.map((p) => (
                     <Option key={p.id ?? p.projectId} value={p.id ?? p.projectId}>{p.name}</Option>
                   ))}
                 </Select>
               </Form.Item>
               <Form.Item name="staffId" style={{ marginBottom: 0 }}>
-                <Select placeholder="Staff" allowClear showSearch style={{ width: 180 }} optionFilterProp="children">
+                <Select placeholder="Nhân sự" allowClear showSearch style={{ width: 180 }} optionFilterProp="children">
                   {staff.map((s) => (
                     <Option key={s.id ?? s.staffId} value={s.id ?? s.staffId}>{s.name}</Option>
                   ))}
@@ -443,7 +443,7 @@ export default function AllocationPlanPage() {
               <Form.Item style={{ marginBottom: 0 }}>
                 <Space>
                   <Button type="primary" htmlType="submit" icon={<FilterOutlined />}>Lọc</Button>
-                  <Button onClick={resetFilters}>Reset</Button>
+                  <Button onClick={resetFilters}>Đặt lại</Button>
                 </Space>
               </Form.Item>
             </Form>
@@ -532,8 +532,8 @@ export default function AllocationPlanPage() {
             <Divider />
             <Descriptions size="small" bordered column={2} labelStyle={{ width: 120 }}>
               <Descriptions.Item label="Phòng ban" span={2}>{detail.department ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="Level">{detail.level ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="Utilization">
+              <Descriptions.Item label="Cấp bậc">{detail.level ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Hiệu suất sử dụng">
                 <Progress
                   percent={detail.allocationPercent ?? 0}
                   size="small"

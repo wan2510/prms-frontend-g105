@@ -204,7 +204,7 @@ export default function StaffFormPage() {
           </Col>
           <Col xs={24} md={8}>
             <Form.Item
-              name="username" label="Username"
+              name="username" label="Tên đăng nhập"
               extra={isEdit ? 'Không đổi được sau khi tạo' : undefined}
               rules={[{ required: true, message: 'Vui lòng nhập username' }]}
             >
@@ -241,7 +241,7 @@ export default function StaffFormPage() {
           </Col>
           <Col xs={24} md={8}>
             <Form.Item
-              name="jobLevelId" label="Level"
+              name="jobLevelId" label="Cấp bậc"
               rules={[{ required: true, message: 'Vui lòng chọn level' }]}
             >
               <Select placeholder="Chọn level">
@@ -250,7 +250,7 @@ export default function StaffFormPage() {
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
-            <Form.Item name="teamId" label="Team">
+            <Form.Item name="teamId" label="Nhóm">
               <Select placeholder="Chọn team" allowClear>
                 {teamOptions.map((t) => <Option key={t.id} value={t.id}>{t.name}</Option>)}
               </Select>

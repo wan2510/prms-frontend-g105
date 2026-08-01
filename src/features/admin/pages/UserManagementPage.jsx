@@ -35,10 +35,10 @@ const ROLE_COLORS = {
 
 // user_account.status -> hiển thị
 const STATUS_CONFIG = {
-  ACTIVE:             { badge: 'success', label: 'Active' },
-  LOCKED:             { badge: 'error',   label: 'Locked' },
-  DISABLED:           { badge: 'default', label: 'Inactive' },
-  PENDING_ACTIVATION: { badge: 'warning', label: 'Pending' },
+  ACTIVE:             { badge: 'success', label: 'Đang hoạt động' },
+  LOCKED:             { badge: 'error',   label: 'Đã khoá' },
+  DISABLED:           { badge: 'default', label: 'Ngừng hoạt động' },
+  PENDING_ACTIVATION: { badge: 'warning', label: 'Chờ kích hoạt' },
 };
 
 function UserManagementPage() {
@@ -155,7 +155,7 @@ function UserManagementPage() {
   const columns = [
     { title: 'STT', width: 55, render: (_, __, i) => i + 1 },
     {
-      title: 'Username', dataIndex: 'username', key: 'username', width: 130,
+      title: 'Tên đăng nhập', dataIndex: 'username', key: 'username', width: 130,
       render: (name, r) => (
         <div>
           <span style={{ fontFamily: 'monospace', fontWeight: 500 }}>{name}</span>
@@ -168,7 +168,7 @@ function UserManagementPage() {
       render: (email) => <span style={{ color: '#888', fontSize: 13 }}>{email}</span>,
     },
     {
-      title: 'Role', dataIndex: 'roleCode', key: 'roleCode', width: 160,
+      title: 'Vai trò', dataIndex: 'roleCode', key: 'roleCode', width: 160,
       render: (role) => (
         <Tag color={ROLE_COLORS[role]} style={{ fontWeight: 500 }}>
           {role?.replace('_', ' ')}
@@ -185,7 +185,7 @@ function UserManagementPage() {
     {
       title: 'Khoá', dataIndex: 'locked', key: 'locked', width: 90,
       render: (locked) => locked
-        ? <Tag icon={<LockOutlined />} color="error">Locked</Tag>
+        ? <Tag icon={<LockOutlined />} color="error">Đã khoá</Tag>
         : <Tag color="default">—</Tag>,
     },
     {
@@ -265,7 +265,7 @@ function UserManagementPage() {
       <div style={{ marginBottom: 24 }}>
         <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
           <UserOutlined style={{ marginRight: 8, color: '#722ed1' }} />
-          User Management
+          Quản lý tài khoản
         </h2>
         <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
           Quản lý tài khoản — phân quyền, khoá/mở khoá, reset mật khẩu, kích hoạt/vô hiệu hoá.
@@ -282,17 +282,17 @@ function UserManagementPage() {
         </Col>
         <Col xs={6}>
           <Card size="small">
-            <Statistic title="Active" value={activeCount} prefix={<CheckCircleOutlined />} valueStyle={{ color: '#52c41a' }} />
+            <Statistic title="Đang hoạt động" value={activeCount} prefix={<CheckCircleOutlined />} valueStyle={{ color: '#52c41a' }} />
           </Card>
         </Col>
         <Col xs={6}>
           <Card size="small">
-            <Statistic title="Locked" value={lockedCount} prefix={<LockOutlined />} valueStyle={{ color: '#ff4d4f' }} />
+            <Statistic title="Đã khoá" value={lockedCount} prefix={<LockOutlined />} valueStyle={{ color: '#ff4d4f' }} />
           </Card>
         </Col>
         <Col xs={6}>
           <Card size="small">
-            <Statistic title="Inactive" value={disabledCount} prefix={<StopOutlined />} valueStyle={{ color: '#8c8c8c' }} />
+            <Statistic title="Ngừng hoạt động" value={disabledCount} prefix={<StopOutlined />} valueStyle={{ color: '#8c8c8c' }} />
           </Card>
         </Col>
       </Row>
@@ -317,10 +317,10 @@ function UserManagementPage() {
             </Select>
             <Select value={filterStatus} onChange={setFilterStatus} style={{ width: 140 }}>
               <Option value="all">Tất cả trạng thái</Option>
-              <Option value="ACTIVE">Active</Option>
-              <Option value="LOCKED">Locked</Option>
-              <Option value="DISABLED">Inactive</Option>
-              <Option value="PENDING_ACTIVATION">Pending</Option>
+              <Option value="ACTIVE">Đang hoạt động</Option>
+              <Option value="LOCKED">Đã khoá</Option>
+              <Option value="DISABLED">Ngừng hoạt động</Option>
+              <Option value="PENDING_ACTIVATION">Chờ kích hoạt</Option>
             </Select>
           </Space>
           <Button icon={<ReloadOutlined />} onClick={fetchList} loading={loading}>Làm mới</Button>
@@ -358,7 +358,7 @@ function UserManagementPage() {
         <Form form={form} layout="vertical" onFinish={submitEdit}>
           <Form.Item
             name="roleCode"
-            label="Role"
+            label="Vai trò"
             rules={[{ required: true, message: 'Vui lòng chọn role' }]}
             extra="Không thể gỡ Admin đang hoạt động cuối cùng (BE kiểm tra)."
           >

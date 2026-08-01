@@ -54,6 +54,7 @@ import LeaveRequestsPage          from '../features/ResourceManager/pages/LeaveR
 // Project Manager
 import ProjectManagerDashboard from '../features/projectManager/pages/ProjectManagerDashboard';
 import PMTasksPage             from '../features/projectManager/pages/PMTasksPage';
+import TaskFormPage            from '../features/projectManager/pages/TaskFormPage';
 import PMTaskApprovalPage      from '../features/projectManager/pages/PMTaskApprovalPage';
 import PMProjectsPage          from '../features/projectManager/pages/PMProjectsPage';
 import PMReportsPage           from '../features/projectManager/pages/PMReportsPage';
@@ -82,6 +83,7 @@ import MyProfilePage from '../features/shared/pages/MyProfilePage';
 import ResolveWaysPage from '../features/shared/pages/ResolveWaysPage';
 import TimesheetWorkloadPage from '../features/shared/pages/TimesheetWorkloadPage';
 import ConflictListPage from '../features/shared/pages/ConflictListPage';
+import ConflictDetailPage from '../features/shared/pages/ConflictDetailPage';
 
 function AppRoutes() {
   return (
@@ -105,6 +107,9 @@ function AppRoutes() {
         {/* DIRECTOR */}
         <Route path="/director/dashboard"   element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorDashboard /></RoleRoute>} />
         <Route path="/director/conflicts"   element={<RoleRoute allowedRoles={['DIRECTOR']}><ConflictListPage /></RoleRoute>} />
+        {/* Màn xử lý xung đột tách khỏi pop-up thành trang riêng — có dải tải theo
+            thời gian nên thấy được quá tải rơi vào đoạn nào. */}
+        <Route path="/director/conflicts/:caseId" element={<RoleRoute allowedRoles={['DIRECTOR']}><ConflictDetailPage /></RoleRoute>} />
         <Route path="/director/conflicts/:caseId/resolve-ways" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorResolveWaysPage /></RoleRoute>} />
         <Route path="/director/escalations" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorEscalationPage /></RoleRoute>} />
         <Route path="/director/hr-requests" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorHiringRequestsPage /></RoleRoute>} />
@@ -131,6 +136,7 @@ function AppRoutes() {
         <Route path="/rm/dashboard"          element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceManagerDashboard /></RoleRoute>} />
         <Route path="/rm/allocation-plan"    element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><AllocationPlanPage /></RoleRoute>} />
         <Route path="/rm/conflicts"          element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ConflictListPage /></RoleRoute>} />
+        <Route path="/rm/conflicts/:caseId"  element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ConflictDetailPage /></RoleRoute>} />
         <Route path="/rm/reports"            element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ReportsPage /></RoleRoute>} />
         <Route path="/rm/resolve-ways"       element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResolveWaysPage /></RoleRoute>} />
         <Route path="/rm/leave-requests"     element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><LeaveRequestsPage /></RoleRoute>} />
@@ -148,12 +154,16 @@ function AppRoutes() {
         <Route path="/pm/dashboard"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ProjectManagerDashboard /></RoleRoute>} />
         <Route path="/pm/projects"   element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMProjectsPage /></RoleRoute>} />
         <Route path="/pm/tasks"      element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMTasksPage /></RoleRoute>} />
+        {/* Form Tạo/Sửa công việc tách khỏi pop-up (8 trường). */}
+        <Route path="/pm/tasks/new"       element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><TaskFormPage /></RoleRoute>} />
+        <Route path="/pm/tasks/:id/edit"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><TaskFormPage /></RoleRoute>} />
         <Route path="/pm/planning"   element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMPlanningPage /></RoleRoute>} />
         <Route path="/pm/allocation-requests" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMAllocationRequestsPage /></RoleRoute>} />
         {/* Form Tạo/Sửa yêu cầu nguồn lực tách khỏi pop-up (12 trường). */}
         <Route path="/pm/allocation-requests/new"      element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><AllocationRequestFormPage /></RoleRoute>} />
         <Route path="/pm/allocation-requests/:id/edit" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><AllocationRequestFormPage /></RoleRoute>} />
         <Route path="/pm/conflicts"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ConflictListPage /></RoleRoute>} />
+        <Route path="/pm/conflicts/:caseId" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ConflictDetailPage /></RoleRoute>} />
         <Route path="/pm/resolve-ways" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ResolveWaysPage /></RoleRoute>} />
         <Route path="/pm/reports"    element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMReportsPage /></RoleRoute>} />
         <Route path="/pm/timesheet"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><TimesheetWorkloadPage /></RoleRoute>} />
@@ -168,6 +178,7 @@ function AppRoutes() {
         {/* TL là người duyệt đơn nghỉ phép của team mình (đổi từ RM sang TL, 2026-07). */}
         <Route path="/tl/leave-requests" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLLeaveRequestsPage /></RoleRoute>} />
         <Route path="/tl/conflicts"  element={<RoleRoute allowedRoles={['TEAM_LEAD']}><ConflictListPage /></RoleRoute>} />
+        <Route path="/tl/conflicts/:caseId" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><ConflictDetailPage /></RoleRoute>} />
         <Route path="/tl/resolve-ways" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><ResolveWaysPage /></RoleRoute>} />
         <Route path="/tl/reports"    element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLReportsPage /></RoleRoute>} />
 

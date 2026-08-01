@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Card, Select, Button, Table, Tag, Badge, Space, Modal, Form, Input,
-  Checkbox, Alert, message, Popconfirm, Typography, Tooltip
+  Card, Select, Button, Table, Tag, Badge, Space, Modal, Form,
+  Alert, message, Popconfirm, Typography, Tooltip
 } from 'antd';
 import {
   PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined,
@@ -9,38 +10,40 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
-  getMyProjects, getTasks, createTask, updateTask,
+  getMyProjects, getTasks, updateTask,
   syncTask, deleteTask, getAzureStatus, importTasksFromAzure,
   getTaskAssignableStaff
 } from '../services/pmService';
-import { listMilestones, listScopeItems } from '../../shared/services/planningService';
+import { listMilestones } from '../../shared/services/planningService';
 import { TASK_STATUS, AZURE_SYNC_STATUS } from '../../../utils/enums';
 
 const { Title, Text } = Typography;
-const { TextArea } = Input;
 
 // FT-28: trạng thái task là HOÀN TOÀN TỰ ĐỘNG (staff nhận -> RECEIVED, staff nộp ->
 // SUBMITTED, PM duyệt -> FULFILLED, PM từ chối -> REQUESTING). PM không được sửa tay,
 // nên cột "Trạng thái" chỉ hiển thị Tag read-only và form tạo/sửa không có ô status.
+//
+// Form tạo/sửa task nằm ở TRANG RIÊNG (/pm/tasks/new, /pm/tasks/:id/edit) chứ không
+// còn là pop-up. Modal duy nhất còn lại ở đây là "Gán nhân sự" — chỉ 1 trường.
 
 export default function PMTasksPage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [projects, setProjects] = useState([]);
-  const [projectId, setProjectId] = useState(null);
+  // ?projectId= giữ ngữ cảnh khi quay lại từ trang form (nếu không sẽ tụt về dự án đầu tiên).
+  const [projectId, setProjectId] = useState(() => {
+    const q = searchParams.get('projectId');
+    return q ? Number(q) : null;
+  });
   const [tasks, setTasks] = useState([]);
   const [staffOptions, setStaffOptions] = useState([]);
   const [staffOptionsLoading, setStaffOptionsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [azureConfigured, setAzureConfigured] = useState(false);
   const [milestones, setMilestones] = useState([]);
-  const [scopeItems, setScopeItems] = useState([]);
   const [milestoneFilter, setMilestoneFilter] = useState(null);
 
   const [importing, setImporting] = useState(false);
-
-  const [formOpen, setFormOpen] = useState(false);
-  const [formLoading, setFormLoading] = useState(false);
-  const [editTarget, setEditTarget] = useState(null);
-  const [form] = Form.useForm();
 
   // Gán nhân sự (SCR-30) — tách khỏi form tạo/sửa task: task tạo ra CHƯA có người
   // được giao; PM bấm "Gán nhân sự" ở cột Người được giao để giao sau.
@@ -79,68 +82,19 @@ export default function PMTasksPage() {
 
   useEffect(() => { fetchTasks(); }, [fetchTasks]);
 
-  // Tải milestone của dự án đang chọn (cho dropdown + bộ lọc)
+  // Tải milestone của dự án đang chọn (cho bộ lọc)
   useEffect(() => {
-    if (projectId == null) { setMilestones([]); setScopeItems([]); setMilestoneFilter(null); return; }
+    if (projectId == null) { setMilestones([]); setMilestoneFilter(null); return; }
     setMilestoneFilter(null);
-    Promise.all([
-      listMilestones(projectId),
-      listScopeItems(projectId),
-    ]).then(([ms, scopes]) => {
-      setMilestones(Array.isArray(ms) ? ms : (ms?.content ?? []));
-      setScopeItems(Array.isArray(scopes) ? scopes : (scopes?.content ?? []));
-    }).catch(() => {
-      setMilestones([]);
-      setScopeItems([]);
-    });
+    listMilestones(projectId)
+      .then((ms) => setMilestones(Array.isArray(ms) ? ms : (ms?.content ?? [])))
+      .catch(() => setMilestones([]));
   }, [projectId]);
 
-  // ── tạo / sửa ─────────────────────────────────────────────────────
-  const openCreate = () => {
-    setEditTarget(null);
-    form.resetFields();
-    // Không set status: BE luôn tạo task ở PENDING (trạng thái tự động).
-    form.setFieldsValue({ syncToAzure: false });
-    setFormOpen(true);
-  };
-
-  const openEdit = (record) => {
-    setEditTarget(record);
-    form.setFieldsValue({
-      title: record.title,
-      description: record.description,
-      milestoneId: record.milestoneId ?? undefined,
-      scopeId: record.scopeId ?? undefined,
-      syncToAzure: false,
-    });
-    setFormOpen(true);
-  };
-
-  const submitForm = async (vals) => {
-    setFormLoading(true);
-    try {
-      if (editTarget) {
-        // KHÔNG gửi assignedStaffId ở đây -> BE giữ nguyên người được giao.
-        // Việc gán/đổi người được giao làm ở modal "Gán nhân sự" riêng.
-        await updateTask(editTarget.taskId, {
-          ...vals,
-          milestoneId: vals.milestoneId ?? null,
-          scopeId: vals.scopeId ?? null,
-        });
-        message.success('Đã cập nhật task.');
-      } else {
-        // Task tạo ra CHƯA có người được giao (PM gán sau ở cột Người được giao).
-        await createTask({ projectId, ...vals });
-        message.success('Đã tạo task.');
-      }
-      setFormOpen(false);
-      fetchTasks();
-    } catch (err) {
-      message.error(err?.response?.data?.message || 'Thao tác thất bại.');
-    } finally {
-      setFormLoading(false);
-    }
-  };
+  // ── tạo / sửa: điều hướng sang trang form riêng ───────────────────
+  // Task tạo ra CHƯA có người được giao (PM gán sau ở cột Người được giao).
+  const openCreate = () => navigate(`/pm/tasks/new?projectId=${projectId}`);
+  const openEdit = (record) => navigate(`/pm/tasks/${record.taskId}/edit`);
 
   // ── Gán / đổi người được giao (SCR-30) ────────────────────────────
   const openAssign = async (record) => {
@@ -243,8 +197,8 @@ export default function PMTasksPage() {
         )
         : <Button size="small" type="dashed" icon={<UserAddOutlined />} onClick={() => openAssign(r)}>Gán nhân sự</Button>
     },
-    { title: 'Milestone', dataIndex: 'milestoneName', key: 'milestone', width: 160, render: (v) => v ? <Tag color="blue">{v}</Tag> : '—' },
-    { title: 'Scope', dataIndex: 'scopeDescription', key: 'scope', width: 180, render: (v) => v || '—' },
+    { title: 'Cột mốc', dataIndex: 'milestoneName', key: 'milestone', width: 160, render: (v) => v ? <Tag color="blue">{v}</Tag> : '—' },
+    { title: 'Phạm vi', dataIndex: 'scopeDescription', key: 'scope', width: 180, render: (v) => v || '—' },
     {
       title: 'Azure', key: 'azure', width: 150,
       render: (_, r) => {
@@ -278,7 +232,7 @@ export default function PMTasksPage() {
     <div>
       <Card size="small" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <Title level={4} style={{ margin: 0 }}><ProjectOutlined style={{ color: '#185FA5', marginRight: 8 }} />Task Management</Title>
+          <Title level={4} style={{ margin: 0 }}><ProjectOutlined style={{ color: '#185FA5', marginRight: 8 }} />Quản lý công việc</Title>
           <Space>
             <Select
               style={{ width: 240 }} placeholder="Chọn dự án"
@@ -307,43 +261,6 @@ export default function PMTasksPage() {
       )}
 
       <Table rowKey="taskId" columns={columns} dataSource={tasks} loading={loading} size="small" scroll={{ x: 900 }} />
-
-      <Modal
-        open={formOpen}
-        title={editTarget ? 'Cập nhật Task' : 'Tạo Task mới'}
-        onCancel={() => setFormOpen(false)}
-        onOk={() => form.submit()}
-        confirmLoading={formLoading}
-      >
-        <Form form={form} layout="vertical" onFinish={submitForm} style={{ marginTop: 12 }}>
-          <Form.Item name="title" label="Tiêu đề" rules={[{ required: true, message: 'Nhập tiêu đề' }, { max: 300 }]}>
-            <Input placeholder="VD: Thiết kế API đăng nhập" />
-          </Form.Item>
-          <Form.Item name="description" label="Mô tả" rules={[{ max: 2000 }]}>
-            <TextArea rows={3} />
-          </Form.Item>
-          <Form.Item name="milestoneId" label="Milestone (tuỳ chọn)">
-            <Select
-              allowClear showSearch placeholder="Gắn task vào milestone của dự án"
-              optionFilterProp="label"
-              options={milestones.map((m) => ({ value: m.milestoneId, label: m.name }))}
-            />
-          </Form.Item>
-          <Form.Item name="scopeId" label="Scope (tuỳ chọn)">
-            <Select
-              allowClear showSearch placeholder="Gắn task vào scope của dự án"
-              optionFilterProp="label"
-              options={scopeItems.map((s) => ({
-                value: s.scopeId,
-                label: `${s.inScope ? 'In-Scope' : 'Out-of-Scope'} · ${s.description}`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item name="syncToAzure" valuePropName="checked">
-            <Checkbox disabled={!azureConfigured}>Đồng bộ sang Azure DevOps ngay {azureConfigured ? '' : '(chưa cấu hình)'}</Checkbox>
-          </Form.Item>
-        </Form>
-      </Modal>
 
       {/* Gán / đổi người được giao (SCR-30) */}
       <Modal

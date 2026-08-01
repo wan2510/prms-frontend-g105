@@ -34,15 +34,15 @@ const TYPE_CONFIG = {
 
 // RM chỉ cần 5 báo cáo phân tích này (không có Employee List / HR Report — của HR)
 const ANALYTICS_REPORTS = [
-  { key: 'capacity',     title: 'Capacity Report',     icon: <TeamOutlined />,        color: '#1677ff',
+  { key: 'capacity',     title: 'Báo cáo công suất',     icon: <TeamOutlined />,        color: '#1677ff',
     desc: 'Tổng năng lực nguồn lực theo team / level.' },
-  { key: 'availability', title: 'Availability Report', icon: <ScheduleOutlined />,     color: '#52c41a',
+  { key: 'availability', title: 'Báo cáo nhân sự sẵn sàng', icon: <ScheduleOutlined />,     color: '#52c41a',
     desc: 'Nhân sự khả dụng hiện tại và sắp tới.' },
-  { key: 'utilization',  title: 'Utilization Report',  icon: <BarChartOutlined />,     color: '#fa8c16',
+  { key: 'utilization',  title: 'Báo cáo hiệu suất sử dụng',  icon: <BarChartOutlined />,     color: '#fa8c16',
     desc: 'Tỉ lệ sử dụng nguồn lực theo thời gian.' },
-  { key: 'conflict',     title: 'Conflict Report',     icon: <WarningOutlined />,      color: '#ff4d4f',
+  { key: 'conflict',     title: 'Báo cáo xung đột',     icon: <WarningOutlined />,      color: '#ff4d4f',
     desc: 'Thống kê conflict case theo loại / mức độ.' },
-  { key: 'allocation',   title: 'Allocation Report',   icon: <ClockCircleOutlined />,  color: '#722ed1',
+  { key: 'allocation',   title: 'Báo cáo phân bổ',   icon: <ClockCircleOutlined />,  color: '#722ed1',
     desc: 'Lịch sử phân bổ nguồn lực theo project.' },
 ];
 
@@ -260,7 +260,7 @@ export default function ReportsPage() {
         return <Tag color={cfg.color}>{cfg.label}</Tag>;
       },
     },
-    { title: 'Team / Project', dataIndex: 'projectName', key: 'projectName', width: 160 },
+    { title: 'Nhóm / Dự án', dataIndex: 'projectName', key: 'projectName', width: 160 },
     { title: 'Người gửi',      dataIndex: 'submittedBy',  key: 'submittedBy',  width: 140 },
     {
       title: 'Ngày gửi', dataIndex: 'submittedAt', key: 'submittedAt', width: 140,
@@ -316,7 +316,7 @@ export default function ReportsPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <Title level={4} style={{ margin: 0 }}>
           <FileTextOutlined style={{ color: '#1677ff', marginRight: 8 }} />
-          Reports
+          Báo cáo
         </Title>
         <Space>
           <Segmented
@@ -324,7 +324,7 @@ export default function ReportsPage() {
             onChange={setViewMode}
             options={[
               { label: 'Reports từ TL/PM', value: 'review' },
-              { label: 'Analytics Reports', value: 'analytics' },
+              { label: 'Báo cáo phân tích', value: 'analytics' },
             ]}
           />
           {viewMode === 'review' && (
@@ -453,7 +453,7 @@ export default function ReportsPage() {
                   text={STATUS_CONFIG[detail.status]?.label ?? detail.status}
                 />
               </Descriptions.Item>
-              <Descriptions.Item label="Project / Team">{detail.projectName ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Dự án / Nhóm">{detail.projectName ?? '—'}</Descriptions.Item>
               <Descriptions.Item label="Người gửi">{detail.submittedBy ?? '—'}</Descriptions.Item>
               <Descriptions.Item label="Ngày gửi">
                 {detail.submittedAt ? dayjs(detail.submittedAt).format('DD/MM/YYYY HH:mm') : '—'}

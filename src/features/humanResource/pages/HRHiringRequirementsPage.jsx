@@ -50,12 +50,12 @@ function HRHiringRequirementsPage() {
   const columns = [
     { title: 'RM đề xuất', dataIndex: 'requestedByName', key: 'requestedByName' },
     { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', render: (v) => v || '—' },
-    { title: 'Level', dataIndex: 'jobLevelName', key: 'jobLevelName', render: (v) => v || '—' },
+    { title: 'Cấp bậc', dataIndex: 'jobLevelName', key: 'jobLevelName', render: (v) => v || '—' },
     {
       title: 'Kỹ năng yêu cầu', dataIndex: 'requiredSkillNames', key: 'requiredSkillNames',
       render: (v) => v?.length ? v.map((s) => <Tag key={s}>{s}</Tag>) : '—',
     },
-    { title: 'SL', dataIndex: 'quantity', key: 'quantity', width: 60 },
+    { title: 'Số lượng', dataIndex: 'quantity', key: 'quantity', width: 60 },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status',
       render: (s) => <Tag color={HIRING_STATUS_LABEL[s]?.color}>{HIRING_STATUS_LABEL[s]?.text || s}</Tag>,

@@ -47,6 +47,33 @@ export const closeConflictCase = (caseId, payload) =>
 export const getStaffAllocationAnalysis = (staffId) =>
   axiosClient.get(`/conflicts/analysis/staff/${staffId}`);
 
+/**
+ * Dải tải theo thời gian của nhân sự bị ảnh hưởng trong một vụ việc — dữ liệu để
+ * màn xử lý xung đột vẽ biểu đồ trên trục lịch.
+ *
+ * Khác getStaffAllocationAnalysis: hàm kia trả TỔNG % cộng dồn (chỉ nói rằng CÓ
+ * quá tải), còn hàm này trả từng ĐOẠN thời gian kèm mức chiếm dụng trong đoạn
+ * (nói quá tải Ở ĐÂU), cùng hai danh sách đoạn vi phạm.
+ *
+ * params: { from?: 'YYYY-MM-DD', to?: 'YYYY-MM-DD' } — bỏ trống thì BE tự chọn
+ * cửa sổ mặc định 6 tháng tính từ đầu tháng phát hiện xung đột.
+ *
+ * Trả về StaffEffortTimelineDto:
+ *   { staffId, fullName, fromDate, toDate,
+ *     reservedSegments: [{ fromDate, toDate, percent, workingDays }],
+ *     plannedSegments:  [ ... ],
+ *     peakReservedPercent, peakPlannedPercent,
+ *     reservationConflicts: [ segment ],
+ *     workloadConflicts: [{ projectId, projectName, fromDate, toDate,
+ *                           plannedPercent, reservedPercent }] }
+ */
+export const getConflictTimeline = (caseId, params = {}) =>
+  axiosClient.get(`/conflicts/${caseId}/timeline`, { params });
+
+/** Cùng dữ liệu như trên nhưng cho một nhân sự bất kỳ — dùng khi TL xem trước tải ứng viên. */
+export const getStaffEffortTimeline = (staffId, params = {}) =>
+  axiosClient.get(`/conflicts/timeline/staff/${staffId}`, { params });
+
 // ────────────────────────────────────────────────
 // ESCALATION CASES (RM + Director)
 // ────────────────────────────────────────────────

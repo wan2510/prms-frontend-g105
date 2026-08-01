@@ -133,7 +133,7 @@ function ProjectTermPage() {
   const columns = [
     { title: 'STT', width: 55, render: (_, __, i) => i + 1 },
     {
-      title: 'Term', key: 'term',
+      title: 'Kỳ', key: 'term',
       render: (_, r) => (
         <Space direction="vertical" size={0}>
           <span style={{ fontWeight: 600 }}>{r.name}</span>
@@ -151,7 +151,7 @@ function ProjectTermPage() {
       ),
     },
     {
-      title: 'Projects', dataIndex: 'projects', key: 'projects', width: 100,
+      title: 'Dự án', dataIndex: 'projects', key: 'projects', width: 100,
       render: (n) => <Badge count={n} showZero color={n > 0 ? '#185FA5' : '#d9d9d9'} />,
     },
     {
@@ -199,7 +199,7 @@ function ProjectTermPage() {
       <div style={{ marginBottom: 24 }}>
         <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
           <ProjectOutlined style={{ marginRight: 8, color: '#722ed1' }} />
-          Project Terms
+          Danh mục kỳ dự án
         </h2>
         <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
           Quản lý kỳ dự án — tạo, cập nhật và đóng term
@@ -248,7 +248,7 @@ function ProjectTermPage() {
         </Col>
 
         <Col xs={24} lg={8}>
-          <Card title="Timeline">
+          <Card title="Thời gian">
             <Timeline
               items={[...terms]
                 .sort((a, b) => dayjs(a.startDate, 'DD/MM/YYYY').unix() - dayjs(b.startDate, 'DD/MM/YYYY').unix())

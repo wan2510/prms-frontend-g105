@@ -221,9 +221,9 @@ export default function PMAllocationRequestsPage() {
   const columns = [
     { title: 'Dự án', dataIndex: 'projectName', key: 'projectName', width: 170,
       render: (v) => <Tag color="blue">{v}</Tag> },
-    { title: 'Task', dataIndex: 'taskTitle', key: 'taskTitle', width: 150,
+    { title: 'Công việc', dataIndex: 'taskTitle', key: 'taskTitle', width: 150,
       render: (v) => v || <Text type="secondary">—</Text> },
-    { title: 'SL', dataIndex: 'quantity', key: 'quantity', width: 60, align: 'center' },
+    { title: 'Số lượng', dataIndex: 'quantity', key: 'quantity', width: 60, align: 'center' },
     { title: 'Effort', dataIndex: 'effortPercent', key: 'effortPercent', width: 80,
       render: (v) => `${v}%` },
     { title: 'Thời gian', key: 'dates', width: 190,
@@ -375,9 +375,9 @@ export default function PMAllocationRequestsPage() {
             <Descriptions size="small" bordered column={2} style={{ marginTop: 8 }} labelStyle={{ width: 120 }}>
               <Descriptions.Item label="Dự án" span={2}>{detail.projectName}</Descriptions.Item>
               <Descriptions.Item label="Timeline dự án" span={2}>{fmtRange(detail.projectStartDate, detail.projectEndDate)}</Descriptions.Item>
-              <Descriptions.Item label="Task" span={2}>{detail.taskTitle || '—'}</Descriptions.Item>
+              <Descriptions.Item label="Công việc" span={2}>{detail.taskTitle || '—'}</Descriptions.Item>
               {detail.taskId && (
-                <Descriptions.Item label="Timeline task" span={2}>{fmtRange(detail.taskStartDate, detail.taskDueDate)}</Descriptions.Item>
+                <Descriptions.Item label="Thời gian công việc" span={2}>{fmtRange(detail.taskStartDate, detail.taskDueDate)}</Descriptions.Item>
               )}
               <Descriptions.Item label="Số lượng">{detail.quantity}</Descriptions.Item>
               <Descriptions.Item label="Effort">{detail.effortPercent}%</Descriptions.Item>

@@ -84,7 +84,7 @@ export default function LeaveApprovalPage({ mode }) {
 
   const columns = [
     { title: 'Nhân viên', dataIndex: 'staffName', key: 'staffName' },
-    { title: 'Team', dataIndex: 'teamName', key: 'teamName', render: (v) => v || '—' },
+    { title: 'Nhóm', dataIndex: 'teamName', key: 'teamName', render: (v) => v || '—' },
     {
       title: 'Thời gian', key: 'period',
       render: (_, r) => `${dayjs(r.startDate).format('DD/MM/YYYY')} → ${dayjs(r.endDate).format('DD/MM/YYYY')}`,

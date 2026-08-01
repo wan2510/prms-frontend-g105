@@ -1,44 +1,39 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  Table, Tag, Button, Card, Modal, Form, Input,
-  Alert, Spin, message, Descriptions, Divider,
-  Typography, Badge, Timeline, Radio,
+  Alert, Badge, Button, Card, Table, Tag, Typography,
 } from 'antd';
-import {
-  WarningOutlined, EyeOutlined, MessageOutlined, ReloadOutlined
-} from '@ant-design/icons';
-import 'dayjs';
-import {
-  getConflictCases,
-  getConflictCase,
-  respondToProposal,
-} from '../../ResourceManager/services/conflictService';
-import { CONFLICT_STATUS, RESOLUTION_TYPE } from '../../../utils/enums';
+import { EyeOutlined, ReloadOutlined, WarningOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { getConflictCases } from '../../ResourceManager/services/conflictService';
+import { CONFLICT_STATUS, CONFLICT_TYPE } from '../../../utils/enums';
 
-const { TextArea } = Input;
-const { Title, Text, Paragraph } = Typography;
+const { Title, Text } = Typography;
 
-// Enum tập trung — Backend là nguồn chuẩn (src/utils/enums.js).
-const RESOLUTION_TYPE_LABELS = Object.fromEntries(
-  Object.entries(RESOLUTION_TYPE).map(([k, v]) => [k, v.label]),
-);
-// CONFLICT_STATUS: { badge, label } theo key BE Open|InReview|Resolved|Escalated|Closed
-const STATUS_MAP = CONFLICT_STATUS;
-
+/**
+ * SCR-34 — DANH SÁCH xung đột cho Project Manager và Team Lead (chung component,
+ * chỉ khác nhãn). Backend đã lọc sẵn theo vai trò: PM thấy vụ việc của nhân sự
+ * đang tham gia dự án mình sở hữu, TL thấy vụ việc của thành viên team mình.
+ *
+ * Phần xử lý nằm ở trang riêng {@code /pm/conflicts/:caseId} hoặc
+ * {@code /tl/conflicts/:caseId} (ConflictDetailPage) — nơi có dải tải theo thời
+ * gian, ô bỏ phiếu và ô phản hồi phương án. Trước đây tất cả nằm trong pop-up nên
+ * không nhìn được xung đột trên trục thời gian.
+ */
 export default function PMConflictPage({ actorLabel = 'Project Manager' }) {
-  const [cases,          setCases]          = useState([]);
-  const [loading,        setLoading]        = useState(false);
-  const [error,          setError]          = useState(null);
-  const [refreshKey,     setRefreshKey]     = useState(0);
-  const [detailOpen,     setDetailOpen]     = useState(false);
-  const [detail,         setDetail]         = useState(null);
-  const [detailLoad,     setDetailLoad]     = useState(false);
-  const [respondOpen,    setRespondOpen]    = useState(false);
-  const [respondLoad,    setRespondLoad]    = useState(false);
-  const [activeProposal, setActiveProposal] = useState(null);
-  const [respondForm]                       = Form.useForm();
+  const navigate = useNavigate();
+  const [cases, setCases] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const basePath = useMemo(() => {
+    const u = JSON.parse(localStorage.getItem('user') || '{}');
+    return u.role === 'TEAM_LEAD' ? '/tl/conflicts' : '/pm/conflicts';
+  }, []);
 
   const fetchList = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
       const data = await getConflictCases();
       setCases(Array.isArray(data) ? data : (data?.content ?? []));
@@ -49,66 +44,45 @@ export default function PMConflictPage({ actorLabel = 'Project Manager' }) {
     }
   }, []);
 
-  useEffect(() => {
-    let isMounted = true;
-    Promise.resolve().then(() => {
-      if (isMounted) {
-        setLoading(true);
-        setError(null);
-        fetchList();
-      }
-    });
-    return () => { isMounted = false; };
-  }, [refreshKey, fetchList]);
+  useEffect(() => { fetchList(); }, [fetchList]);
 
-  const openDetail = async (record) => {
-    setDetailOpen(true);
-    setDetail(null);
-    setDetailLoad(true);
-    try {
-      const data = await getConflictCase(record.caseId ?? record.id);
-      setDetail(data);
-      const pending = (data.proposals ?? []).find(p => p.responseStatus === 'Pending');
-      setActiveProposal(pending || null);
-    } catch {
-      message.error('Không thể tải thông tin chi tiết xung đột.');
-      setDetailOpen(false);
-    } finally {
-      setDetailLoad(false);
-    }
-  };
+  const openCase = (r) => navigate(`${basePath}/${r.caseId ?? r.id}`);
 
-  const submitRespond = async (vals) => {
-    setRespondLoad(true);
-    try {
-      await respondToProposal(detail.caseId ?? detail.id, activeProposal.proposalId, {
-        action: vals.action,
-        counterComment: vals.action === 'COUNTER' ? vals.counterComment : 'Đồng ý phương án',
-      });
-      message.success('Đã gửi phản hồi thành công.');
-      setRespondOpen(false);
-      setDetailOpen(false);
-      setRefreshKey(p => p + 1);
-    } catch (err) {
-      message.error(err?.response?.data?.message || 'Gửi phản hồi thất bại.');
-    } finally {
-      setRespondLoad(false);
-    }
-  };
+  const pendingCount = (r) => (r.proposals ?? []).filter((p) => p.responseStatus === 'Pending').length;
 
   const columns = [
-    { title: 'Case ID', dataIndex: 'caseId', key: 'caseId', render: (v) => <Text code>#{v}</Text> },
+    { title: 'Mã vụ việc', dataIndex: 'caseId', key: 'caseId', width: 110, render: (v) => <Text code>#{v}</Text> },
     { title: 'Nhân viên bị ảnh hưởng', dataIndex: 'affectedStaffName', key: 'affectedStaffName' },
-    { title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType', render: (v) => <Tag color="red">{v}</Tag> },
-    { title: 'Mức độ', dataIndex: 'severity', key: 'severity', render: (v) => <Tag color={v === 'HIGH' ? 'volcano' : 'orange'}>{v}</Tag> },
     {
-      title: 'Trạng thái', dataIndex: 'status', key: 'status',
-      render: (s) => {
-        const cfg = STATUS_MAP[s] || { badge: 'default', label: s };
-        return <Badge status={cfg.badge} text={cfg.label} />;
-      }
+      title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType',
+      render: (v) => <Tag color={CONFLICT_TYPE[v]?.color || 'default'}>{CONFLICT_TYPE[v]?.label || v}</Tag>,
     },
-    { title: 'Hành động', key: 'action', render: (_, r) => <Button type="link" icon={<EyeOutlined />} onClick={() => openDetail(r)}>Xem chi tiết</Button> },
+    {
+      title: 'Dự án liên quan', dataIndex: 'involvedProjects', key: 'involvedProjects',
+      render: (arr) => (Array.isArray(arr) && arr.length ? arr.map((p) => <Tag key={p} color="blue">{p}</Tag>) : '—'),
+    },
+    {
+      title: 'Chờ bạn phản hồi', key: 'pending', width: 150,
+      render: (_, r) => {
+        const n = pendingCount(r);
+        return n ? <Tag color="gold">{n} phương án</Tag> : <Text type="secondary">—</Text>;
+      },
+    },
+    {
+      title: 'Phát hiện', dataIndex: 'detectedAt', key: 'detectedAt', width: 140,
+      render: (v) => (v ? dayjs(v).format('DD/MM/YYYY HH:mm') : '—'),
+    },
+    {
+      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 150,
+      render: (s) => {
+        const cfg = CONFLICT_STATUS[s] || { badge: 'default', label: s };
+        return <Badge status={cfg.badge} text={cfg.label} />;
+      },
+    },
+    {
+      title: 'Hành động', key: 'action', width: 110, fixed: 'right',
+      render: (_, r) => <Button type="link" icon={<EyeOutlined />} size="small" onClick={() => openCase(r)}>Xem &amp; phản hồi</Button>,
+    },
   ];
 
   return (
@@ -117,78 +91,20 @@ export default function PMConflictPage({ actorLabel = 'Project Manager' }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Title level={4} style={{ margin: 0 }}>
             <WarningOutlined style={{ color: '#faad14', marginRight: 8 }} />
-            Danh sách Xung đột Nguồn lực — Quyền {actorLabel}
+            Xung đột nguồn lực — quyền {actorLabel}
           </Title>
-          <Button icon={<ReloadOutlined />} onClick={() => setRefreshKey(p => p + 1)} loading={loading}>Làm mới</Button>
+          <Button icon={<ReloadOutlined />} onClick={fetchList} loading={loading}>Làm mới</Button>
         </div>
       </Card>
 
       {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
 
-      <Table rowKey={(r) => r.caseId ?? r.id} columns={columns} dataSource={cases} loading={loading} size="small" />
-
-      <Modal open={detailOpen} title={`Chi tiết Xung đột vụ việc #${detail?.caseId ?? ''}`} onCancel={() => setDetailOpen(false)} footer={null} width={700}>
-        {detailLoad ? <Spin style={{ display: 'block', margin: '40px auto' }} /> : detail && (
-          <>
-            <Descriptions size="small" bordered column={2} style={{ marginTop: 12 }}>
-              <Descriptions.Item label="Nhân viên bị over">{detail.affectedStaffName}</Descriptions.Item>
-              <Descriptions.Item label="Mức độ nghiêm trọng"><Tag color="red">{detail.severity}</Tag></Descriptions.Item>
-              <Descriptions.Item label="Dự án liên quan" span={2}>{detail.involvedProjects?.map(p => <Tag key={p} color="blue">{p}</Tag>)}</Descriptions.Item>
-              <Descriptions.Item label="Mô tả xung đột" span={2}><Paragraph style={{ margin: 0 }}>{detail.description}</Paragraph></Descriptions.Item>
-            </Descriptions>
-
-            <Divider style={{ margin: '16px 0' }}>Đề xuất điều phối từ Resource Manager</Divider>
-            {activeProposal ? (
-              <Alert
-                type="warning"
-                message={<Text strong>Phương án đề xuất: {RESOLUTION_TYPE_LABELS[activeProposal.optionType] || activeProposal.optionType}</Text>}
-                description={
-                  <div style={{ marginTop: 6 }}>
-                    <Paragraph type="secondary">{activeProposal.description}</Paragraph>
-                    <Button type="primary" size="small" icon={<MessageOutlined />} onClick={() => { respondForm.resetFields(); setRespondOpen(true); }}>Phản hồi đề xuất này</Button>
-                  </div>
-                }
-              />
-            ) : (
-              <Alert type="info" message="Hiện không có đề xuất nào đang chờ bạn phê duyệt." showIcon />
-            )}
-
-            {detail.proposals && detail.proposals.length > 0 && (
-              <>
-                <div style={{ fontWeight: 600, marginTop: 16, marginBottom: 8 }}>Lịch sử thương lượng phương án:</div>
-                <Timeline size="small" items={detail.proposals.map((p, i) => ({
-                  key: i,
-                  color: p.responseStatus === 'Accepted' ? 'green' : p.responseStatus === 'Rejected' ? 'red' : 'blue',
-                  children: (
-                    <div>
-                      <Text strong>{RESOLUTION_TYPE_LABELS[p.optionType] || p.optionType}</Text> - <Tag>{p.responseStatus}</Tag>
-                      <div>{p.description}</div>
-                    </div>
-                  )
-                }))} />
-              </>
-            )}
-          </>
-        )}
-      </Modal>
-
-      <Modal open={respondOpen} title="Gửi phản hồi phương án điều phối" onCancel={() => setRespondOpen(false)} onOk={() => respondForm.submit()} confirmLoading={respondLoad}>
-        <Form form={respondForm} layout="vertical" onFinish={submitRespond} style={{ marginTop: 12 }}>
-          <Form.Item name="action" label="Quyết định của bạn" rules={[{ required: true, message: 'Vui lòng chọn hành động' }]}>
-            <Radio.Group>
-              <Radio value="ACCEPT"><Text type="success" strong>Chấp nhận phương án</Text></Radio>
-              <Radio value="COUNTER"><Text type="warning" strong>Từ chối & Ý kiến phản hồi ngược</Text></Radio>
-            </Radio.Group>
-          </Form.Item>
-          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.action !== cur.action}>
-            {({ getFieldValue }) => getFieldValue('action') === 'COUNTER' && (
-              <Form.Item name="counterComment" label="Ý kiến đối ứng / Lý do từ chối" rules={[{ required: true, message: 'Nhập ý kiến đối ứng cụ thể' }]}>
-                <TextArea rows={3} placeholder="Ghi rõ lý do không thể giảm % hoặc giải pháp thay thế dự kiến..." />
-              </Form.Item>
-            )}
-          </Form.Item>
-        </Form>
-      </Modal>
+      <Table
+        rowKey={(r) => r.caseId ?? r.id} columns={columns} dataSource={cases} loading={loading}
+        size="small" scroll={{ x: 1100 }}
+        onRow={(r) => ({ onClick: () => openCase(r), style: { cursor: 'pointer' } })}
+        locale={{ emptyText: 'Không có vụ việc xung đột nào liên quan tới bạn' }}
+      />
     </div>
   );
 }

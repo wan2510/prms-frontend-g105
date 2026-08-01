@@ -19,7 +19,7 @@ const { Option } = Select;
 const STATUS_CONFIG = {
   available:  { color: 'success',   label: 'Khả dụng',       badge: '#52c41a' },
   allocated:  { color: 'processing', label: 'Đang phân bổ',   badge: '#1677ff' },
-  over:       { color: 'error',      label: 'Over-allocated',  badge: '#ff4d4f' },
+  over:       { color: 'error',      label: 'Quá tải',  badge: '#ff4d4f' },
   on_leave:   { color: 'warning',    label: 'Nghỉ phép',       badge: '#faad14' },
 };
 
@@ -147,11 +147,11 @@ export default function ResourceInventoryPage() {
         </Space>
       ),
     },
-    { title: 'Team',      dataIndex: 'department', key: 'department', width: 130 },
-    { title: 'Position',  dataIndex: 'position',   key: 'position',   width: 130 },
-    { title: 'Level',     dataIndex: 'level',      key: 'level',      width: 100 },
+    { title: 'Nhóm',      dataIndex: 'department', key: 'department', width: 130 },
+    { title: 'Vị trí',  dataIndex: 'position',   key: 'position',   width: 130 },
+    { title: 'Cấp bậc',     dataIndex: 'level',      key: 'level',      width: 100 },
     {
-      title: 'Skill', dataIndex: 'skills', key: 'skills',
+      title: 'Kỹ năng', dataIndex: 'skills', key: 'skills',
       render: (skills) =>
         Array.isArray(skills)
           ? skills.slice(0, 3).map((s) => (
@@ -160,7 +160,7 @@ export default function ResourceInventoryPage() {
           : '—',
     },
     {
-      title: 'Allocation %', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 150,
+      title: 'Phân bổ (%)', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 150,
       render: (v) => (
         <Progress
           percent={v ?? 0}
@@ -172,17 +172,17 @@ export default function ResourceInventoryPage() {
       ),
     },
     {
-      title: 'Available %', key: 'availablePercent', width: 110,
+      title: 'Còn trống (%)', key: 'availablePercent', width: 110,
       render: (_, r) => {
         const avail = Math.max(0, 100 - (r.allocationPercent ?? 0));
         return avail === 0
-          ? <Tag color="red">Unavailable</Tag>
+          ? <Tag color="red">Không sẵn sàng</Tag>
           : <span>{avail}%</span>;
       },
     },
     {
-      title: 'Current Project', dataIndex: 'currentProject', key: 'currentProject', width: 140,
-      render: (p) => p ? <Tag color="blue">{p}</Tag> : <Tag>Available</Tag>,
+      title: 'Dự án hiện tại', dataIndex: 'currentProject', key: 'currentProject', width: 140,
+      render: (p) => p ? <Tag color="blue">{p}</Tag> : <Tag>Sẵn sàng</Tag>,
     },
     {
       title: 'Trạng thái', key: 'status', width: 150,
@@ -213,7 +213,7 @@ export default function ResourceInventoryPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <Title level={4} style={{ margin: 0 }}>
           <TeamOutlined style={{ color: '#fa8c16', marginRight: 8 }} />
-          Resource Inventory
+          Danh sách nguồn lực
         </Title>
         <Button icon={<ReloadOutlined />} onClick={() => fetchList()} loading={loading}>
           Làm mới
@@ -241,27 +241,27 @@ export default function ResourceInventoryPage() {
             <Input prefix={<SearchOutlined />} placeholder="Tên / email..." allowClear style={{ width: 200 }} />
           </Form.Item>
           <Form.Item name="department" style={{ marginBottom: 0 }}>
-            <Select placeholder="Team" allowClear style={{ width: 140 }}>
+            <Select placeholder="Nhóm" allowClear style={{ width: 140 }}>
               {departments.map((d) => <Option key={d} value={d}>{d}</Option>)}
             </Select>
           </Form.Item>
           <Form.Item name="position" style={{ marginBottom: 0 }}>
-            <Select placeholder="Position" allowClear style={{ width: 140 }}>
+            <Select placeholder="Vị trí" allowClear style={{ width: 140 }}>
               {positions.map((p) => <Option key={p} value={p}>{p}</Option>)}
             </Select>
           </Form.Item>
           <Form.Item name="level" style={{ marginBottom: 0 }}>
-            <Select placeholder="Level" allowClear style={{ width: 120 }}>
+            <Select placeholder="Cấp bậc" allowClear style={{ width: 120 }}>
               {LEVEL_OPTIONS.map((l) => <Option key={l} value={l}>{l}</Option>)}
             </Select>
           </Form.Item>
           <Form.Item name="skill" style={{ marginBottom: 0 }}>
-            <Select placeholder="Skill" allowClear style={{ width: 140 }} showSearch>
+            <Select placeholder="Kỹ năng" allowClear style={{ width: 140 }} showSearch>
               {skills.map((s) => <Option key={s} value={s}>{s}</Option>)}
             </Select>
           </Form.Item>
           <Form.Item name="status" style={{ marginBottom: 0 }}>
-            <Select placeholder="Availability" allowClear style={{ width: 150 }}>
+            <Select placeholder="Tình trạng sẵn sàng" allowClear style={{ width: 150 }}>
               {Object.entries(STATUS_CONFIG).map(([k, v]) => (
                 <Option key={k} value={k}>{v.label}</Option>
               ))}
@@ -270,7 +270,7 @@ export default function ResourceInventoryPage() {
           <Form.Item style={{ marginBottom: 0 }}>
             <Space>
               <Button type="primary" htmlType="submit" icon={<FilterOutlined />}>Lọc</Button>
-              <Button onClick={resetFilters}>Reset</Button>
+              <Button onClick={resetFilters}>Đặt lại</Button>
             </Space>
           </Form.Item>
         </Form>
@@ -327,8 +327,8 @@ export default function ResourceInventoryPage() {
             <Divider />
             <Descriptions size="small" bordered column={2} labelStyle={{ width: 120 }}>
               <Descriptions.Item label="Phòng ban" span={2}>{detail.department ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="Level">{detail.level ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="Utilization">
+              <Descriptions.Item label="Cấp bậc">{detail.level ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Hiệu suất sử dụng">
                 <Progress
                   percent={detail.allocationPercent ?? 0}
                   size="small"

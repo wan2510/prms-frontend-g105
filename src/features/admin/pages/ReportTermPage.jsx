@@ -166,7 +166,7 @@ function ReportTermPage() {
   const columns = [
     { title: 'STT', width: 55, render: (_, __, i) => i + 1 },
     {
-      title: 'Report Term', key: 'term',
+      title: 'Kỳ báo cáo', key: 'term',
       render: (_, r) => (
         <Space direction="vertical" size={0}>
           <span style={{ fontWeight: 600 }}>{r.name}</span>
@@ -247,7 +247,7 @@ function ReportTermPage() {
       <div style={{ marginBottom: 24 }}>
         <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
           <FileTextOutlined style={{ marginRight: 8, color: '#722ed1' }} />
-          Report Terms
+          Danh mục kỳ báo cáo
         </h2>
         <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
           Quản lý kỳ báo cáo — tạo, cập nhật và đóng term (UC-52)

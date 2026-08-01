@@ -1,0 +1,264 @@
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Form, Input, Select, InputNumber, DatePicker, Checkbox, Row, Col, Divider, message,
+} from 'antd';
+import dayjs from 'dayjs';
+import FormPageShell from '../../shared/components/FormPageShell';
+import {
+  getTasks, getMyProjects, createTask, updateTask, getAzureStatus,
+} from '../services/pmService';
+import { listMilestones, listScopeItems } from '../../shared/services/planningService';
+
+const { TextArea } = Input;
+const LIST_PATH = '/pm/tasks';
+
+/**
+ * Trang Tạo / Sửa công việc (SCR-28).
+ *
+ * Trước đây là Modal 8 trường trong PMTasksPage. Nay là trang riêng
+ * (/pm/tasks/new?projectId=... và /pm/tasks/:id/edit) — cùng pattern với
+ * AllocationRequestFormPage / StaffFormPage.
+ *
+ * Dự án lấy từ đâu:
+ *   - Tạo mới: query param projectId (trang danh sách truyền theo dự án đang chọn),
+ *     nên F5 vẫn giữ đúng dự án.
+ *   - Sửa: từ chính task. Backend không có GET /pm/tasks/{id}, nhưng GET /pm/tasks
+ *     không kèm projectId trả về mọi task thuộc dự án PM sở hữu → lọc theo id từ đó,
+ *     khỏi phải thêm endpoint mới.
+ *
+ * KHÔNG có ô "Người được giao": việc gán/đổi người làm nằm ở modal "Gán nhân sự"
+ * bên trang danh sách (SCR-30), và trang này cố ý không gửi assignedStaffId để
+ * Backend giữ nguyên người đang được giao.
+ */
+export default function TaskFormPage() {
+  const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [form] = Form.useForm();
+
+  const isEdit = id != null;
+
+  const [projectId, setProjectId] = useState(null);
+  const [projectName, setProjectName] = useState('');
+  const [milestones, setMilestones] = useState([]);
+  const [scopeItems, setScopeItems] = useState([]);
+  const [azureConfigured, setAzureConfigured] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  // Quay lại đúng dự án đang xem, không tụt về dự án đầu tiên của danh sách.
+  const backTo = projectId ? `${LIST_PATH}?projectId=${projectId}` : LIST_PATH;
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      let pid = null;
+
+      if (isEdit) {
+        const res = await getTasks();
+        const list = Array.isArray(res) ? res : (res?.content ?? []);
+        const task = list.find((t) => String(t.taskId) === String(id));
+        if (!task) {
+          message.error('Không tìm thấy task, hoặc task không thuộc dự án của bạn.');
+          navigate(LIST_PATH);
+          return;
+        }
+        pid = task.projectId;
+        setProjectName(task.projectName ?? '');
+        form.setFieldsValue({
+          title: task.title,
+          description: task.description,
+          startDate: task.startDate ? dayjs(task.startDate) : undefined,
+          dueDate: task.dueDate ? dayjs(task.dueDate) : undefined,
+          plannedHours: task.plannedHours != null ? Number(task.plannedHours) : undefined,
+          milestoneId: task.milestoneId ?? undefined,
+          scopeId: task.scopeId ?? undefined,
+          syncToAzure: false,
+        });
+      } else {
+        const q = searchParams.get('projectId');
+        pid = q ? Number(q) : null;
+        if (!pid) {
+          message.error('Chưa chọn dự án — hãy chọn dự án ở màn Quản lý công việc.');
+          navigate(LIST_PATH);
+          return;
+        }
+        form.setFieldsValue({ syncToAzure: false });
+        getMyProjects()
+          .then((res) => {
+            const list = Array.isArray(res) ? res : (res?.content ?? []);
+            const p = list.find((x) => (x.projectId ?? x.id) === pid);
+            setProjectName(p?.projectName ?? p?.name ?? '');
+          })
+          .catch(() => {});
+      }
+
+      setProjectId(pid);
+
+      const [ms, scopes] = await Promise.all([
+        listMilestones(pid).catch(() => []),
+        listScopeItems(pid).catch(() => []),
+      ]);
+      setMilestones(Array.isArray(ms) ? ms : (ms?.content ?? []));
+      setScopeItems(Array.isArray(scopes) ? scopes : (scopes?.content ?? []));
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Không tải được dữ liệu của task.');
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, isEdit]);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    let mounted = true;
+    getAzureStatus()
+      .then((res) => { if (mounted) setAzureConfigured(!!res?.configured); })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  const handleSubmit = () => {
+    form.validateFields().then(async (values) => {
+      setSaving(true);
+      // Backend nhận LocalDate -> gửi chuỗi 'YYYY-MM-DD', không gửi object dayjs.
+      const payload = {
+        ...values,
+        startDate: values.startDate.format('YYYY-MM-DD'),
+        dueDate: values.dueDate.format('YYYY-MM-DD'),
+        milestoneId: values.milestoneId ?? null,
+        scopeId: values.scopeId ?? null,
+      };
+      try {
+        if (isEdit) {
+          await updateTask(id, payload);
+          message.success('Đã cập nhật task.');
+        } else {
+          await createTask({ projectId, ...payload });
+          message.success('Đã tạo task.');
+        }
+        navigate(backTo);
+      } catch (err) {
+        message.error(err?.response?.data?.message || 'Thao tác thất bại.');
+      } finally {
+        setSaving(false);
+      }
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
+  };
+
+  return (
+    <FormPageShell
+      title={isEdit ? 'Cập nhật công việc' : 'Tạo công việc mới'}
+      subtitle={projectName ? `Dự án: ${projectName}` : 'Công việc thuộc dự án bạn đang quản lý.'}
+      backTo={backTo}
+      loading={loading}
+      submitting={saving}
+      submitText={isEdit ? 'Lưu thay đổi' : 'Tạo Task'}
+      onSubmit={handleSubmit}
+    >
+      <Form form={form} layout="vertical">
+        <Divider orientation="left" orientationMargin={0} style={{ marginTop: 0 }}>
+          Nội dung công việc
+        </Divider>
+        <Form.Item
+          name="title" label="Tiêu đề"
+          rules={[{ required: true, message: 'Nhập tiêu đề' }, { max: 300 }]}
+        >
+          <Input placeholder="VD: Thiết kế API đăng nhập" />
+        </Form.Item>
+        <Form.Item name="description" label="Mô tả" rules={[{ max: 2000 }]}>
+          <TextArea rows={4} placeholder="Mô tả chi tiết yêu cầu của công việc..." />
+        </Form.Item>
+
+        {/* Backend bắt buộc startDate + dueDate + plannedHours: ngày công là mẫu số,
+            giờ kế hoạch là tử số khi quy task ra mức chiếm dụng nhân sự (effortPercent). */}
+        <Divider orientation="left" orientationMargin={0}>Lịch &amp; khối lượng</Divider>
+        <Row gutter={16}>
+          <Col xs={24} md={8}>
+            <Form.Item
+              name="startDate" label="Ngày bắt đầu"
+              rules={[{ required: true, message: 'Chọn ngày bắt đầu' }]}
+            >
+              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn ngày" />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={8}>
+            <Form.Item
+              name="dueDate" label="Hạn hoàn thành"
+              dependencies={['startDate']}
+              rules={[
+                { required: true, message: 'Chọn hạn hoàn thành' },
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    const start = getFieldValue('startDate');
+                    if (!value || !start || !value.isBefore(start, 'day')) return Promise.resolve();
+                    return Promise.reject(new Error('Hạn hoàn thành không được sớm hơn ngày bắt đầu'));
+                  },
+                }),
+              ]}
+            >
+              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn ngày" />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={8}>
+            <Form.Item
+              name="plannedHours" label="Số giờ kế hoạch"
+              rules={[
+                { required: true, message: 'Nhập số giờ kế hoạch' },
+                { type: 'number', min: 0.01, max: 9999.99, message: 'Số giờ phải trong khoảng 0.01 – 9999.99' },
+                // Không dùng precision={2} vì nó ép hiển thị "16.00" khi gõ 16.
+                // Thay bằng rule: nhập bao nhiêu hiện bấy nhiêu, chỉ chặn quá 2 chữ
+                // số thập phân — cột DECIMAL(6,2) sẽ làm tròn ngầm nếu để lọt.
+                {
+                  validator: (_, value) =>
+                    value == null || Math.abs(value * 100 - Math.round(value * 100)) < 1e-9
+                      ? Promise.resolve()
+                      : Promise.reject(new Error('Tối đa 2 chữ số thập phân (VD: 16.5 hoặc 16.25)')),
+                },
+              ]}
+            >
+              <InputNumber
+                min={0.01} max={9999.99} step={0.5}
+                style={{ width: '100%' }} addonAfter="giờ" placeholder="VD: 16"
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Divider orientation="left" orientationMargin={0}>Gắn vào kế hoạch (tuỳ chọn)</Divider>
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <Form.Item name="milestoneId" label="Milestone">
+              <Select
+                allowClear showSearch placeholder="Gắn task vào milestone của dự án"
+                optionFilterProp="label"
+                options={milestones.map((m) => ({ value: m.milestoneId, label: m.name }))}
+              />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
+            <Form.Item name="scopeId" label="Scope">
+              <Select
+                allowClear showSearch placeholder="Gắn task vào scope của dự án"
+                optionFilterProp="label"
+                options={scopeItems.map((s) => ({
+                  value: s.scopeId,
+                  label: `${s.inScope ? 'In-Scope' : 'Out-of-Scope'} · ${s.description}`,
+                }))}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Form.Item name="syncToAzure" valuePropName="checked" style={{ marginBottom: 0 }}>
+          <Checkbox disabled={!azureConfigured}>
+            Đồng bộ sang Azure DevOps ngay {azureConfigured ? '' : '(chưa cấu hình)'}
+          </Checkbox>
+        </Form.Item>
+      </Form>
+    </FormPageShell>
+  );
+}

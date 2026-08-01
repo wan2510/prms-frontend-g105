@@ -52,7 +52,7 @@ function HRSkillRequestsPage() {
 
   const columns = [
     { title: 'Nhân viên', dataIndex: 'staffName', key: 'staffName' },
-    { title: 'Team', dataIndex: 'teamName', key: 'teamName', render: (v) => v || '—' },
+    { title: 'Nhóm', dataIndex: 'teamName', key: 'teamName', render: (v) => v || '—' },
     { title: 'Kỹ năng', dataIndex: 'skillName', key: 'skillName' },
     { title: 'Level hiện tại', dataIndex: 'currentLevelName', key: 'currentLevelName', render: (v) => v || '—' },
     { title: 'Level mong muốn', dataIndex: 'requestedLevelName', key: 'requestedLevelName', render: (v) => v || '—' },

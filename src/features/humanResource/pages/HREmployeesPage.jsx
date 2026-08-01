@@ -159,16 +159,16 @@ function HREmployeesPage() {
     },
     { title: 'Họ và tên', dataIndex: 'fullName', key: 'fullName', width: 160 },
     {
-      title: 'Username', dataIndex: 'username', key: 'username', width: 110,
+      title: 'Tên đăng nhập', dataIndex: 'username', key: 'username', width: 110,
       render: (v) => <span style={{ fontFamily: 'monospace' }}>{v}</span>,
     },
     {
       title: 'Email', dataIndex: 'email', key: 'email', width: 190,
       render: (v) => <span style={{ color: '#888', fontSize: 13 }}>{v}</span>,
     },
-    { title: 'Team', dataIndex: 'team', key: 'team', width: 130, render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
+    { title: 'Nhóm', dataIndex: 'team', key: 'team', width: 130, render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
     { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', width: 120, render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
-    { title: 'Level', dataIndex: 'jobLevelName', key: 'jobLevelName', width: 90, render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
+    { title: 'Cấp bậc', dataIndex: 'jobLevelName', key: 'jobLevelName', width: 90, render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
     { title: 'Hợp đồng', dataIndex: 'contractType', key: 'contractType', width: 100 },
     {
       title: 'Vai trò hệ thống', dataIndex: 'systemRole', key: 'systemRole', width: 150,
@@ -183,8 +183,8 @@ function HREmployeesPage() {
       title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 100,
       render: (status) =>
         status === 'active'
-          ? <Badge status="success" text="Active" />
-          : <Badge status="default" text="Inactive" />,
+          ? <Badge status="success" text="Đang hoạt động" />
+          : <Badge status="default" text="Ngừng hoạt động" />,
     },
     {
       title: 'Thao tác', key: 'action', width: 90, fixed: 'right',
@@ -232,12 +232,12 @@ function HREmployeesPage() {
         </Col>
         <Col xs={8}>
           <Card size="small">
-            <Statistic title="Active" value={activeCount} prefix={<CheckCircleOutlined />} valueStyle={{ color: '#52c41a' }} />
+            <Statistic title="Đang hoạt động" value={activeCount} prefix={<CheckCircleOutlined />} valueStyle={{ color: '#52c41a' }} />
           </Card>
         </Col>
         <Col xs={8}>
           <Card size="small">
-            <Statistic title="Inactive" value={inactiveCount} prefix={<StopOutlined />} valueStyle={{ color: '#ff4d4f' }} />
+            <Statistic title="Ngừng hoạt động" value={inactiveCount} prefix={<StopOutlined />} valueStyle={{ color: '#ff4d4f' }} />
           </Card>
         </Col>
       </Row>
@@ -261,8 +261,8 @@ function HREmployeesPage() {
             </Select>
             <Select value={filterStatus} onChange={setFilterStatus} style={{ width: 130 }}>
               <Option value="all">Tất cả trạng thái</Option>
-              <Option value="active">Active</Option>
-              <Option value="inactive">Inactive</Option>
+              <Option value="active">Đang hoạt động</Option>
+              <Option value="inactive">Ngừng hoạt động</Option>
             </Select>
           </Space>
           <Space>
@@ -270,7 +270,7 @@ function HREmployeesPage() {
               Xuất tài khoản NV mới
             </Button>
             <Button icon={<FileExcelOutlined />} onClick={() => setImportOpen(true)}>
-              Import Excel
+              Nhập từ Excel
             </Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>
               Thêm nhân viên

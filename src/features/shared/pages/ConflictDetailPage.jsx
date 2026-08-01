@@ -1,0 +1,529 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Alert, Badge, Button, Card, Col, DatePicker, Descriptions, Divider, Empty,
+  Form, Input, InputNumber, Modal, Radio, Row, Select, Space, Spin, Steps,
+  Tag, Typography, message,
+} from 'antd';
+import {
+  ArrowLeftOutlined, ArrowUpOutlined, CheckCircleOutlined, CloseCircleOutlined,
+  EditOutlined, LikeOutlined, DislikeOutlined, MessageOutlined, ReloadOutlined,
+  ThunderboltOutlined, UserSwitchOutlined, WarningOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import EffortTimelineChart from '../components/EffortTimelineChart';
+import {
+  analyseConflictCase, castVote, closeConflictCase, createEscalationCase,
+  getConflictCase, getConflictTimeline, getStaffAllocationAnalysis,
+  proposeResolution, respondToProposal, substituteAssignment, updateAssignment,
+} from '../../ResourceManager/services/conflictService';
+import { CONFLICT_STATUS, CONFLICT_TYPE, RESOLUTION_TYPE } from '../../../utils/enums';
+
+const { Title, Text, Paragraph } = Typography;
+const { TextArea } = Input;
+const { RangePicker } = DatePicker;
+
+/**
+ * SCR-34/36 — MÀN XỬ LÝ XUNG ĐỘT (trang riêng, thay cho pop-up chi tiết cũ).
+ *
+ * Vì sao tách khỏi pop-up: một vụ việc gồm hồ sơ, dải tải theo thời gian, danh
+ * sách phân công và cả lịch sử thương lượng — nhồi vào Modal rộng 860px thì phải
+ * cuộn liên tục và không đặt cạnh nhau được. Trang riêng có URL còn cho phép gửi
+ * link thẳng tới một vụ việc và dùng nút Back của trình duyệt.
+ *
+ * Trọng tâm của màn là biểu đồ dải lịch: con số tổng "đang 130%" chỉ nói CÓ quá
+ * tải, còn biểu đồ nói quá tải Ở ĐOẠN NÀO — nhờ đó cách xử lý thường chỉ là lùi
+ * hoặc cắt một khoảng, thay vì bỏ hẳn một phân bổ.
+ *
+ * Dùng chung cho RM / PM / TL / Director; hành động hiển thị theo role:
+ *   RM       — phân tích, đề xuất, sửa phân công, thay người, đóng, escalate
+ *   PM / TL  — phản hồi đề xuất, bỏ phiếu
+ *   Director — bỏ phiếu, theo dõi (quyết định cuối nằm ở luồng escalation)
+ *   HR       — chỉ xem
+ */
+
+const BASE_PATH = {
+  RESOURCE_MANAGER: '/rm/conflicts',
+  PROJECT_MANAGER: '/pm/conflicts',
+  TEAM_LEAD: '/tl/conflicts',
+  DIRECTOR: '/director/conflicts',
+  HR: '/hr/conflicts',
+};
+
+const RESOLUTION_TYPE_LABELS = Object.fromEntries(
+  Object.entries(RESOLUTION_TYPE).map(([k, v]) => [k, v.label]),
+);
+
+const PROPOSAL_COLOR = { Accepted: 'green', Rejected: 'red', Pending: 'gold' };
+
+export default function ConflictDetailPage() {
+  const { caseId } = useParams();
+  const navigate = useNavigate();
+
+  const role = useMemo(() => {
+    const u = JSON.parse(localStorage.getItem('user') || '{}');
+    return u.role;
+  }, []);
+  const isRm = role === 'RESOURCE_MANAGER';
+  const canRespond = role === 'PROJECT_MANAGER' || role === 'TEAM_LEAD';
+  const canVote = ['RESOURCE_MANAGER', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DIRECTOR'].includes(role);
+
+  const [detail, setDetail] = useState(null);
+  const [timeline, setTimeline] = useState(null);
+  const [analysis, setAnalysis] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [tlLoading, setTlLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [range, setRange] = useState(null);
+
+  const [busy, setBusy] = useState(false);
+  const [proposeOpen, setProposeOpen] = useState(false);
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [respondOpen, setRespondOpen] = useState(false);
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [substOpen, setSubstOpen] = useState(false);
+  const [target, setTarget] = useState(null);
+  const [proposeForm] = Form.useForm();
+  const [closeForm] = Form.useForm();
+  const [respondForm] = Form.useForm();
+  const [assignForm] = Form.useForm();
+  const [substForm] = Form.useForm();
+
+  const loadTimeline = useCallback(async (staffId, r) => {
+    setTlLoading(true);
+    try {
+      const params = r && r[0] && r[1]
+        ? { from: r[0].format('YYYY-MM-DD'), to: r[1].format('YYYY-MM-DD') }
+        : {};
+      setTimeline(await getConflictTimeline(caseId, params));
+    } catch {
+      // Timeline hỏng không được che mất phần còn lại của hồ sơ.
+      setTimeline(null);
+      message.warning('Không tải được dải tải theo thời gian.');
+    } finally {
+      setTlLoading(false);
+    }
+    if (staffId) {
+      try {
+        setAnalysis(await getStaffAllocationAnalysis(staffId));
+      } catch {
+        setAnalysis(null);
+      }
+    }
+  }, [caseId]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getConflictCase(caseId);
+      setDetail(data);
+      await loadTimeline(data.affectedStaffId, range);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Không tải được vụ việc xung đột này.');
+    } finally {
+      setLoading(false);
+    }
+    // range đổi thì gọi loadTimeline riêng, không nạp lại cả hồ sơ.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseId, loadTimeline]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const backTo = BASE_PATH[role] || '/';
+  const status = detail?.status;
+  const locked = status === 'CLOSED' || status === 'RAISING';
+
+  // ── hành động ───────────────────────────────────────────────────────
+
+  const run = async (fn, okMsg) => {
+    setBusy(true);
+    try {
+      await fn();
+      if (okMsg) message.success(okMsg);
+      const data = await getConflictCase(caseId);
+      setDetail(data);
+      await loadTimeline(data.affectedStaffId, range);
+      return true;
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Thao tác thất bại.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doAnalyse = () => run(
+    () => analyseConflictCase(caseId),
+    'Đã chuyển vụ việc sang trạng thái Đang phân tích.',
+  );
+
+  const submitPropose = async (v) => {
+    const ok = await run(
+      () => proposeResolution(caseId, { optionType: v.optionType, description: v.description }),
+      'Đã gửi phương án đề xuất.',
+    );
+    if (ok) { setProposeOpen(false); proposeForm.resetFields(); }
+  };
+
+  const submitClose = async (v) => {
+    const ok = await run(async () => {
+      await closeConflictCase(caseId, { action: v.action, force: !!v.force });
+      if (v.action === 'ESCALATE') {
+        await createEscalationCase(caseId, {
+          recommendedOption: v.recommendedOption || '',
+          finalAnalysis: v.description || '',
+        });
+      }
+    }, v.action === 'ESCALATE' ? 'Đã trình vụ việc lên Director.' : 'Đã đóng vụ việc.');
+    if (ok) { setCloseOpen(false); closeForm.resetFields(); }
+  };
+
+  const submitRespond = async (v) => {
+    const ok = await run(
+      () => respondToProposal(caseId, target.proposalId, {
+        action: v.action,
+        counterComment: v.action === 'COUNTER' ? v.counterComment : 'Đồng ý phương án',
+      }),
+      'Đã gửi phản hồi.',
+    );
+    if (ok) { setRespondOpen(false); respondForm.resetFields(); }
+  };
+
+  const doVote = (proposal, decision) => run(
+    () => castVote(proposal.proposalId, { decision }),
+    decision === 'APPROVE' ? 'Đã bỏ phiếu tán thành.' : 'Đã bỏ phiếu phản đối.',
+  );
+
+  const submitAssign = async (v) => {
+    const ok = await run(
+      () => updateAssignment(target.assignmentId, {
+        allocationPercent: v.allocationPercent,
+        startDate: v.dateRange[0].format('YYYY-MM-DD'),
+        endDate: v.dateRange[1].format('YYYY-MM-DD'),
+      }),
+      'Đã điều chỉnh phân công — biểu đồ đã cập nhật.',
+    );
+    if (ok) setAssignOpen(false);
+  };
+
+  const submitSubst = async (v) => {
+    const ok = await run(
+      () => substituteAssignment(target.assignmentId, { newStaffId: v.newStaffId, reason: v.reason }),
+      'Đã thay thế nhân sự cho phân công này.',
+    );
+    if (ok) setSubstOpen(false);
+  };
+
+  // ── hiển thị ────────────────────────────────────────────────────────
+
+  if (loading) return <Spin style={{ display: 'block', margin: '80px auto' }} />;
+  if (error) {
+    return (
+      <div>
+        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(backTo)} style={{ marginBottom: 12 }}>Quay lại</Button>
+        <Alert type="error" message={error} showIcon />
+      </div>
+    );
+  }
+  if (!detail) return <Empty description="Không tìm thấy vụ việc" />;
+
+  const st = CONFLICT_STATUS[status] || {};
+  const ct = CONFLICT_TYPE[detail.conflictType] || {};
+  const overCap = Number(detail.currentAllocationPercent) > 100;
+  const hasConflictSegments =
+    (timeline?.reservationConflicts?.length || 0) + (timeline?.workloadConflicts?.length || 0) > 0;
+
+  return (
+    <div style={{ maxWidth: 1240, margin: '0 auto' }}>
+      <Space align="start" style={{ marginBottom: 16 }}>
+        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(backTo)} style={{ marginTop: 4 }}>Quay lại</Button>
+        <div>
+          <Title level={4} style={{ margin: 0 }}>
+            <WarningOutlined style={{ color: '#ff4d4f', marginRight: 8 }} />
+            Xử lý xung đột #{detail.caseId} — {detail.affectedStaffName}
+          </Title>
+          <Text type="secondary" style={{ fontSize: 13 }}>
+            <Tag color={ct.color}>{ct.label || detail.conflictType}</Tag>
+            <Badge status={st.badge} text={st.label || status} />
+          </Text>
+        </div>
+        <Button icon={<ReloadOutlined />} onClick={load} loading={busy} style={{ marginTop: 4 }}>Làm mới</Button>
+      </Space>
+
+      <Steps
+        size="small"
+        current={st.step ?? 0}
+        status={status === 'RAISING' ? 'error' : undefined}
+        style={{ marginBottom: 20 }}
+        items={[
+          { title: 'Phát hiện' }, { title: 'Đang phân tích' }, { title: 'Đề xuất & bỏ phiếu' },
+          { title: status === 'RAISING' ? 'Đã trình lên' : 'Đã đóng' },
+        ]}
+      />
+
+      {locked && (
+        <Alert
+          type="info" showIcon style={{ marginBottom: 16 }}
+          message={status === 'CLOSED'
+            ? 'Vụ việc đã đóng — chỉ còn xem lại, mọi thao tác đề xuất và bỏ phiếu đã khoá.'
+            : 'Vụ việc đã trình lên Director — chờ quyết định ở luồng escalation.'}
+        />
+      )}
+
+      {/* ── Dải lịch: phần chính của màn ── */}
+      <Card
+        size="small"
+        title={<span>Dải tải theo thời gian</span>}
+        style={{ marginBottom: 16 }}
+        extra={
+          <Space>
+            <Text type="secondary" style={{ fontSize: 12 }}>Khoảng xem:</Text>
+            <RangePicker
+              size="small"
+              format="DD/MM/YYYY"
+              value={range}
+              onChange={(r) => { setRange(r); loadTimeline(detail.affectedStaffId, r); }}
+              allowClear
+            />
+          </Space>
+        }
+      >
+        <Spin spinning={tlLoading}>
+          {timeline ? <EffortTimelineChart timeline={timeline} /> : <Empty description="Chưa có dữ liệu dải tải" />}
+        </Spin>
+        {!tlLoading && timeline && !hasConflictSegments && (
+          <Alert
+            type="success" showIcon style={{ marginTop: 8 }}
+            message="Trong khoảng đang xem không còn đoạn nào vượt trần. Nếu vụ việc vẫn mở, hãy kiểm tra khoảng thời gian khác trước khi đóng."
+          />
+        )}
+      </Card>
+
+      <Row gutter={16}>
+        <Col xs={24} lg={10}>
+          <Card size="small" title="Hồ sơ vụ việc" style={{ marginBottom: 16 }}>
+            <Descriptions size="small" column={1} bordered>
+              <Descriptions.Item label="Nhân viên"><Text strong>{detail.affectedStaffName}</Text></Descriptions.Item>
+              <Descriptions.Item label="Phát hiện lúc">
+                {detail.detectedAt ? dayjs(detail.detectedAt).format('DD/MM/YYYY HH:mm') : '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Tổng % phân bổ hiện tại">
+                <Text strong type={overCap ? 'danger' : 'success'}>{detail.currentAllocationPercent ?? 0}%</Text>
+                <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>(cộng dồn, không theo đoạn)</Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="Dự án liên quan">
+                {Array.isArray(detail.involvedProjects) && detail.involvedProjects.length
+                  ? detail.involvedProjects.map((p) => <Tag key={p} color="blue">{p}</Tag>)
+                  : '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Nhận định của RM">
+                <Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{detail.rmAnalysis || '—'}</Paragraph>
+              </Descriptions.Item>
+            </Descriptions>
+          </Card>
+
+          <Card size="small" title="Các phân công đang hiệu lực">
+            {Array.isArray(analysis?.assignments) && analysis.assignments.length ? (
+              analysis.assignments.map((a) => (
+                <Card
+                  key={a.assignmentId}
+                  size="small"
+                  type="inner"
+                  style={{ marginBottom: 8 }}
+                  title={<Text strong style={{ color: '#1677ff' }}>{a.projectName}</Text>}
+                  extra={<Tag color={Number(a.allocationPercent) > 80 ? 'orange' : 'blue'}>{a.allocationPercent}%</Tag>}
+                >
+                  <div style={{ fontSize: 12, color: '#8c8c8c' }}>
+                    {dayjs(a.startDate).format('DD/MM/YYYY')} → {dayjs(a.endDate).format('DD/MM/YYYY')}
+                    <Tag style={{ marginLeft: 8 }}>{a.status}</Tag>
+                  </div>
+                  {isRm && !locked && (
+                    <Space size="small" style={{ marginTop: 8 }}>
+                      <Button
+                        size="small" icon={<EditOutlined />}
+                        onClick={() => {
+                          setTarget(a);
+                          assignForm.setFieldsValue({
+                            allocationPercent: a.allocationPercent,
+                            dateRange: [dayjs(a.startDate), dayjs(a.endDate)],
+                          });
+                          setAssignOpen(true);
+                        }}
+                      >Sửa phân bổ</Button>
+                      <Button
+                        size="small" danger icon={<UserSwitchOutlined />}
+                        onClick={() => { setTarget(a); substForm.resetFields(); setSubstOpen(true); }}
+                      >Thay người</Button>
+                    </Space>
+                  )}
+                </Card>
+              ))
+            ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có phân công nào" />}
+          </Card>
+        </Col>
+
+        <Col xs={24} lg={14}>
+          <Card
+            size="small"
+            title="Phương án giải quyết & kết quả bỏ phiếu"
+            extra={isRm && status === 'ANALYSING' && (
+              <Button
+                type="primary" size="small" icon={<CheckCircleOutlined />}
+                onClick={() => { proposeForm.resetFields(); setProposeOpen(true); }}
+              >Thêm phương án</Button>
+            )}
+          >
+            {Array.isArray(detail.proposals) && detail.proposals.length ? (
+              detail.proposals.map((p) => (
+                <Card key={p.proposalId} size="small" type="inner" style={{ marginBottom: 10 }}
+                  title={
+                    <Space>
+                      <Text strong>{RESOLUTION_TYPE_LABELS[p.optionType] || p.optionType}</Text>
+                      <Tag color={PROPOSAL_COLOR[p.responseStatus] || 'default'}>{p.responseStatus}</Tag>
+                    </Space>
+                  }
+                  extra={<Text type="secondary" style={{ fontSize: 12 }}>bởi {p.proposedByName}</Text>}
+                >
+                  <Paragraph style={{ marginBottom: 8, whiteSpace: 'pre-wrap' }}>{p.description}</Paragraph>
+                  <Space wrap>
+                    <Tag color="green">Tán thành: {p.approveCount ?? 0}</Tag>
+                    <Tag color="red">Phản đối: {p.rejectCount ?? 0}</Tag>
+                    {p.myVote && <Tag color="blue">Phiếu của bạn: {p.myVote === 'APPROVE' ? 'Tán thành' : 'Phản đối'}</Tag>}
+                  </Space>
+                  {!locked && (
+                    <Space wrap style={{ marginTop: 10 }}>
+                      {canVote && !p.myVote && (
+                        <>
+                          <Button size="small" icon={<LikeOutlined />} loading={busy}
+                            onClick={() => doVote(p, 'APPROVE')}>Tán thành</Button>
+                          <Button size="small" danger icon={<DislikeOutlined />} loading={busy}
+                            onClick={() => doVote(p, 'REJECT')}>Phản đối</Button>
+                        </>
+                      )}
+                      {canRespond && p.responseStatus === 'Pending' && (
+                        <Button size="small" type="primary" icon={<MessageOutlined />}
+                          onClick={() => { setTarget(p); respondForm.resetFields(); setRespondOpen(true); }}
+                        >Phản hồi phương án</Button>
+                      )}
+                    </Space>
+                  )}
+                </Card>
+              ))
+            ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có phương án nào được đề xuất" />}
+          </Card>
+
+          {isRm && !locked && (
+            <Card size="small" title="Hành động của Resource Manager" style={{ marginTop: 16 }}>
+              <Space wrap>
+                {status === 'DETECTED' && (
+                  <Button type="primary" icon={<ThunderboltOutlined />} loading={busy} onClick={doAnalyse}>
+                    Bắt đầu phân tích
+                  </Button>
+                )}
+                {status === 'ANALYSING' && (
+                  <>
+                    <Button icon={<CheckCircleOutlined />} style={{ color: '#52c41a', borderColor: '#52c41a' }}
+                      onClick={() => { closeForm.setFieldsValue({ action: 'RESOLVE' }); setCloseOpen(true); }}
+                    >Đánh dấu đã xử lý</Button>
+                    <Button danger icon={<ArrowUpOutlined />}
+                      onClick={() => { closeForm.setFieldsValue({ action: 'ESCALATE' }); setCloseOpen(true); }}
+                    >Trình lên Director</Button>
+                    <Button icon={<CloseCircleOutlined />}
+                      onClick={() => { closeForm.setFieldsValue({ action: 'RESOLVE', force: true }); setCloseOpen(true); }}
+                    >Đóng cưỡng chế</Button>
+                  </>
+                )}
+              </Space>
+            </Card>
+          )}
+        </Col>
+      </Row>
+
+      {/* ── Form thao tác: đều ≤ 3 trường nên vẫn giữ dạng hộp thoại ── */}
+
+      <Modal open={proposeOpen} title="Đề xuất phương án giải quyết" onCancel={() => setProposeOpen(false)}
+        onOk={() => proposeForm.submit()} confirmLoading={busy} okText="Gửi đề xuất">
+        <Form form={proposeForm} layout="vertical" onFinish={submitPropose}>
+          <Form.Item name="optionType" label="Loại phương án" rules={[{ required: true, message: 'Chọn loại phương án' }]}>
+            <Select options={Object.entries(RESOLUTION_TYPE).map(([v, o]) => ({ value: v, label: o.label }))} />
+          </Form.Item>
+          <Form.Item name="description" label="Chi tiết phương án" rules={[{ required: true, message: 'Nhập mô tả' }]}>
+            <TextArea rows={4} placeholder="Nêu rõ đoạn thời gian cần điều chỉnh, mức % mới, nhân sự đối ứng..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal open={closeOpen} onCancel={() => { setCloseOpen(false); closeForm.resetFields(); }}
+        onOk={() => closeForm.submit()} confirmLoading={busy}
+        title={closeForm.getFieldValue('action') === 'ESCALATE' ? 'Trình vụ việc lên Director' : 'Đóng vụ việc'}>
+        <Form form={closeForm} layout="vertical" onFinish={submitClose}>
+          <Form.Item name="action" hidden><Input /></Form.Item>
+          <Form.Item name="force" hidden><Input /></Form.Item>
+          {closeForm.getFieldValue('action') === 'ESCALATE' ? (
+            <>
+              <Form.Item name="recommendedOption" label="Phương án khuyến nghị" rules={[{ required: true, message: 'Nhập phương án khuyến nghị' }]}>
+                <Input placeholder="VD: lùi đoạn 15/08–30/09 của dự án B xuống 30%" />
+              </Form.Item>
+              <Form.Item name="description" label="Phân tích gửi Director" rules={[{ required: true, message: 'Nhập phân tích' }]}>
+                <TextArea rows={4} placeholder="Tóm tắt các đoạn vượt trần, phương án đã thử và lý do cần Director quyết..." />
+              </Form.Item>
+            </>
+          ) : (
+            <Alert
+              type="warning" showIcon
+              message={closeForm.getFieldValue('force')
+                ? 'Đóng cưỡng chế: bỏ qua các phương án chưa được phản hồi. Thao tác này được ghi vào nhật ký hệ thống.'
+                : 'Vụ việc chỉ đóng được khi mọi phương án đã có phản hồi.'}
+            />
+          )}
+        </Form>
+      </Modal>
+
+      <Modal open={respondOpen} title="Phản hồi phương án" onCancel={() => setRespondOpen(false)}
+        onOk={() => respondForm.submit()} confirmLoading={busy}>
+        <Form form={respondForm} layout="vertical" onFinish={submitRespond}>
+          <Form.Item name="action" label="Quyết định của bạn" rules={[{ required: true, message: 'Chọn hành động' }]}>
+            <Radio.Group>
+              <Radio value="ACCEPT"><Text type="success" strong>Chấp nhận</Text></Radio>
+              <Radio value="COUNTER"><Text type="warning" strong>Từ chối &amp; đề nghị khác</Text></Radio>
+            </Radio.Group>
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(a, b) => a.action !== b.action}>
+            {({ getFieldValue }) => getFieldValue('action') === 'COUNTER' && (
+              <Form.Item name="counterComment" label="Ý kiến đối ứng" rules={[{ required: true, message: 'Nhập ý kiến đối ứng' }]}>
+                <TextArea rows={3} placeholder="Vì sao không giảm được, hoặc phương án thay thế..." />
+              </Form.Item>
+            )}
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal open={assignOpen} title="Điều chỉnh phân công" onCancel={() => setAssignOpen(false)}
+        onOk={() => assignForm.submit()} confirmLoading={busy}>
+        <Form form={assignForm} layout="vertical" onFinish={submitAssign}>
+          <Form.Item name="allocationPercent" label="Tỷ lệ phân bổ (%)" rules={[{ required: true, message: 'Nhập tỷ lệ' }]}>
+            <InputNumber min={0} max={100} addonAfter="%" style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="dateRange" label="Khoảng thời gian" rules={[{ required: true, message: 'Chọn khoảng thời gian' }]}>
+            <RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal open={substOpen} title="Thay thế nhân sự" onCancel={() => setSubstOpen(false)}
+        onOk={() => substForm.submit()} confirmLoading={busy}>
+        <Form form={substForm} layout="vertical" onFinish={submitSubst}>
+          <Form.Item name="newStaffId" label="Mã nhân sự thay thế" rules={[{ required: true, message: 'Nhập mã nhân sự' }]}>
+            <InputNumber style={{ width: '100%' }} placeholder="staffId của người thay thế" />
+          </Form.Item>
+          <Form.Item name="reason" label="Lý do thay thế" rules={[{ required: true, message: 'Nhập lý do' }]}>
+            <TextArea rows={3} placeholder="Ghi lý do để lưu vết..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Divider />
+    </div>
+  );
+}

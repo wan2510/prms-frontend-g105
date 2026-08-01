@@ -21,7 +21,9 @@ export const getTasks = (projectId, milestoneId) => {
 export const getTaskAssignableStaff = (projectId) =>
   axiosClient.get('/pm/tasks/assignable-staff', { params: { projectId } });
 export const createTask = (payload) => axiosClient.post('/pm/tasks', payload);
-// payload: { projectId, title, description?, status?, assignedStaffId?, milestoneId?, syncToAzure? }
+// payload: { projectId, title, startDate, dueDate, plannedHours, description?, status?,
+//            assignedStaffId?, milestoneId?, scopeId?, syncToAzure? }
+// startDate/dueDate là chuỗi 'YYYY-MM-DD'; ba field lịch/giờ là BẮT BUỘC (BE @NotNull).
 export const updateTask = (id, payload) => axiosClient.put(`/pm/tasks/${id}`, payload);
 // Không có updateTaskStatus: trạng thái task hoàn toàn tự động theo luồng
 // nhận / nộp / duyệt (TaskWorkflowService), PM không sửa tay được.

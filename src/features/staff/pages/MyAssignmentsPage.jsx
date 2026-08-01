@@ -79,7 +79,7 @@ function MyAssignmentsPage() {
       render: (v) => v || <span style={{ color: '#ccc' }}>—</span>,
     },
     {
-      title: 'Team', dataIndex: 'teamName', key: 'teamName', width: 130,
+      title: 'Nhóm', dataIndex: 'teamName', key: 'teamName', width: 130,
       render: (v) => v || <span style={{ color: '#ccc' }}>—</span>,
     },
     {

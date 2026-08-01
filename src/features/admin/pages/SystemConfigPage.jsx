@@ -125,7 +125,7 @@ export default function SystemConfigPage() {
   const syncCfg = SYNC_STATUS_CONFIG[config?.lastSyncStatus] ?? null;
 
   const mappingColumns = [
-    { title: 'PRMS Project', dataIndex: 'projectName', key: 'projectName',
+    { title: 'Dự án PRMS', dataIndex: 'projectName', key: 'projectName',
       render: (v) => <Text strong>{v}</Text> },
     { title: 'PM phụ trách', dataIndex: 'ownerPmName', key: 'ownerPmName', render: (v) => v || '—' },
     {
@@ -137,8 +137,8 @@ export default function SystemConfigPage() {
   ];
 
   const syncedColumns = [
-    { title: 'Task', dataIndex: 'title', key: 'title', render: (v) => <Text strong>{v}</Text> },
-    { title: 'Project', dataIndex: 'projectName', key: 'projectName', width: 170 },
+    { title: 'Công việc', dataIndex: 'title', key: 'title', render: (v) => <Text strong>{v}</Text> },
+    { title: 'Dự án', dataIndex: 'projectName', key: 'projectName', width: 170 },
     {
       title: 'Azure WI', dataIndex: 'azureWorkItemId', key: 'azureWorkItemId', width: 100,
       render: (v) => <Text code>#{v}</Text>,
@@ -243,7 +243,7 @@ export default function SystemConfigPage() {
           >
             <Form form={form} layout="vertical" onFinish={submitSave}>
               <Form.Item
-                name="organization" label="Organization"
+                name="organization" label="Tổ chức"
                 rules={[{ required: true, message: 'Nhập tên organization' }, { max: 200 }]}
                 extra="Phần sau https://dev.azure.com/ — VD: g105-prms"
               >
@@ -268,7 +268,7 @@ export default function SystemConfigPage() {
               </Form.Item>
               <Row gutter={12}>
                 <Col span={12}>
-                  <Form.Item name="apiVersion" label="API version" rules={[{ max: 20 }]}>
+                  <Form.Item name="apiVersion" label="Phiên bản API" rules={[{ max: 20 }]}>
                     <Input placeholder="7.1" />
                   </Form.Item>
                 </Col>
@@ -288,10 +288,10 @@ export default function SystemConfigPage() {
 
               <Space>
                 <Button icon={<ApiOutlined />} onClick={handleTest} loading={testing}>
-                  Test Connection
+                  Kiểm tra kết nối
                 </Button>
                 <Button type="primary" icon={<SaveOutlined />} htmlType="submit" loading={saving}>
-                  Save Config
+                  Lưu cấu hình
                 </Button>
               </Space>
             </Form>
@@ -322,7 +322,7 @@ export default function SystemConfigPage() {
                   type="primary" icon={<SyncOutlined />} onClick={handleSync}
                   loading={syncing} disabled={!config?.configured}
                 >
-                  Manual Sync
+                  Đồng bộ thủ công
                 </Button>
               </Space>
             }

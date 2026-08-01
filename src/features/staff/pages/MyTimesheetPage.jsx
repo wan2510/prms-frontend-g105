@@ -65,9 +65,9 @@ export default function MyTimesheetPage() {
   };
 
   const columns = [
-    { title: 'Task', dataIndex: 'title', key: 'title', render: (v) => <Text strong>{v}</Text> },
+    { title: 'Công việc', dataIndex: 'title', key: 'title', render: (v) => <Text strong>{v}</Text> },
     { title: 'Dự án', dataIndex: 'projectName', key: 'projectName', render: (v) => v || '—' },
-    { title: 'Milestone', dataIndex: 'milestoneName', key: 'milestoneName', width: 150, render: (v) => v ? <Tag color="blue">{v}</Tag> : '—' },
+    { title: 'Cột mốc', dataIndex: 'milestoneName', key: 'milestoneName', width: 150, render: (v) => v ? <Tag color="blue">{v}</Tag> : '—' },
     { title: 'Hạn', dataIndex: 'dueDate', key: 'dueDate', width: 110, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
     { title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 150, render: statusTag },
     {
@@ -124,7 +124,7 @@ export default function MyTimesheetPage() {
             <Descriptions.Item label="Tiêu đề">{detail.title}</Descriptions.Item>
             <Descriptions.Item label="Trạng thái">{statusTag(detail.status, detail)}</Descriptions.Item>
             <Descriptions.Item label="Dự án">{detail.projectName || '—'}</Descriptions.Item>
-            <Descriptions.Item label="Milestone">{detail.milestoneName || '—'}</Descriptions.Item>
+            <Descriptions.Item label="Cột mốc">{detail.milestoneName || '—'}</Descriptions.Item>
             <Descriptions.Item label="Bắt đầu">{detail.startDate ? dayjs(detail.startDate).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
             <Descriptions.Item label="Hạn">{detail.dueDate ? dayjs(detail.dueDate).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
             <Descriptions.Item label="Mô tả"><Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{detail.description || '—'}</Paragraph></Descriptions.Item>

@@ -258,7 +258,7 @@ function MyProfilePage() {
           <Descriptions.Item
             label={
               <>
-                <IdcardOutlined /> Username
+                <IdcardOutlined /> Tên đăng nhập
               </>
             }
           >
@@ -268,7 +268,7 @@ function MyProfilePage() {
           <Descriptions.Item
             label={
               <>
-                <TeamOutlined /> Team
+                <TeamOutlined /> Nhóm
               </>
             }
           >
@@ -306,8 +306,8 @@ function MyProfilePage() {
               }
             >
               {profile.status === 'active'
-                ? 'Active'
-                : 'Inactive'}
+                ? 'Đang hoạt động'
+                : 'Ngừng hoạt động'}
             </Tag>
           </Descriptions.Item>
         </Descriptions>

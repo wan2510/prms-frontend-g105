@@ -92,7 +92,7 @@ export default function DirectorEscalationPage() {
   };
 
   const columns = [
-    { title: 'Escalation ID', dataIndex: 'escalationId', key: 'escalationId', render: (v) => <Text code>#ESC-{v?.substring(0, 8).toUpperCase()}</Text> },
+    { title: 'Mã vụ việc', dataIndex: 'escalationId', key: 'escalationId', render: (v) => <Text code>#ESC-{v?.substring(0, 8).toUpperCase()}</Text> },
     { title: 'Conflict ID liên kết', dataIndex: 'conflictCaseId', key: 'conflictCaseId', render: (v) => <Text code>#{v?.substring(0, 8).toUpperCase()}</Text> },
     { title: 'Nhân sự liên quan', dataIndex: 'affectedStaffName', key: 'affectedStaffName' },
     { title: 'Ngày tiếp nhận', dataIndex: 'createdAt', render: (v) => v ? dayjs(v).format('DD/MM/YYYY HH:mm') : '—' },

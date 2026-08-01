@@ -131,7 +131,7 @@ export default function TimesheetWorkloadPage() {
             <Descriptions.Item label="Tiêu đề">{detail.title}</Descriptions.Item>
             <Descriptions.Item label="Trạng thái">{statusTag(detail.status, detail)}</Descriptions.Item>
             <Descriptions.Item label="Dự án">{detail.projectName || '—'}</Descriptions.Item>
-            <Descriptions.Item label="Milestone">{detail.milestoneName || '—'}</Descriptions.Item>
+            <Descriptions.Item label="Cột mốc">{detail.milestoneName || '—'}</Descriptions.Item>
             <Descriptions.Item label="Hạn">{detail.dueDate ? dayjs(detail.dueDate).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
             <Descriptions.Item label="Mô tả"><Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{detail.description || '—'}</Paragraph></Descriptions.Item>
           </Descriptions>

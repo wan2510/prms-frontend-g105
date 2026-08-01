@@ -48,7 +48,7 @@ function DirectorHiringRequestsPage() {
     { title: 'RM đề xuất', dataIndex: 'requestedByName', key: 'requestedByName' },
     { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', render: (v) => v || '—' },
     { title: 'Cấp bậc', dataIndex: 'jobLevelName', key: 'jobLevelName', render: (v) => v || '—' },
-    { title: 'SL', dataIndex: 'quantity', key: 'quantity', width: 60 },
+    { title: 'Số lượng', dataIndex: 'quantity', key: 'quantity', width: 60 },
     { title: 'Lý do', dataIndex: 'reason', key: 'reason', ellipsis: true },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status',

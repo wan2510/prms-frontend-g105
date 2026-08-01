@@ -172,7 +172,7 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
   };
 
   const milestoneColumns = [
-    { title: 'Milestone', dataIndex: 'name', key: 'name', render: (v) => <Text strong>{v}</Text> },
+    { title: 'Cột mốc', dataIndex: 'name', key: 'name', render: (v) => <Text strong>{v}</Text> },
     {
       title: 'Thời gian', key: 'period', width: 200,
       render: (_, r) => (r.startDate && r.endDate
@@ -190,7 +190,7 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
     {
       title: '', key: 'viewTasks', width: 92,
       render: (_, r) => (
-        <Button type="link" size="small" icon={<ProfileOutlined />} onClick={() => openMilestoneTasks(r)}>Task</Button>
+        <Button type="link" size="small" icon={<ProfileOutlined />} onClick={() => openMilestoneTasks(r)}>Công việc</Button>
       ),
     },
     ...(readOnly ? [] : [{
@@ -206,10 +206,10 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
   const scopeColumns = [
     { title: 'Mô tả', dataIndex: 'description', key: 'description', render: (v) => <Text strong>{v}</Text> },
     {
-      title: 'In/Out of Scope', dataIndex: 'inScope', key: 'inScope', width: 150,
+      title: 'Trong / ngoài phạm vi', dataIndex: 'inScope', key: 'inScope', width: 150,
       render: (v) => v
-        ? <Tag color="green">In-Scope</Tag>
-        : <Tag color="volcano">Out-of-Scope</Tag>,
+        ? <Tag color="green">Trong phạm vi</Tag>
+        : <Tag color="volcano">Ngoài phạm vi</Tag>,
     },
     { title: 'Ghi chú', dataIndex: 'notes', key: 'notes', render: (v) => v || '—' },
     ...(readOnly ? [] : [{
@@ -250,7 +250,7 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
         <Col xs={24} xl={13}>
           <Card
             size="small"
-            title={<Space><FlagOutlined />Milestones</Space>}
+            title={<Space><FlagOutlined />Cột mốc</Space>}
             extra={!readOnly && (
               <Button type="primary" size="small" icon={<PlusOutlined />} onClick={openMsCreate} disabled={projectId == null}>
                 Thêm milestone
@@ -269,7 +269,7 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
         <Col xs={24} xl={11}>
           <Card
             size="small"
-            title={<Space><ProfileOutlined />Scope</Space>}
+            title={<Space><ProfileOutlined />Phạm vi</Space>}
             extra={!readOnly && (
               <Button type="primary" size="small" icon={<PlusOutlined />} onClick={openScCreate} disabled={projectId == null}>
                 Thêm scope
@@ -329,7 +329,7 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
           <Form.Item name="description" label="Mô tả" rules={[{ required: true, message: 'Nhập mô tả scope' }, { max: 500 }]}>
             <TextArea rows={3} placeholder="VD: Cổng thanh toán tích hợp VNPay" />
           </Form.Item>
-          <Form.Item name="inScope" label="In/Out of Scope" rules={[{ required: true, message: 'Chọn In hoặc Out of Scope' }]}>
+          <Form.Item name="inScope" label="Trong / ngoài phạm vi" rules={[{ required: true, message: 'Chọn In hoặc Out of Scope' }]}>
             <Select
               options={[
                 { value: true, label: 'In-Scope (trong phạm vi)' },
