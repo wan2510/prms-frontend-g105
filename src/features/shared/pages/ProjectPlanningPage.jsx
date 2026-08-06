@@ -297,7 +297,7 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
         destroyOnClose
       >
         <Form form={msForm} layout="vertical" onFinish={submitMs} style={{ marginTop: 12 }}>
-          <Form.Item name="name" label="Tên milestone" rules={[{ required: true, message: 'Nhập tên milestone' }, { max: 150 }]}>
+          <Form.Item name="name" label="Tên milestone" rules={[{ required: true, whitespace: true, message: 'Nhập tên milestone' }, { max: 150 }]}>
             <Input placeholder="VD: UAT Sign-off" />
           </Form.Item>
           <Form.Item name="dateRange" label="Thời gian (Từ - Đến)" rules={[{ required: true, message: 'Chọn khoảng thời gian bắt đầu - kết thúc' }]}>
@@ -326,7 +326,7 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
         destroyOnClose
       >
         <Form form={scForm} layout="vertical" onFinish={submitSc} style={{ marginTop: 12 }}>
-          <Form.Item name="description" label="Mô tả" rules={[{ required: true, message: 'Nhập mô tả scope' }, { max: 500 }]}>
+          <Form.Item name="description" label="Mô tả" rules={[{ required: true, whitespace: true, message: 'Nhập mô tả scope' }, { max: 500 }]}>
             <TextArea rows={3} placeholder="VD: Cổng thanh toán tích hợp VNPay" />
           </Form.Item>
           <Form.Item name="inScope" label="Trong / ngoài phạm vi" rules={[{ required: true, message: 'Chọn In hoặc Out of Scope' }]}>

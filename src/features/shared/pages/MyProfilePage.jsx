@@ -95,7 +95,7 @@ function MyProfilePage() {
       } finally {
         setSaving(false);
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   const handleChangePassword = () => {
@@ -122,7 +122,7 @@ function MyProfilePage() {
       } finally {
         setSaving(false);
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   if (loading) {
@@ -345,6 +345,7 @@ function MyProfilePage() {
             rules={[
               {
                 required: true,
+                whitespace: true,
                 message: 'Vui lòng nhập email',
               },
               {

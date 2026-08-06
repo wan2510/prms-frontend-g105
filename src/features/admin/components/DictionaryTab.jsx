@@ -63,7 +63,14 @@ function DictionaryTab({ tabKey, fields }) {
   };
 
   const handleSave = async () => {
-    const values = await form.validateFields();
+    // Không bọc try thì validateFields reject sẽ thoát ra ngoài async handler
+    // của Modal.onOk và thành unhandled rejection.
+    let values;
+    try {
+      values = await form.validateFields();
+    } catch {
+      return; /* lỗi validate đã hiển thị ngay dưới từng ô */
+    }
     setSaving(true);
     try {
       if (editRecord) {
@@ -219,7 +226,12 @@ function DictionaryTab({ tabKey, fields }) {
           {fields.map((f) => (
             <Form.Item
               key={f.name} name={f.name} label={f.label}
-              rules={f.required ? [{ required: true, message: `Vui lòng nhập ${f.label}` }] : []}
+              rules={[
+                ...(f.required
+                  ? [{ required: true, whitespace: true, message: `Vui lòng nhập ${f.label}` }]
+                  : []),
+                ...(f.max ? [{ max: f.max, message: `${f.label} tối đa ${f.max} ký tự` }] : []),
+              ]}
             >
               {f.name === 'description'
                 ? <Input.TextArea rows={3} placeholder={`Nhập ${f.label}...`} />

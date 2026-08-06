@@ -6,13 +6,14 @@ import {
 import DictionaryTab from '../components/DictionaryTab';
 
 // KHÔNG còn initialData — DictionaryTab tự fetch từ API theo tabKey
+// `max` lấy đúng theo @Size của DictionaryRequest bên Backend (code 50 / name 150).
 const TABS = [
   {
     key: 'skillset',
     label: <span><ToolOutlined /> Skillset</span>,
     fields: [
-      { name: 'code',        label: 'Mã Skill',   required: true },
-      { name: 'name',        label: 'Tên Skill',  required: true },
+      { name: 'code',        label: 'Mã Skill',   required: true, max: 50 },
+      { name: 'name',        label: 'Tên Skill',  required: true, max: 150 },
       { name: 'description', label: 'Mô tả',      required: false },
     ],
   },
@@ -20,8 +21,8 @@ const TABS = [
     key: 'job-level',
     label: <span><TrophyOutlined /> Job Level</span>,
     fields: [
-      { name: 'code',        label: 'Mã Level',   required: true },
-      { name: 'name',        label: 'Tên Level',  required: true },
+      { name: 'code',        label: 'Mã Level',   required: true, max: 50 },
+      { name: 'name',        label: 'Tên Level',  required: true, max: 150 },
       { name: 'description', label: 'Mô tả',      required: false },
       { name: 'sortOrder',   label: 'Thứ tự',     required: false },
     ],
@@ -30,8 +31,8 @@ const TABS = [
     key: 'job-position',
     label: <span><IdcardOutlined /> Job Position</span>,
     fields: [
-      { name: 'code',        label: 'Mã Position',  required: true },
-      { name: 'name',        label: 'Tên Position', required: true },
+      { name: 'code',        label: 'Mã Position',  required: true, max: 50 },
+      { name: 'name',        label: 'Tên Position', required: true, max: 150 },
       { name: 'description', label: 'Mô tả',        required: false },
     ],
   },
@@ -39,8 +40,8 @@ const TABS = [
     key: 'project-type',
     label: <span><ProjectOutlined /> Project Types</span>,
     fields: [
-      { name: 'code',        label: 'Mã loại',    required: true },
-      { name: 'name',        label: 'Tên loại',   required: true },
+      { name: 'code',        label: 'Mã loại',    required: true, max: 50 },
+      { name: 'name',        label: 'Tên loại',   required: true, max: 150 },
       { name: 'description', label: 'Mô tả',      required: false },
     ],
   },
@@ -48,8 +49,8 @@ const TABS = [
     key: 'report-type',
     label: <span><FileTextOutlined /> Report Types</span>,
     fields: [
-      { name: 'code',        label: 'Mã loại',    required: true },
-      { name: 'name',        label: 'Tên loại',   required: true },
+      { name: 'code',        label: 'Mã loại',    required: true, max: 50 },
+      { name: 'name',        label: 'Tên loại',   required: true, max: 150 },
       { name: 'description', label: 'Mô tả',      required: false },
     ],
   },

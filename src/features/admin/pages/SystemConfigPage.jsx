@@ -244,7 +244,7 @@ export default function SystemConfigPage() {
             <Form form={form} layout="vertical" onFinish={submitSave}>
               <Form.Item
                 name="organization" label="Tổ chức"
-                rules={[{ required: true, message: 'Nhập tên organization' }, { max: 200 }]}
+                rules={[{ required: true, whitespace: true, message: 'Nhập tên organization' }, { max: 200 }]}
                 extra="Phần sau https://dev.azure.com/ — VD: g105-prms"
               >
                 <Input placeholder="VD: g105-prms" />

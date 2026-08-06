@@ -94,7 +94,7 @@ function MySkillRequestsPage() {
         message.error(err?.response?.data?.message
           || (editingId ? 'Không cập nhật được yêu cầu.' : 'Không gửi được yêu cầu.'));
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   const handleCancelRequest = async (id) => {
@@ -123,7 +123,7 @@ function MySkillRequestsPage() {
       } catch (err) {
         message.error(err?.response?.data?.message || 'Có lỗi xảy ra.');
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   const columns = [
@@ -213,7 +213,7 @@ function MySkillRequestsPage() {
           </Form.Item>
           <Form.Item
             name="justification" label="Lý do"
-            rules={[{ required: true, message: 'Nhập lý do' }, { max: 500, message: 'Tối đa 500 ký tự' }]}
+            rules={[{ required: true, whitespace: true, message: 'Nhập lý do' }, { max: 500, message: 'Tối đa 500 ký tự' }]}
           >
             <Input.TextArea rows={3} placeholder="Lý do / kinh nghiệm liên quan..." />
           </Form.Item>

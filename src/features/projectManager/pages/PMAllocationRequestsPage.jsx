@@ -354,7 +354,7 @@ export default function PMAllocationRequestsPage() {
           message="Yêu cầu sẽ quay lại trạng thái 'Đã gửi' để Team Lead chọn nhân sự khác. Không sinh phân bổ." />
         <Form form={rejectForm} layout="vertical" onFinish={submitReject}>
           <Form.Item name="reason" label="Lý do từ chối"
-            rules={[{ required: true, message: 'Nhập lý do để TL biết cần chọn lại thế nào' },
+            rules={[{ required: true, whitespace: true, message: 'Nhập lý do để TL biết cần chọn lại thế nào' },
               { min: 5, message: 'Lý do quá ngắn (tối thiểu 5 ký tự)' }]}>
             <TextArea rows={3} maxLength={400} showCount
               placeholder="Ví dụ: Ứng viên chưa đủ kỹ năng React; cần người có kinh nghiệm >2 năm." />

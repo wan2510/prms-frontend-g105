@@ -288,7 +288,7 @@ export default function RoleReportsPage({ role, description, fetchProjects }) {
               />
             </Form.Item>
           )}
-          <Form.Item name="summary" label="Nội dung báo cáo" rules={[{ required: true, message: 'Nhập nội dung báo cáo' }]}>
+          <Form.Item name="summary" label="Nội dung báo cáo" rules={[{ required: true, whitespace: true, message: 'Nhập nội dung báo cáo' }]}>
             <TextArea rows={5} placeholder="Tóm tắt tiến độ / yêu cầu nhân sự / vấn đề cần báo cáo..." />
           </Form.Item>
           {editTarget && (

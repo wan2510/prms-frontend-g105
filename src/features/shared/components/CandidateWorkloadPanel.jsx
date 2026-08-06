@@ -22,7 +22,8 @@ export default function CandidateWorkloadPanel({ w, range }) {
 
   const used = Number(w.usedPercent ?? 0);
   const need = Number(w.requestPercent ?? 0);
-  const after = used + need;
+  // Đỉnh tải sau khi nhận thêm yêu cầu — do BE tính (projectedPercent), FE không tự cộng.
+  const after = Number(w.projectedPercent ?? 0);
 
   const columns = [
     {
@@ -57,7 +58,7 @@ export default function CandidateWorkloadPanel({ w, range }) {
           format={() => `${used}% + ${need}% = ${after}%`}
         />
         <Text type="secondary" style={{ fontSize: 12 }}>
-          Đang dùng {used}% · Còn trống {w.remainingPercent ?? Math.max(0, 100 - used)}% · Yêu cầu này cần {need}%
+          Đang dùng {used}% · Còn trống {w.remainingPercent}% · Yêu cầu này cần {need}%
         </Text>
       </Space>
 

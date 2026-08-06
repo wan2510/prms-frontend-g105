@@ -151,7 +151,7 @@ function ReportTermPage() {
       }
       setModalOpen(false);
       form.resetFields();
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   const handleClose = (record) => {
@@ -304,11 +304,11 @@ function ReportTermPage() {
       >
         <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
           <Form.Item name="name" label="Tên Report Term"
-            rules={[{ required: true, message: 'Vui lòng nhập tên' }]}>
+            rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên' }]}>
             <Input placeholder="VD: Weekly Report — Q3 2026" />
           </Form.Item>
           <Form.Item name="code" label="Mã Term"
-            rules={[{ required: true, message: 'Vui lòng nhập mã' }]}>
+            rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập mã' }]}>
             <Input placeholder="VD: RPT-W-2026Q3" style={{ fontFamily: 'monospace' }} />
           </Form.Item>
           <Form.Item name="frequency" label="Tần suất báo cáo"

@@ -174,7 +174,9 @@ export default function ResourceInventoryPage() {
     {
       title: 'Còn trống (%)', key: 'availablePercent', width: 110,
       render: (_, r) => {
-        const avail = Math.max(0, 100 - (r.allocationPercent ?? 0));
+        // % còn trống do BE tính sẵn; FE không tự trừ 100 - allocationPercent.
+        const avail = r.remainingPercent;
+        if (avail == null) return <span>—</span>;
         return avail === 0
           ? <Tag color="red">Không sẵn sàng</Tag>
           : <span>{avail}%</span>;

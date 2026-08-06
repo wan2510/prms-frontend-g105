@@ -351,7 +351,9 @@ export default function AllocationPlanPage() {
     {
       title: 'Công suất', key: 'capacity', width: 100,
       render: (_, r) => {
-        const remain = Math.max(0, 100 - (r.allocationPercent ?? 0));
+        // % còn trống do BE tính sẵn; FE không tự trừ 100 - allocationPercent.
+        const remain = r.remainingPercent;
+        if (remain == null) return <span>—</span>;
         return remain === 0
           ? <Tag color="red">Kín lịch</Tag>
           : <span>{remain}% free</span>;

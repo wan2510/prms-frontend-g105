@@ -118,7 +118,7 @@ function ProjectTermPage() {
       }
       setModalOpen(false);
       form.resetFields();
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   const handleClose = (record) => {
@@ -286,11 +286,11 @@ function ProjectTermPage() {
       >
         <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
           <Form.Item name="name" label="Tên Term"
-            rules={[{ required: true, message: 'Vui lòng nhập tên term' }]}>
+            rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên term' }]}>
             <Input placeholder="VD: Term 2026-Q3" />
           </Form.Item>
           <Form.Item name="code" label="Mã Term"
-            rules={[{ required: true, message: 'Vui lòng nhập mã term' }]}>
+            rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập mã term' }]}>
             <Input placeholder="VD: T2026Q3" style={{ fontFamily: 'monospace' }} />
           </Form.Item>
           <Form.Item name="dateRange" label="Thời gian"

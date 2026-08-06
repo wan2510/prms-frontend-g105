@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import dayjs from 'dayjs';
 import {
   Form, Select, InputNumber, Input, DatePicker, Row, Col,
   Divider, Modal, message,
@@ -102,7 +103,9 @@ export default function HiringRequestFormPage() {
   };
 
   const handleSubmit = () => {
-    form.validateFields().then((values) => submit(values));
+    form.validateFields()
+      .then((values) => submit(values))
+      .catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   return (
@@ -185,7 +188,11 @@ export default function HiringRequestFormPage() {
           </Col>
           <Col xs={12} md={4}>
             <Form.Item name="targetStartDate" label="Cần có người trước">
-              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+              {/* Xin tuyển cho mốc đã qua là vô nghĩa — chặn ngay trên lịch. */}
+              <DatePicker
+                format="DD/MM/YYYY" style={{ width: '100%' }}
+                disabledDate={(d) => d && d.isBefore(dayjs(), 'day')}
+              />
             </Form.Item>
           </Col>
         </Row>
@@ -201,7 +208,10 @@ export default function HiringRequestFormPage() {
         <Divider orientation="left" orientationMargin={0}>Lý do</Divider>
         <Form.Item
           name="justification" label="Lý do xin tuyển"
-          rules={[{ required: true, message: 'Nhập lý do' }]}
+          rules={[
+            { required: true, whitespace: true, message: 'Nhập lý do' },
+            { max: 1000, message: 'Lý do tối đa 1000 ký tự' },
+          ]}
           style={{ marginBottom: 0 }}
         >
           <Input.TextArea rows={4}

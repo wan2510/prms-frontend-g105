@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Card, Tag, Modal, Alert, message, Typography, Tooltip,
   Descriptions, Row, Col, Progress, Empty, Button,
@@ -28,6 +28,11 @@ export default function TimesheetWorkloadPage() {
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState(null);
+  // Tổng workload do BE tính sẵn (MyAssignmentDto.staffPeakUtilizationPercent = đỉnh tải
+  // theo ngày của chính người đăng nhập, giống nhau ở mọi dòng). FE KHÔNG tự cộng dồn
+  // allocationPercent của các phân bổ. Không gọi /staff/dashboard vì endpoint đó chỉ mở
+  // cho role STAFF — trang này dùng cho PM/RM/HR/Director.
+  const [totalWorkload, setTotalWorkload] = useState(null);
 
   const fetchAll = useCallback(() => {
     setLoading(true);
@@ -35,18 +40,15 @@ export default function TimesheetWorkloadPage() {
       getMyTasks().then((r) => Array.isArray(r) ? r : (r?.content ?? [])).catch(() => []),
       getMyAssignments().then((r) => Array.isArray(r) ? r : (r?.content ?? [])).catch(() => []),
     ])
-      .then(([tasks, asg]) => { setRows(tasks); setAssignments(asg); })
+      .then(([tasks, asg]) => {
+        setRows(tasks);
+        setAssignments(asg);
+        setTotalWorkload(asg[0]?.staffPeakUtilizationPercent ?? 0);
+      })
       .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
-
-  const totalWorkload = useMemo(
-    () => assignments
-      .filter((a) => a.status === 'Active' || a.status === 'Confirmed')
-      .reduce((s, a) => s + Number(a.allocationPercent || 0), 0),
-    [assignments],
-  );
 
   const statusTag = (s, r) => {
     const c = TASK_STATUS[s] ?? { color: 'default', label: s };
@@ -70,12 +72,16 @@ export default function TimesheetWorkloadPage() {
         <Col xs={24} sm={10} md={8}>
           <Card size="small">
             <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>Tổng workload hiện tại</div>
-            <Progress
-              percent={totalWorkload}
-              status={totalWorkload > 100 ? 'exception' : 'normal'}
-              strokeColor={totalWorkload > 100 ? '#ff4d4f' : totalWorkload > 80 ? '#fa8c16' : '#52c41a'}
-            />
-            {totalWorkload > 100 && <Text type="danger" style={{ fontSize: 12 }}>Đang quá tải.</Text>}
+            {totalWorkload == null ? <Text type="secondary">—</Text> : (
+              <>
+                <Progress
+                  percent={totalWorkload}
+                  status={totalWorkload > 100 ? 'exception' : 'normal'}
+                  strokeColor={totalWorkload > 100 ? '#ff4d4f' : totalWorkload > 80 ? '#fa8c16' : '#52c41a'}
+                />
+                {totalWorkload > 100 && <Text type="danger" style={{ fontSize: 12 }}>Đang quá tải.</Text>}
+              </>
+            )}
           </Card>
         </Col>
         <Col xs={24} sm={14} md={16}>

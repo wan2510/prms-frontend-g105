@@ -165,7 +165,7 @@ export default function TaskFormPage() {
         </Divider>
         <Form.Item
           name="title" label="Tiêu đề"
-          rules={[{ required: true, message: 'Nhập tiêu đề' }, { max: 300 }]}
+          rules={[{ required: true, whitespace: true, message: 'Nhập tiêu đề' }, { max: 300 }]}
         >
           <Input placeholder="VD: Thiết kế API đăng nhập" />
         </Form.Item>

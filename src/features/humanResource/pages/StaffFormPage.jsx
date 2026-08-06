@@ -139,7 +139,7 @@ export default function StaffFormPage() {
       } finally {
         setSaving(false);
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   return (
@@ -163,8 +163,9 @@ export default function StaffFormPage() {
             <Form.Item
               name="employeeCode" label="Mã nhân viên"
               rules={[
-                { required: true, message: 'Vui lòng nhập mã nhân viên' },
+                { required: true, whitespace: true, message: 'Vui lòng nhập mã nhân viên' },
                 { max: 20, message: 'Tối đa 20 ký tự' },
+                { pattern: /^[A-Za-z0-9._-]+$/, message: 'Mã nhân viên chỉ gồm chữ, số và . _ -' },
               ]}
             >
               <Input placeholder="EMP-001" />
@@ -173,7 +174,10 @@ export default function StaffFormPage() {
           <Col xs={24} md={8}>
             <Form.Item
               name="fullName" label="Họ và tên"
-              rules={[{ required: true, message: 'Vui lòng nhập họ tên' }]}
+              rules={[
+                { required: true, whitespace: true, message: 'Vui lòng nhập họ tên' },
+                { max: 100, message: 'Họ tên tối đa 100 ký tự' },
+              ]}
             >
               <Input placeholder="Nguyen Van A" />
             </Form.Item>
@@ -181,7 +185,12 @@ export default function StaffFormPage() {
           <Col xs={24} md={8}>
             <Form.Item
               name="phone" label="Số điện thoại"
-              rules={[{ max: 20, message: 'Tối đa 20 ký tự' }]}
+              rules={[
+                { max: 20, message: 'Tối đa 20 ký tự' },
+                // Để trống vẫn hợp lệ (không required); có nhập thì phải là số
+                // và các ký tự phân cách thường gặp.
+                { pattern: /^[0-9+\s().-]{8,20}$/, message: 'Số điện thoại chỉ gồm chữ số và các ký tự + ( ) . -' },
+              ]}
             >
               <Input placeholder="0900000000" />
             </Form.Item>
@@ -194,7 +203,7 @@ export default function StaffFormPage() {
             <Form.Item
               name="email" label="Email"
               rules={[
-                { required: true, message: 'Vui lòng nhập email' },
+                { required: true, whitespace: true, message: 'Vui lòng nhập email' },
                 { type: 'email', message: 'Email không hợp lệ' },
                 { max: 254, message: 'Email tối đa 254 ký tự' },
               ]}
@@ -206,7 +215,12 @@ export default function StaffFormPage() {
             <Form.Item
               name="username" label="Tên đăng nhập"
               extra={isEdit ? 'Không đổi được sau khi tạo' : undefined}
-              rules={[{ required: true, message: 'Vui lòng nhập username' }]}
+              rules={[
+                { required: true, whitespace: true, message: 'Vui lòng nhập username' },
+                // Chỉ ràng buộc ở màn TẠO nhân viên. KHÔNG áp cùng luật này cho ô
+                // đăng nhập vì tài khoản cũ có thể không khớp định dạng mới.
+                { pattern: /^[A-Za-z0-9._-]{3,100}$/, message: 'Username 3–100 ký tự, chỉ gồm chữ, số và . _ -' },
+              ]}
             >
               <Input placeholder="username" disabled={isEdit} />
             </Form.Item>
@@ -292,7 +306,12 @@ export default function StaffFormPage() {
               name="startDate" label="Ngày bắt đầu"
               rules={[{ required: true, message: 'Vui lòng chọn ngày bắt đầu' }]}
             >
-              <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
+              {/* BE đánh @PastOrPresent trên startDate — chọn ngày tương lai sẽ bị
+                  trả 400. Chặn ngay trên lịch để không phải chờ vòng gọi API. */}
+              <DatePicker
+                format={DATE_FORMAT} style={{ width: '100%' }}
+                disabledDate={(d) => d && d.isAfter(dayjs(), 'day')}
+              />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>

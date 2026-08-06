@@ -511,7 +511,7 @@ export default function ReportsPage() {
           <Form.Item
             name="reviewNote"
             label="Lý do từ chối"
-            rules={[{ required: true, message: 'Vui lòng nhập lý do từ chối' }]}
+            rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập lý do từ chối' }]}
             extra="Mô tả cụ thể để TL/PM có thể chỉnh sửa và gửi lại."
           >
             <TextArea
@@ -555,7 +555,7 @@ export default function ReportsPage() {
           </Form.Item>
           <Form.Item
             name="summary" label="Nội dung báo cáo"
-            rules={[{ required: true, message: 'Nhập nội dung báo cáo' }]}
+            rules={[{ required: true, whitespace: true, message: 'Nhập nội dung báo cáo' }]}
           >
             <TextArea rows={5} placeholder="Tóm tắt tiến độ / yêu cầu nhân sự / vấn đề cần báo cáo..." />
           </Form.Item>

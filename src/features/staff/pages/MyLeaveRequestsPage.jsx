@@ -174,7 +174,7 @@ export default function MyLeaveRequestsPage() {
               disabledDate={(d) => d && d.isBefore(dayjs(), 'day')}
             />
           </Form.Item>
-          <Form.Item name="reason" label="Lý do nghỉ" rules={[{ required: true, message: 'Nhập lý do' }, { max: 255, message: 'Lý do tối đa 255 ký tự' }]}>
+          <Form.Item name="reason" label="Lý do nghỉ" rules={[{ required: true, whitespace: true, message: 'Nhập lý do' }, { max: 255, message: 'Lý do tối đa 255 ký tự' }]}>
             <TextArea rows={3} placeholder="Mô tả lý do xin nghỉ..." />
           </Form.Item>
         </Form>

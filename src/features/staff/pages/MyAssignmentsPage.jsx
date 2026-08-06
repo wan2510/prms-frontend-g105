@@ -2,16 +2,13 @@ import { useState, useEffect, useCallback } from 'react';
 import { Card, Table, Tag, Segmented, message, Progress } from 'antd';
 import { ScheduleOutlined, ProjectOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { getMyAssignments, getMySchedule } from '../services/staffSelfService';
+import { getMyAssignments, getMySchedule, getStaffDashboard } from '../services/staffSelfService';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
 
 // Backend ghi status bằng CHỮ HOA ('CONFIRMED', 'COMPLETED'...) theo chk_alloc_status,
 // nên mọi so sánh ở đây phải chuẩn hoá về chữ hoa — trước đây so khớp đúng-chữ với
 // 'Confirmed'/'Active' nên tổng % luôn ra 0 và Tag hiển thị trạng thái thô.
 const norm = (s) => (s || '').trim().toUpperCase();
-
-/** Allocation còn đang chiếm công suất của Staff. COMPLETED = đã trả % (task xong). */
-const OCCUPYING_STATUS = ['CONFIRMED', 'ACTIVE'];
 
 const STATUS_COLORS = {
   PROPOSED:  'default',
@@ -38,6 +35,9 @@ function MyAssignmentsPage() {
   const [mode, setMode] = useState('upcoming'); // 'upcoming' | 'all'
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
+  // Tổng % phân bổ do BE tính sẵn (StaffDashboardDto.totalAllocationPercent = đỉnh
+  // tải theo ngày). FE KHÔNG tự cộng dồn allocationPercent của các phân công.
+  const [totalActiveAllocation, setTotalActiveAllocation] = useState(null);
 
   const load = useCallback(async (m) => {
     setLoading(true);
@@ -60,9 +60,11 @@ function MyAssignmentsPage() {
     fetchPageData();
   }, [mode, load]);
 
-  const totalActiveAllocation = data
-    .filter((a) => OCCUPYING_STATUS.includes(norm(a.status)))
-    .reduce((sum, a) => sum + Number(a.allocationPercent || 0), 0);
+  useEffect(() => {
+    getStaffDashboard()
+      .then((d) => setTotalActiveAllocation(d?.totalAllocationPercent ?? null))
+      .catch(() => setTotalActiveAllocation(null));
+  }, []);
 
   const columns = [
     {
@@ -120,7 +122,7 @@ function MyAssignmentsPage() {
         {mode === 'upcoming' && (
           <p style={{ color: '#888', fontSize: 13, marginTop: -8, marginBottom: 16 }}>
             Tổng % phân bổ hiện tại: <b style={{ color: totalActiveAllocation > 100 ? '#ff4d4f' : '#185FA5' }}>
-              {totalActiveAllocation}%
+              {totalActiveAllocation == null ? '—' : `${totalActiveAllocation}%`}
             </b>
             {totalActiveAllocation > 100 && (
               <span style={{ color: '#ff4d4f' }}> — Bạn đang bị quá tải, cân nhắc dùng chức năng "Báo cáo vấn đề phân bổ".</span>

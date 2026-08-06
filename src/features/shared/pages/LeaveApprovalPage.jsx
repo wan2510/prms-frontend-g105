@@ -65,7 +65,7 @@ export default function LeaveApprovalPage({ mode }) {
       } catch (err) {
         message.error(err?.response?.data?.message || 'Có lỗi xảy ra.');
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   const handleReopen = () => {
@@ -79,7 +79,7 @@ export default function LeaveApprovalPage({ mode }) {
       } catch (err) {
         message.error(err?.response?.data?.message || 'Không gửi được yêu cầu xem xét lại.');
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   const columns = [
@@ -228,11 +228,11 @@ export default function LeaveApprovalPage({ mode }) {
               name="reason"
               label="Lý do yêu cầu xem xét lại"
               rules={[
-                { required: true, message: 'Nhập lý do để Team Lead hiểu vì sao đơn bị mở lại' },
-                { max: 275, message: 'Tối đa 275 ký tự' },
+                { required: true, whitespace: true, message: 'Nhập lý do để Team Lead hiểu vì sao đơn bị mở lại' },
+                { max: 300, message: 'Tối đa 300 ký tự' },
               ]}
             >
-              <TextArea rows={3} maxLength={275}
+              <TextArea rows={3} maxLength={300}
                 placeholder="Ví dụ: nhân sự này đang là người duy nhất phụ trách hạng mục sắp tới hạn..." />
             </Form.Item>
           </Form>

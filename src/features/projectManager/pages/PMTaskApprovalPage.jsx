@@ -144,7 +144,7 @@ export default function PMTaskApprovalPage() {
 
       <Modal open={rejectOpen} title="Từ chối & trả lại cho nhân sự" onCancel={() => setRejectOpen(false)} onOk={() => rejectForm.submit()} confirmLoading={rejectLoading} okText="Từ chối" okButtonProps={{ danger: true }}>
         <Form form={rejectForm} layout="vertical" onFinish={submitReject} style={{ marginTop: 12 }}>
-          <Form.Item name="reason" label="Lý do trả lại" rules={[{ required: true, message: 'Nhập lý do' }, { max: 500 }]}>
+          <Form.Item name="reason" label="Lý do trả lại" rules={[{ required: true, whitespace: true, message: 'Nhập lý do' }, { max: 500 }]}>
             <TextArea rows={3} placeholder="Ví dụ: hạng mục X chưa đạt, cần bổ sung..." />
           </Form.Item>
         </Form>

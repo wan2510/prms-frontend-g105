@@ -17,7 +17,7 @@ function LoginForm() {
       <Form.Item
         name="username"
         label="Tên đăng nhập"
-        rules={[{ required: true, message: 'Vui lòng nhập tên đăng nhập' }]}
+        rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên đăng nhập' }]}
       >
         <Input
           prefix={<UserOutlined className="input-icon" />}

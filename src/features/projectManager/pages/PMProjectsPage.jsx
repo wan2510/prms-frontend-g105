@@ -161,7 +161,7 @@ export default function PMProjectsPage() {
         confirmLoading={formLoading}
       >
         <Form form={form} layout="vertical" onFinish={submitForm} style={{ marginTop: 12 }}>
-          <Form.Item name="projectName" label="Tên dự án" rules={[{ required: true, message: 'Nhập tên dự án' }, { max: 250 }]}>
+          <Form.Item name="projectName" label="Tên dự án" rules={[{ required: true, whitespace: true, message: 'Nhập tên dự án' }, { max: 250 }]}>
             <Input placeholder="VD: Hệ thống quản lý nguồn lực" />
           </Form.Item>
           <Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}>

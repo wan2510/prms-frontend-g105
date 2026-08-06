@@ -297,7 +297,7 @@ export default function ResolveWaysPage() {
             <Select options={RESOLUTION_TYPE_OPTIONS} placeholder="Chọn loại" />
           </Form.Item>
           <Form.Item name="description" label="Mô tả hành động đề xuất"
-            rules={[{ required: true, message: 'Nhập mô tả' }, { max: 1000 }]}>
+            rules={[{ required: true, whitespace: true, message: 'Nhập mô tả' }, { max: 1000 }]}>
             <TextArea rows={4} placeholder="Mô tả cụ thể phương án giải quyết..." />
           </Form.Item>
         </Form>
@@ -338,7 +338,7 @@ export default function ResolveWaysPage() {
           message="Chuyển xung đột lên Director quyết định khi bỏ phiếu chưa đạt đồng thuận." />
         <Form form={escForm} layout="vertical" onFinish={submitEscalate}>
           <Form.Item name="rationale" label="Lý do / phân tích cuối"
-            rules={[{ required: true, message: 'Nhập lý do' }, { max: 1000 }]}>
+            rules={[{ required: true, whitespace: true, message: 'Nhập lý do' }, { max: 1000 }]}>
             <TextArea rows={4} placeholder="Vì sao cần Director quyết định..." />
           </Form.Item>
         </Form>

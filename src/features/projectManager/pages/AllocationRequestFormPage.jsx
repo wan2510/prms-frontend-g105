@@ -191,7 +191,7 @@ export default function AllocationRequestFormPage() {
       } finally {
         setSaving(false);
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   const tlOptions = teamLeads.map((t) => ({

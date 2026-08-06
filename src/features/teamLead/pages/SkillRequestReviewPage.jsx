@@ -64,7 +64,7 @@ function SkillRequestReviewPage() {
       } catch (err) {
         message.error(err?.response?.data?.message || 'Không gửi được lịch.');
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   const handleWithdraw = async (schedule) => {
@@ -88,7 +88,7 @@ function SkillRequestReviewPage() {
       } catch (err) {
         message.error(err?.response?.data?.message || 'Không gửi được kết quả.');
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   const columns = [
@@ -161,7 +161,7 @@ function SkillRequestReviewPage() {
               </Form.Item>
               <Form.Item
                 name="scope" label="Phạm vi / hình thức đánh giá"
-                rules={[{ required: true, message: 'Nhập phạm vi đánh giá' }, { max: 500, message: 'Tối đa 500 ký tự' }]}
+                rules={[{ required: true, whitespace: true, message: 'Nhập phạm vi đánh giá' }, { max: 500, message: 'Tối đa 500 ký tự' }]}
               >
                 <Input.TextArea rows={2} placeholder="Vd: Phỏng vấn online qua Meet, tập trung Spring Boot..." />
               </Form.Item>
@@ -198,7 +198,7 @@ function SkillRequestReviewPage() {
               </Form.Item>
               <Form.Item
                 name="comments" label="Nhận xét"
-                rules={[{ required: true, message: 'Nhập nhận xét' }, { max: 500, message: 'Tối đa 500 ký tự' }]}
+                rules={[{ required: true, whitespace: true, message: 'Nhập nhận xét' }, { max: 500, message: 'Tối đa 500 ký tự' }]}
               >
                 <Input.TextArea rows={3} />
               </Form.Item>

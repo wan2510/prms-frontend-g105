@@ -154,7 +154,7 @@ export default function DirectorEscalationPage() {
       <Modal open={decideOpen} title="Ghi nhận Quyết định Phán Quyết Ràng Buộc" onCancel={() => setDecideOpen(false)} onOk={() => decideForm.submit()} confirmLoading={decideLoad} okText="Xác nhận & Khóa vĩnh viễn" okButtonProps={{ danger: true }}>
         <Alert type="error" message="Chú ý Quy tắc GBR-05: Quyết định sau khi lưu sẽ được khóa cứng vĩnh viễn để thực thi." showIcon style={{ marginBottom: 14 }} />
         <Form form={decideForm} layout="vertical" onFinish={submitDecision}>
-          <Form.Item name="decisionText" label="Nội dung chỉ thị điều phối chi tiết" rules={[{ required: true, message: 'Vui lòng nhập quyết định điều phối' }]}>
+          <Form.Item name="decisionText" label="Nội dung chỉ thị điều phối chi tiết" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập quyết định điều phối' }]}>
             <TextArea rows={4} placeholder="Ghi rõ phương án phân bổ được chọn, điều dãn tiến độ dự án nào, chỉ thị cho PM/TL thực hiện..." />
           </Form.Item>
         </Form>

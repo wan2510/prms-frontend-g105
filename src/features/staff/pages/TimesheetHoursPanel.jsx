@@ -112,12 +112,17 @@ export default function TimesheetHoursPanel() {
               options={projects.map((p) => ({ value: p.projectId ?? p.id, label: p.projectName ?? p.name }))} />
           </Form.Item>
           <Form.Item name="workDate" rules={[{ required: true, message: 'Chọn ngày' }]}>
-            <DatePicker format="DD/MM/YYYY" placeholder="Ngày" />
+            {/* Không log giờ cho ngày chưa tới. */}
+            <DatePicker
+              format="DD/MM/YYYY" placeholder="Ngày"
+              disabledDate={(d) => d && d.isAfter(dayjs(), 'day')}
+            />
           </Form.Item>
           <Form.Item name="loggedHours" rules={[{ required: true, message: 'Nhập giờ' }]}>
             <InputNumber min={0.5} max={24} step={0.5} addonAfter="h" placeholder="Giờ" />
           </Form.Item>
-          <Form.Item name="note" style={{ flex: 1, minWidth: 180 }}>
+          <Form.Item name="note" rules={[{ max: 500, message: 'Ghi chú tối đa 500 ký tự' }]}
+            style={{ flex: 1, minWidth: 180 }}>
             <TextArea rows={1} placeholder="Ghi chú (tuỳ chọn)" autoSize={{ minRows: 1, maxRows: 2 }} />
           </Form.Item>
           <Form.Item>

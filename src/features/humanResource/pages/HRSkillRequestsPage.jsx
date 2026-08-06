@@ -47,7 +47,7 @@ function HRSkillRequestsPage() {
       } catch (err) {
         message.error(err?.response?.data?.message || 'Có lỗi xảy ra.');
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   const columns = [

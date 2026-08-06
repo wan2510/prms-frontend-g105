@@ -69,7 +69,7 @@ function RaiseConflictPage() {
           <Form.Item
             name="description"
             label="Mô tả chi tiết"
-            rules={[{ required: true, message: 'Vui lòng mô tả vấn đề bạn đang gặp phải' }]}
+            rules={[{ required: true, whitespace: true, message: 'Vui lòng mô tả vấn đề bạn đang gặp phải' }]}
           >
             <TextArea
               rows={5}

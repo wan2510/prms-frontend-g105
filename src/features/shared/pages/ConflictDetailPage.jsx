@@ -448,7 +448,7 @@ export default function ConflictDetailPage() {
           <Form.Item name="optionType" label="Loại phương án" rules={[{ required: true, message: 'Chọn loại phương án' }]}>
             <Select options={Object.entries(RESOLUTION_TYPE).map(([v, o]) => ({ value: v, label: o.label }))} />
           </Form.Item>
-          <Form.Item name="description" label="Chi tiết phương án" rules={[{ required: true, message: 'Nhập mô tả' }]}>
+          <Form.Item name="description" label="Chi tiết phương án" rules={[{ required: true, whitespace: true, message: 'Nhập mô tả' }]}>
             <TextArea rows={4} placeholder="Nêu rõ đoạn thời gian cần điều chỉnh, mức % mới, nhân sự đối ứng..." />
           </Form.Item>
         </Form>
@@ -462,10 +462,10 @@ export default function ConflictDetailPage() {
           <Form.Item name="force" hidden><Input /></Form.Item>
           {closeForm.getFieldValue('action') === 'ESCALATE' ? (
             <>
-              <Form.Item name="recommendedOption" label="Phương án khuyến nghị" rules={[{ required: true, message: 'Nhập phương án khuyến nghị' }]}>
+              <Form.Item name="recommendedOption" label="Phương án khuyến nghị" rules={[{ required: true, whitespace: true, message: 'Nhập phương án khuyến nghị' }]}>
                 <Input placeholder="VD: lùi đoạn 15/08–30/09 của dự án B xuống 30%" />
               </Form.Item>
-              <Form.Item name="description" label="Phân tích gửi Director" rules={[{ required: true, message: 'Nhập phân tích' }]}>
+              <Form.Item name="description" label="Phân tích gửi Director" rules={[{ required: true, whitespace: true, message: 'Nhập phân tích' }]}>
                 <TextArea rows={4} placeholder="Tóm tắt các đoạn vượt trần, phương án đã thử và lý do cần Director quyết..." />
               </Form.Item>
             </>
@@ -491,7 +491,7 @@ export default function ConflictDetailPage() {
           </Form.Item>
           <Form.Item noStyle shouldUpdate={(a, b) => a.action !== b.action}>
             {({ getFieldValue }) => getFieldValue('action') === 'COUNTER' && (
-              <Form.Item name="counterComment" label="Ý kiến đối ứng" rules={[{ required: true, message: 'Nhập ý kiến đối ứng' }]}>
+              <Form.Item name="counterComment" label="Ý kiến đối ứng" rules={[{ required: true, whitespace: true, message: 'Nhập ý kiến đối ứng' }]}>
                 <TextArea rows={3} placeholder="Vì sao không giảm được, hoặc phương án thay thế..." />
               </Form.Item>
             )}
@@ -517,7 +517,7 @@ export default function ConflictDetailPage() {
           <Form.Item name="newStaffId" label="Mã nhân sự thay thế" rules={[{ required: true, message: 'Nhập mã nhân sự' }]}>
             <InputNumber style={{ width: '100%' }} placeholder="staffId của người thay thế" />
           </Form.Item>
-          <Form.Item name="reason" label="Lý do thay thế" rules={[{ required: true, message: 'Nhập lý do' }]}>
+          <Form.Item name="reason" label="Lý do thay thế" rules={[{ required: true, whitespace: true, message: 'Nhập lý do' }]}>
             <TextArea rows={3} placeholder="Ghi lý do để lưu vết..." />
           </Form.Item>
         </Form>

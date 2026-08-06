@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import dayjs from 'dayjs';
 import {
   Form, Input, Select, InputNumber, DatePicker, Row, Col, Divider, message,
 } from 'antd';
@@ -68,7 +69,7 @@ export default function ResourceRequestFormPage() {
       } finally {
         setSaving(false);
       }
-    });
+    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
   };
 
   return (
@@ -91,7 +92,7 @@ export default function ResourceRequestFormPage() {
         </Divider>
         <Form.Item
           name="title" label="Tiêu đề / Vị trí cần tuyển dụng bổ sung"
-          rules={[{ required: true, message: 'Nhập tiêu đề' }]}
+          rules={[{ required: true, whitespace: true, message: 'Nhập tiêu đề' }]}
         >
           <Input placeholder="VD: Cần bổ sung gấp 2 vị trí Senior React Developer..." />
         </Form.Item>
@@ -136,7 +137,11 @@ export default function ResourceRequestFormPage() {
               name="neededBy" label="Hạn chót đáp ứng"
               rules={[{ required: true, message: 'Chọn ngày' }]}
             >
-              <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+              {/* Hạn chót đáp ứng nằm trong quá khứ thì phiếu không xử lý được. */}
+              <DatePicker
+                style={{ width: '100%' }} format="DD/MM/YYYY"
+                disabledDate={(d) => d && d.isBefore(dayjs(), 'day')}
+              />
             </Form.Item>
           </Col>
         </Row>
@@ -146,7 +151,7 @@ export default function ResourceRequestFormPage() {
           <Col xs={24} md={16}>
             <Form.Item
               name="skillName" label="Bộ kỹ năng (Skill)"
-              rules={[{ required: true, message: 'Nhập skill' }]}
+              rules={[{ required: true, whitespace: true, message: 'Nhập skill' }]}
             >
               <Input placeholder="VD: Java, Spring Boot, ReactJS..." />
             </Form.Item>
@@ -169,7 +174,7 @@ export default function ResourceRequestFormPage() {
         <Divider orientation="left" orientationMargin={0}>Giải trình</Divider>
         <Form.Item
           name="justification" label="Lý do &amp; giải trình tính cấp thiết"
-          rules={[{ required: true, message: 'Nhập giải trình' }]}
+          rules={[{ required: true, whitespace: true, message: 'Nhập giải trình' }]}
           style={{ marginBottom: 0 }}
         >
           <TextArea rows={4}
