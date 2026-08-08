@@ -1,42 +1,66 @@
-import { useMemo } from 'react';
-import { Empty, Tag, Tooltip, Typography } from 'antd';
+import { useMemo, useState, useEffect } from 'react';
+import { Empty, Tag, Tooltip, Typography, Button, Select, Space } from 'antd';
+import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
 const { Text } = Typography;
 
+const DOW_LABEL = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']; // dayjs .day(): 0=CN..6=T7
+const DOW_FULL = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+const COL_GAP = 8;
+
 /**
- * Biểu diễn tải của một nhân sự TRÊN MỘT ĐOẠN LỊCH.
+ * Biểu diễn tải của một nhân sự, XEM THEO TỪNG TUẦN (7 cột: Thứ Hai → Chủ Nhật).
  *
- * Vì sao cần: hồ sơ xung đột chỉ có một con số tổng ("đang 130%"), nó nói rằng có
- * quá tải nhưng không nói quá tải Ở ĐOẠN NÀO. Người xử lý vì thế hay cắt trọn cả
- * một phân bổ trong khi thực tế chỉ cần lùi vài tuần. Biểu đồ này trải trục thời
- * gian ra và vẽ mức chiếm dụng theo từng đoạn, nên vùng vi phạm hiện ra đúng vị
- * trí của nó trên lịch.
+ * Vì sao xem theo tuần thay vì trải hết cả khoảng: khoảng dữ liệu backend trả về
+ * có thể dài hàng tháng (vd 90 ngày tới), nếu vẽ hết một lượt thành dải cuộn ngang
+ * thì mắt không bám được cột nào ứng với ngày nào — rối. Chia theo tuần và chỉ vẽ
+ * 7 cột cố định mỗi lần giữ bố cục ổn định, dễ đọc, và bộ chọn tuần (kèm nhãn
+ * ngày) cho biết đang xem đúng đoạn nào trên lịch.
  *
  * Hai dải được vẽ TÁCH BẠCH, không cộng vào nhau:
  *   • Đã giữ chỗ (Reserved) — phần PM đã đặt trước qua yêu cầu nguồn lực đã duyệt.
  *   • Kế hoạch (Planned)    — khối lượng task thực tế đã lập kế hoạch.
  * Giữ chỗ 80% mà task mới dùng 20% là bình thường; gộp lại sẽ báo bận sai.
  *
- * Không dùng thư viện biểu đồ: mỗi đoạn là một khối định vị theo phần trăm bề
- * rộng, chiều cao tỉ lệ với mức chiếm dụng — đủ để đọc và không thêm phụ thuộc.
+ * Dữ liệu đầu vào vẫn là ĐOẠN liên tục (EffortSegmentDto: fromDate→toDate, percent)
+ * — tài liệu của DTO đó nói rõ một đoạn có thể trải qua cả cuối tuần bên trong,
+ * nên giao diện tự "rải" mỗi đoạn ra thành giá trị của từng ngày trong tuần đang
+ * xem (Thứ Bảy/Chủ Nhật luôn không có việc vì WorkingDayService coi đó không phải
+ * ngày công, cột vẫn hiện ra để giữ đúng nhịp 7 ngày nhưng luôn bằng 0).
  *
  * Props:
- *   timeline — StaffEffortTimelineDto từ GET /api/conflicts/{id}/timeline
+ *   timeline — StaffEffortTimelineDto từ GET /api/conflicts/{id}/timeline (hoặc
+ *              endpoint tương đương như /staff/me/effort-timeline)
  *   height   — chiều cao mỗi dải (px)
  */
 export default function EffortTimelineChart({ timeline, height = 132 }) {
   const model = useMemo(() => build(timeline), [timeline]);
+  const [weekIdx, setWeekIdx] = useState(0);
 
-  if (!model) {
+  // Khi timeline đổi (vd người dùng chọn nhân sự khác ở màn xung đột, hoặc dữ
+  // liệu tải lại), nhảy về tuần chứa hôm nay nếu có, không thì về tuần đầu tiên.
+  useEffect(() => {
+    if (!model) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setWeekIdx(model.defaultWeekIdx);
+  }, [model]);
+
+  if (!model || model.weeks.length === 0) {
     return <Empty description="Chưa có dữ liệu phân bổ trong khoảng thời gian này" />;
   }
 
-  const { from, to, totalDays, scaleMax, months, today } = model;
+  const { weeks, scaleMax, todayIso } = model;
+  const idx = Math.min(Math.max(weekIdx, 0), weeks.length - 1);
+  const week = weeks[idx];
 
   return (
     <div>
       <Legend scaleMax={scaleMax} />
+
+      <WeekPicker
+        weeks={weeks} idx={idx} onChange={setWeekIdx}
+      />
 
       <Band
         title="Năng lực đã giữ chỗ"
@@ -45,7 +69,7 @@ export default function EffortTimelineChart({ timeline, height = 132 }) {
         conflicts={timeline.reservationConflicts}
         conflictHint="Vượt 100%: người này đã được hứa hẹn nhiều hơn khả năng"
         peak={timeline.peakReservedPercent}
-        {...{ from, to, totalDays, scaleMax, height, today }}
+        {...{ week, scaleMax, height, todayIso }}
       />
 
       <Band
@@ -60,10 +84,46 @@ export default function EffortTimelineChart({ timeline, height = 132 }) {
         }))}
         conflictHint="Task của một dự án vượt quá phần đã giữ chỗ cho chính dự án đó"
         peak={timeline.peakPlannedPercent}
-        {...{ from, to, totalDays, scaleMax, height, today }}
+        {...{ week, scaleMax, height, todayIso }}
       />
+    </div>
+  );
+}
 
-      <MonthAxis months={months} />
+// ── bộ chọn tuần ──────────────────────────────────────────────────────
+
+function WeekPicker({ weeks, idx, onChange }) {
+  const week = weeks[idx];
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      marginBottom: 12, padding: '6px 10px', background: '#fafafa',
+      border: '1px solid #f0f0f0', borderRadius: 4,
+    }}>
+      <Button size="small" icon={<LeftOutlined />} disabled={idx <= 0} onClick={() => onChange(idx - 1)}>
+        Tuần trước
+      </Button>
+
+      <Space size={8}>
+        {week.isCurrent && <Tag color="blue">Tuần này</Tag>}
+        <Text strong style={{ fontSize: 13 }}>
+          Tuần {week.start.format('DD/MM')} – {week.end.format('DD/MM/YYYY')}
+        </Text>
+        <Select
+          size="small"
+          value={idx}
+          style={{ width: 190 }}
+          onChange={onChange}
+          options={weeks.map((w, i) => ({
+            value: i,
+            label: `${w.start.format('DD/MM')} – ${w.end.format('DD/MM/YYYY')}${w.isCurrent ? ' (tuần này)' : ''}`,
+          }))}
+        />
+      </Space>
+
+      <Button size="small" disabled={idx >= weeks.length - 1} onClick={() => onChange(idx + 1)}>
+        Tuần sau <RightOutlined />
+      </Button>
     </div>
   );
 }
@@ -72,99 +132,100 @@ export default function EffortTimelineChart({ timeline, height = 132 }) {
 
 function Band({
   title, hint, segments, conflicts, conflictHint, peak,
-  from, totalDays, scaleMax, height, today,
+  week, scaleMax, height, todayIso,
 }) {
-  const list = segments || [];
   const bad = conflicts || [];
+  const dayValues = useMemo(() => spreadToDays(week.days, segments), [week, segments]);
+  const dayConflicts = useMemo(() => spreadConflictsToDays(week.days, bad, conflictHint), [week, bad, conflictHint]);
 
   return (
-    <div style={{ marginBottom: 18 }}>
+    <div style={{ marginBottom: 20 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
         <Tooltip title={hint}>
           <Text strong style={{ fontSize: 13, borderBottom: '1px dashed #d9d9d9', cursor: 'help' }}>{title}</Text>
         </Tooltip>
         <Text type="secondary" style={{ fontSize: 12 }}>
-          Đỉnh: <Text strong type={Number(peak) > 100 ? 'danger' : undefined}>{fmt(peak)}%</Text>
+          Đỉnh cả khoảng: <Text strong type={Number(peak) > 100 ? 'danger' : undefined}>{fmt(peak)}%</Text>
         </Text>
       </div>
 
-      <div
-        style={{
-          position: 'relative', height, background: '#fafafa',
-          border: '1px solid #f0f0f0', borderRadius: 4, overflow: 'hidden',
-        }}
-      >
-        {/* Vạch mốc 100% — trần công suất một ngày công của một người. */}
-        <div
-          style={{
-            position: 'absolute', left: 0, right: 0, bottom: `${(100 / scaleMax) * 100}%`,
-            borderTop: '1px dashed #ff4d4f', zIndex: 3, pointerEvents: 'none',
-          }}
-        >
-          <span style={{ position: 'absolute', right: 4, top: -16, fontSize: 11, color: '#ff4d4f' }}>100%</span>
-        </div>
-
-        {/* Dải nền đánh dấu vùng vi phạm, vẽ trước để nằm dưới các khối. */}
-        {bad.map((c, i) => (
-          <Tooltip key={`c${i}`} title={`${c.label || conflictHint} — ${range(c.fromDate, c.toDate)}`}>
-            <div
-              style={{
-                position: 'absolute', top: 0, bottom: 0,
-                left: `${pos(c.fromDate, from, totalDays)}%`,
-                width: `${width(c.fromDate, c.toDate, from, totalDays)}%`,
-                background: 'rgba(255,77,79,0.13)',
-                borderLeft: '1px solid rgba(255,77,79,0.5)',
-                borderRight: '1px solid rgba(255,77,79,0.5)',
-                zIndex: 1,
-              }}
-            />
-          </Tooltip>
-        ))}
-
-        {/* Mốc hôm nay. */}
-        {today != null && (
+      <div style={{ border: '1px solid #f0f0f0', borderRadius: 4, background: '#fafafa', padding: '10px 10px 0' }}>
+        <div style={{ position: 'relative', height, display: 'flex', gap: COL_GAP }}>
+          {/* Vạch mốc 100% — trần công suất một ngày công của một người. */}
           <div
             style={{
-              position: 'absolute', top: 0, bottom: 0, left: `${today}%`,
-              borderLeft: '2px solid #1677ff', zIndex: 4, pointerEvents: 'none',
+              position: 'absolute', left: 0, right: 0, bottom: `${(100 / scaleMax) * 100}%`,
+              borderTop: '1px dashed #ff4d4f', zIndex: 3, pointerEvents: 'none',
             }}
-          />
-        )}
-
-        {/* Các đoạn: cao theo mức chiếm dụng, rộng theo độ dài đoạn. */}
-        {list.map((s, i) => {
-          const p = Number(s.percent) || 0;
-          return (
-            <Tooltip
-              key={i}
-              title={
-                <div>
-                  <div><b>{fmt(p)}%</b> mỗi ngày công</div>
-                  <div>{range(s.fromDate, s.toDate)}</div>
-                  <div>{s.workingDays} ngày công</div>
-                </div>
-              }
-            >
-              <div
-                style={{
-                  position: 'absolute', bottom: 0,
-                  left: `${pos(s.fromDate, from, totalDays)}%`,
-                  width: `${width(s.fromDate, s.toDate, from, totalDays)}%`,
-                  height: `${Math.min(100, (p / scaleMax) * 100)}%`,
-                  background: barColor(p),
-                  borderRight: '1px solid rgba(255,255,255,0.85)',
-                  zIndex: 2, cursor: 'pointer',
-                }}
-              />
-            </Tooltip>
-          );
-        })}
-
-        {list.length === 0 && (
-          <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-            <Text type="secondary" style={{ fontSize: 12 }}>Không có dữ liệu trong khoảng này</Text>
+          >
+            <span style={{ position: 'absolute', right: 0, top: -16, fontSize: 11, color: '#ff4d4f' }}>100%</span>
           </div>
-        )}
+
+          {week.days.map((d) => {
+            const p = dayValues[d.iso] || 0;
+            const conflict = dayConflicts[d.iso];
+            const isToday = d.iso === todayIso;
+            const isWeekend = d.dow === 0 || d.dow === 6;
+            const inRange = d.inRange;
+
+            return (
+              <div key={d.iso} style={{ position: 'relative', flex: 1, height: '100%' }}>
+                {isToday && (
+                  <div style={{
+                    position: 'absolute', inset: 0, background: 'rgba(22,119,255,0.08)',
+                    borderLeft: '2px solid #1677ff', borderRight: '2px solid #1677ff', zIndex: 1,
+                  }} />
+                )}
+                {conflict && (
+                  <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,77,79,0.13)', zIndex: 1 }} />
+                )}
+                {isWeekend && (
+                  <div style={{ position: 'absolute', inset: 0, background: 'repeating-linear-gradient(45deg, #f0f0f0, #f0f0f0 4px, transparent 4px, transparent 8px)', zIndex: 0 }} />
+                )}
+
+                <Tooltip
+                  title={
+                    !inRange ? 'Ngoài khoảng dữ liệu' : isWeekend ? `${DOW_FULL[d.dow]}, ${d.date.format('DD/MM/YYYY')} — cuối tuần, không phải ngày công` : (
+                      <div>
+                        <div>{DOW_FULL[d.dow]}, {d.date.format('DD/MM/YYYY')}</div>
+                        <div><b>{fmt(p)}%</b> ngày công này{p <= 0 ? ' (không có việc)' : ''}</div>
+                        {conflict && <div style={{ color: '#ffccc7' }}>{conflict}</div>}
+                      </div>
+                    )
+                  }
+                >
+                  <div
+                    style={{
+                      position: 'absolute', bottom: 0, left: 0, right: 0,
+                      height: `${p > 0 ? Math.min(100, (p / scaleMax) * 100) : 0}%`,
+                      background: isWeekend ? '#d9d9d9' : barColor(p),
+                      opacity: inRange ? 1 : 0.3,
+                      borderRadius: '3px 3px 0 0',
+                      zIndex: 2, cursor: 'pointer',
+                      minHeight: p > 0 ? 3 : 0,
+                    }}
+                  />
+                </Tooltip>
+              </div>
+            );
+          })}
+        </div>
+
+        <div style={{ display: 'flex', gap: COL_GAP, marginTop: 6, paddingBottom: 8, borderTop: '1px solid #f0f0f0', paddingTop: 6 }}>
+          {week.days.map((d) => (
+            <div
+              key={d.iso}
+              style={{
+                flex: 1, textAlign: 'center', fontSize: 11, lineHeight: '15px',
+                color: d.iso === todayIso ? '#1677ff' : (d.dow === 0 || d.dow === 6) ? '#bfbfbf' : '#8c8c8c',
+                fontWeight: d.iso === todayIso ? 600 : 400,
+              }}
+            >
+              <div>{DOW_LABEL[d.dow]}</div>
+              <div>{d.date.format('DD/MM')}</div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {bad.length > 0 && (
@@ -177,24 +238,6 @@ function Band({
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-function MonthAxis({ months }) {
-  return (
-    <div style={{ position: 'relative', height: 20, marginTop: -10 }}>
-      {months.map((m) => (
-        <div
-          key={m.key}
-          style={{
-            position: 'absolute', left: `${m.left}%`, fontSize: 11, color: '#8c8c8c',
-            borderLeft: '1px solid #e8e8e8', paddingLeft: 4, whiteSpace: 'nowrap',
-          }}
-        >
-          {m.label}
-        </div>
-      ))}
     </div>
   );
 }
@@ -214,6 +257,10 @@ function Legend({ scaleMax }) {
         </span>
       ))}
       <span style={{ fontSize: 12, color: '#595959' }}>
+        <span style={{ display: 'inline-block', width: 10, height: 10, background: '#d9d9d9', borderRadius: 2, marginRight: 6 }} />
+        Cuối tuần
+      </span>
+      <span style={{ fontSize: 12, color: '#595959' }}>
         <span style={{ display: 'inline-block', width: 10, height: 10, background: 'rgba(255,77,79,0.25)', borderRadius: 2, marginRight: 6 }} />
         Vùng xung đột
       </span>
@@ -228,8 +275,12 @@ function build(timeline) {
   if (!timeline || !timeline.fromDate || !timeline.toDate) return null;
   const from = dayjs(timeline.fromDate);
   const to = dayjs(timeline.toDate);
-  const totalDays = to.diff(from, 'day') + 1;
-  if (totalDays <= 0) return null;
+  if (to.isBefore(from)) return null;
+
+  const now = dayjs();
+  const todayIso = now.isBefore(from) || now.isAfter(to) ? null : now.format('YYYY-MM-DD');
+
+  const weeks = buildWeeks(from, to, todayIso);
 
   // Trục dọc phải cao hơn đỉnh thực tế, nếu không đoạn vượt trần sẽ bị cắt cụt
   // và nhìn y hệt đoạn vừa đúng 100%.
@@ -240,31 +291,70 @@ function build(timeline) {
   );
   const scaleMax = Math.ceil((peak * 1.1) / 10) * 10;
 
-  const months = [];
-  let cursor = from.startOf('month');
-  while (cursor.isBefore(to) || cursor.isSame(to, 'month')) {
-    const left = pos(cursor.isBefore(from) ? from : cursor, from, totalDays);
-    if (left >= 0 && left < 100) {
-      months.push({ key: cursor.format('YYYY-MM'), label: cursor.format('MM/YYYY'), left });
+  let defaultWeekIdx = weeks.findIndex((w) => w.isCurrent);
+  if (defaultWeekIdx < 0) defaultWeekIdx = 0;
+
+  return { weeks, scaleMax, todayIso, defaultWeekIdx };
+}
+
+/**
+ * Chia khoảng [from, to] thành các tuần Thứ Hai → Chủ Nhật. Tuần đầu/cuối có thể
+ * lấn ra ngoài [from, to] một chút để giữ đúng nhịp 7 ngày; những ngày lấn ra
+ * ngoài được đánh dấu inRange=false và hiển thị mờ đi thay vì ẩn hẳn, để bố cục
+ * luôn là 7 cột đều nhau, dễ so giữa các tuần.
+ */
+function buildWeeks(from, to, todayIso) {
+  const daysSinceMonday = (from.day() + 6) % 7; // dayjs().day(): 0=CN
+  let cursor = from.subtract(daysSinceMonday, 'day').startOf('day');
+  const end = to.startOf('day');
+  const weeks = [];
+  let guard = 0;
+  while (!cursor.isAfter(end) && guard < 520) {
+    const days = [];
+    let isCurrent = false;
+    for (let i = 0; i < 7; i++) {
+      const d = cursor.add(i, 'day');
+      const iso = d.format('YYYY-MM-DD');
+      if (iso === todayIso) isCurrent = true;
+      days.push({ date: d, iso, dow: d.day(), inRange: !d.isBefore(from) && !d.isAfter(to) });
     }
-    cursor = cursor.add(1, 'month');
+    weeks.push({ key: cursor.format('YYYY-MM-DD'), start: cursor, end: cursor.add(6, 'day'), days, isCurrent });
+    cursor = cursor.add(7, 'day');
+    guard++;
   }
-
-  const now = dayjs();
-  const today = now.isBefore(from) || now.isAfter(to) ? null : pos(now, from, totalDays);
-
-  return { from, to, totalDays, scaleMax, months, today };
+  return weeks;
 }
 
-function pos(date, from, totalDays) {
-  const d = dayjs(date).diff(from, 'day');
-  return Math.max(0, Math.min(100, (d / totalDays) * 100));
+/** Rải các đoạn (segment, có thể trải qua cuối tuần) thành map ngày -> percent. */
+function spreadToDays(days, segments) {
+  const map = {};
+  (segments || []).forEach((s) => {
+    const p = Number(s.percent) || 0;
+    const from = dayjs(s.fromDate);
+    const to = dayjs(s.toDate);
+    days.forEach((d) => {
+      if (!d.date.isBefore(from) && !d.date.isAfter(to)) {
+        map[d.iso] = p;
+      }
+    });
+  });
+  return map;
 }
 
-function width(startDate, endDate, from, totalDays) {
-  const a = pos(startDate, from, totalDays);
-  const b = pos(dayjs(endDate).add(1, 'day'), from, totalDays);
-  return Math.max(0.4, b - a);
+/** Rải các đoạn vi phạm thành map ngày -> nhãn tooltip. */
+function spreadConflictsToDays(days, conflicts, conflictHint) {
+  const map = {};
+  (conflicts || []).forEach((c) => {
+    const from = dayjs(c.fromDate);
+    const to = dayjs(c.toDate);
+    const label = c.label || `${conflictHint} — ${fmt(c.percent)}%`;
+    days.forEach((d) => {
+      if (!d.date.isBefore(from) && !d.date.isAfter(to)) {
+        map[d.iso] = label;
+      }
+    });
+  });
+  return map;
 }
 
 function barColor(p) {
