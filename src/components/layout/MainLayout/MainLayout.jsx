@@ -11,6 +11,7 @@ import {
 } from '@ant-design/icons';
 import { ROLE_COLORS, ROLE_LABELS } from '../../../utils/constants';
 import useLogin from '../../../features/auth/hooks/useLogin';
+import NotificationBell from '../common/NotificationBell';
 import './MainLayout.css';
 
 const { Header, Sider, Content } = Layout;
@@ -138,6 +139,7 @@ function MainLayout() {
                         <Tag color={roleColor} style={{ fontSize: 12 }}>
                             {ROLE_LABELS[user.role]}
                         </Tag>
+                        <NotificationBell />       {/* FT-22 — thông báo in-app */}
                         <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
                             <div className="header-user">
                                 <Avatar style={{ background: roleColor, cursor: 'pointer' }}>{user.avatar}</Avatar>
