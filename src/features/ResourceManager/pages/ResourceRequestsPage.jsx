@@ -14,7 +14,6 @@ import dayjs from 'dayjs';
 import {
   getResourceRequests,
   recallResourceRequest,
-  getProjects
 } from '../services/rmService';
 import { HIRING_STATUS } from '../../../utils/enums';
 
@@ -31,7 +30,6 @@ export default function ResourceRequestsPage() {
   const [loading,      setLoading]      = useState(false);
   const [error,        setError]        = useState(null);
   const [activeTab,    setActiveTab]    = useState('PENDING');
-  const [projects,     setProjects]     = useState([]);
   const [refreshKey,   setRefreshKey]   = useState(0);
 
   // Form tạo phiếu đã tách sang TRANG RIÊNG (ResourceRequestFormPage); ở đây chỉ
@@ -62,12 +60,9 @@ export default function ResourceRequestsPage() {
       }
     });
 
-    // Tải trước danh sách Dự án cho Dropdown Select
-    getProjects()
-      .then(pData => {
-        if (isMounted) setProjects(Array.isArray(pData) ? pData : (pData?.content ?? []));
-      })
-      .catch(() => {});
+    // Danh sách dự án từng được tải ở đây để nuôi dropdown của form tạo phiếu.
+    // Form đã tách sang trang riêng (ResourceRequestFormPage) nên lời gọi này chỉ
+    // còn tốn thêm một request mỗi lần mở trang mà không ai dùng kết quả — đã bỏ.
 
     return () => { isMounted = false; };
   }, [refreshKey, fetchRequests]);

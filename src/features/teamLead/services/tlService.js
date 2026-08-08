@@ -12,6 +12,9 @@ export const getStaffCandidates = () => axiosClient.get('/tl/team/staff-candidat
 export const getAssignableProjects = () => axiosClient.get('/tl/team/projects');
 export const getMemberAssignments = (staffId) =>
   axiosClient.get(`/tl/team/members/${staffId}/assignments`);
+// payload: { staffId, projectId, plannedHours, startDate, endDate, syncToAzure? }
+// Gửi SỐ GIỜ, không gửi allocationPercent: tỉ lệ phân bổ do BE quy đổi từ giờ
+// kế hoạch theo đúng công thức dùng chung với task.
 export const assignMember = (payload) => axiosClient.post('/tl/team/assignments', payload);
 // payload: { staffId, projectId, allocationPercent, startDate, endDate, syncToAzure? }
 export const removeAssignment = (assignmentId) =>

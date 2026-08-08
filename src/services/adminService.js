@@ -39,4 +39,13 @@ export const systemConfigService = {
   manualSync:      ()        => axiosClient.post('/admin/system-config/sync'),
   getSyncedItems:  ()        => axiosClient.get('/admin/system-config/synced-items'),
   getProjectMappings: ()     => axiosClient.get('/admin/system-config/project-mappings'),
+
+  // Ba tham số của mô hình tính effort — số giờ chuẩn một ngày công, ngưỡng quá
+  // tải, độ dài cửa sổ lập kế hoạch. Tách khỏi cặp get/save phía trên vì khối
+  // Azure bắt buộc có organization, gộp chung sẽ thành ra muốn đổi số giờ chuẩn
+  // lại phải khai báo cả tích hợp Azure.
+  // -> { standardHoursPerDay, overAllocationThreshold, planningHorizonDays,
+  //      defaultStandardHours, defaultThreshold, defaultHorizonDays, fromDatabase }
+  getEffort:       ()        => axiosClient.get('/admin/system-config/effort'),
+  saveEffort:      (payload) => axiosClient.put('/admin/system-config/effort', payload),
 };

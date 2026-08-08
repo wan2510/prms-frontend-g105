@@ -13,10 +13,12 @@ export const pmListRequests = () => axiosClient.get('/pm/allocation-requests');
 /** POST /api/pm/allocation-requests — tạo yêu cầu (status SUBMITTED). */
 export const pmCreateRequest = (payload) =>
   axiosClient.post('/pm/allocation-requests', payload);
-// payload: { projectId, taskId?, effortPercent, startDate, endDate, requestNote?,
+// payload: { projectId, taskId?, plannedHours, startDate, endDate, requestNote?,
 //            assignedTlStaffId?,                       // TL phụ trách chung
-//            lines: [{ jobPositionId?, jobLevelId?, quantity, effortPercent?,
+//            lines: [{ jobPositionId?, jobLevelId?, quantity, plannedHours?,
 //                      skillIds?, assignedTlStaffId? }] }
+// KHÔNG gửi effortPercent nữa: %effort là kết quả của công thức
+// giờ / (ngày công × 8) nên do BE tự sinh từ plannedHours + khoảng ngày.
 // Tương thích ngược: nếu không gửi `lines` thì BE dựng 1 dòng từ
 // jobPositionId/jobLevelId/quantity ở cấp cao.
 
@@ -32,7 +34,7 @@ export const pmGetCandidateWorkload = (id) =>
 export const pmUpdateRequest = (id, payload) =>
   axiosClient.put(`/pm/allocation-requests/${id}`, payload);
 // payload: { taskId?, assignedTlStaffId?, jobPositionId?, jobLevelId?, skillIds?,
-//            effortPercent, startDate, endDate, requestNote? }
+//            plannedHours, startDate, endDate, requestNote? }
 // Khác pmCreateRequest: KHÔNG có `lines`/`quantity` — mỗi lần sửa đúng 1 yêu cầu
 // (1 người), và không đổi được projectId.
 
@@ -110,3 +112,14 @@ export const canPmEdit = (status) =>
 /** TL đổi được ứng viên — khớp điều kiện changeCandidate() ở BE. */
 export const canTlChangeCandidate = (status) =>
   (status || '').toUpperCase() === 'REVIEWED';
+
+// ════════════════════════════════════════════════════════════════════
+// Quy đổi giờ → %effort. BE: GET /api/effort/preview
+// Dùng cho các form CÓ nhập giờ kế hoạch, để hiện trước con số %effort mà hệ
+// thống sẽ sinh ra. FE KHÔNG tự nhân chia: công thức chỉ tồn tại ở
+// EffortCalculationService, hỏi backend là cách duy nhất giữ được điều đó.
+// -> { fromDate, toDate, workingDays, standardHoursPerDay, maxPlannedHours,
+//      plannedHours, effortPercent, exceedsCapacity }
+// ════════════════════════════════════════════════════════════════════
+export const getEffortPreview = (plannedHours, from, to) =>
+  axiosClient.get('/effort/preview', { params: { plannedHours, from, to } });

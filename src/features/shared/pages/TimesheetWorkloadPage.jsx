@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Card, Tag, Modal, Alert, message, Typography, Tooltip,
+  Card, Tag, Modal, Alert, Typography, Tooltip,
   Descriptions, Row, Col, Progress, Empty, Button,
 } from 'antd';
 import {

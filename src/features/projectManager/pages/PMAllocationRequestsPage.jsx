@@ -112,7 +112,8 @@ export default function PMAllocationRequestsPage() {
       const data = await pmGetCandidateWorkload(record.id);
       w = Array.isArray(data) ? data[0] : null;
     } catch {
-      w = null; // không lấy được tải thì vẫn cho duyệt, BE sẽ chặn nếu vi phạm
+      // Không lấy được tải thì w giữ nguyên null và vẫn cho duyệt;
+      // backend sẽ chặn nếu thực sự vi phạm công suất.
     } finally {
       setBulkLoad(false);
     }
@@ -354,7 +355,7 @@ export default function PMAllocationRequestsPage() {
           message="Yêu cầu sẽ quay lại trạng thái 'Đã gửi' để Team Lead chọn nhân sự khác. Không sinh phân bổ." />
         <Form form={rejectForm} layout="vertical" onFinish={submitReject}>
           <Form.Item name="reason" label="Lý do từ chối"
-            rules={[{ required: true, whitespace: true, message: 'Nhập lý do để TL biết cần chọn lại thế nào' },
+            rules={[{ required: true, message: 'Nhập lý do để TL biết cần chọn lại thế nào' },
               { min: 5, message: 'Lý do quá ngắn (tối thiểu 5 ký tự)' }]}>
             <TextArea rows={3} maxLength={400} showCount
               placeholder="Ví dụ: Ứng viên chưa đủ kỹ năng React; cần người có kinh nghiệm >2 năm." />
@@ -380,7 +381,11 @@ export default function PMAllocationRequestsPage() {
                 <Descriptions.Item label="Thời gian công việc" span={2}>{fmtRange(detail.taskStartDate, detail.taskDueDate)}</Descriptions.Item>
               )}
               <Descriptions.Item label="Số lượng">{detail.quantity}</Descriptions.Item>
-              <Descriptions.Item label="Effort">{detail.effortPercent}%</Descriptions.Item>
+              <Descriptions.Item label="Giờ kế hoạch">
+                {detail.plannedHours != null ? `${Number(detail.plannedHours)} giờ` : '—'}
+              </Descriptions.Item>
+              {/* %effort do hệ thống quy đổi từ số giờ, không phải trường PM nhập. */}
+              <Descriptions.Item label="Effort">{detail.effortPercent}% / ngày công</Descriptions.Item>
               <Descriptions.Item label="Bắt đầu">{detail.startDate ? dayjs(detail.startDate).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
               <Descriptions.Item label="Kết thúc">{detail.endDate ? dayjs(detail.endDate).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
               <Descriptions.Item label="Vị trí">{detail.jobPositionName || '—'}</Descriptions.Item>

@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Form, Input, Select, InputNumber, DatePicker, Checkbox, Row, Col, Divider, message,
+  Form, Input, Select, DatePicker, Checkbox, Row, Col, Divider, message,
 } from 'antd';
 import dayjs from 'dayjs';
 import FormPageShell from '../../shared/components/FormPageShell';
+import PlannedHoursField from '../../shared/components/PlannedHoursField';
 import {
   getTasks, getMyProjects, createTask, updateTask, getAzureStatus,
 } from '../services/pmService';
@@ -121,6 +122,14 @@ export default function TaskFormPage() {
     return () => { mounted = false; };
   }, []);
 
+  // Ô số giờ hỏi backend ra %effort tương ứng, nên cần khoảng ngày ĐANG chọn.
+  // Đặt ở đây để PM thấy ngay hệ quả: khoảng 08/08–10/08 nhìn như 3 ngày nhưng
+  // thứ 7 + chủ nhật không phải ngày công, chỉ còn 1 ngày = tối đa 8 giờ.
+  const watchStart = Form.useWatch('startDate', form);
+  const watchDue = Form.useWatch('dueDate', form);
+  const rangeFrom = watchStart ? watchStart.format('YYYY-MM-DD') : null;
+  const rangeTo = watchDue ? watchDue.format('YYYY-MM-DD') : null;
+
   const handleSubmit = () => {
     form.validateFields().then(async (values) => {
       setSaving(true);
@@ -165,7 +174,7 @@ export default function TaskFormPage() {
         </Divider>
         <Form.Item
           name="title" label="Tiêu đề"
-          rules={[{ required: true, whitespace: true, message: 'Nhập tiêu đề' }, { max: 300 }]}
+          rules={[{ required: true, message: 'Nhập tiêu đề' }, { max: 300 }]}
         >
           <Input placeholder="VD: Thiết kế API đăng nhập" />
         </Form.Item>
@@ -206,6 +215,7 @@ export default function TaskFormPage() {
           <Col xs={24} md={8}>
             <Form.Item
               name="plannedHours" label="Số giờ kế hoạch"
+              tooltip="Tổng số giờ người được giao cần bỏ ra cho task này. %effort mỗi ngày do hệ thống tính từ số giờ chia cho số NGÀY CÔNG trong khoảng đã chọn."
               rules={[
                 { required: true, message: 'Nhập số giờ kế hoạch' },
                 { type: 'number', min: 0.01, max: 9999.99, message: 'Số giờ phải trong khoảng 0.01 – 9999.99' },
@@ -220,10 +230,7 @@ export default function TaskFormPage() {
                 },
               ]}
             >
-              <InputNumber
-                min={0.01} max={9999.99} step={0.5}
-                style={{ width: '100%' }} addonAfter="giờ" placeholder="VD: 16"
-              />
+              <PlannedHoursField from={rangeFrom} to={rangeTo} placeholder="VD: 16" />
             </Form.Item>
           </Col>
         </Row>

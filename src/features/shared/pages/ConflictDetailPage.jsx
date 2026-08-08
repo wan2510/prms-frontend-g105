@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import EffortTimelineChart from '../components/EffortTimelineChart';
+import PlannedHoursField from '../components/PlannedHoursField';
 import {
   analyseConflictCase, castVote, closeConflictCase, createEscalationCase,
   getConflictCase, getConflictTimeline, getStaffAllocationAnalysis,
@@ -195,10 +196,17 @@ export default function ConflictDetailPage() {
     decision === 'APPROVE' ? 'Đã bỏ phiếu tán thành.' : 'Đã bỏ phiếu phản đối.',
   );
 
+  // Ô số giờ cần khoảng ngày ĐANG chọn trong form để hỏi BE ra %effort.
+  const assignRange = Form.useWatch('dateRange', assignForm);
+  const assignFrom = assignRange?.[0] ? assignRange[0].format('YYYY-MM-DD') : null;
+  const assignTo = assignRange?.[1] ? assignRange[1].format('YYYY-MM-DD') : null;
+
   const submitAssign = async (v) => {
     const ok = await run(
       () => updateAssignment(target.assignmentId, {
-        allocationPercent: v.allocationPercent,
+        // Gửi SỐ GIỜ; BE quy đổi ra % theo khoảng ngày mới. Giữ nguyên giờ mà kéo
+        // dài thời gian là cách gỡ quá tải không phải cắt bớt khối lượng việc.
+        plannedHours: v.plannedHours,
         startDate: v.dateRange[0].format('YYYY-MM-DD'),
         endDate: v.dateRange[1].format('YYYY-MM-DD'),
       }),
@@ -345,7 +353,7 @@ export default function ConflictDetailPage() {
                         onClick={() => {
                           setTarget(a);
                           assignForm.setFieldsValue({
-                            allocationPercent: a.allocationPercent,
+                            plannedHours: a.plannedHours != null ? Number(a.plannedHours) : undefined,
                             dateRange: [dayjs(a.startDate), dayjs(a.endDate)],
                           });
                           setAssignOpen(true);
@@ -448,7 +456,7 @@ export default function ConflictDetailPage() {
           <Form.Item name="optionType" label="Loại phương án" rules={[{ required: true, message: 'Chọn loại phương án' }]}>
             <Select options={Object.entries(RESOLUTION_TYPE).map(([v, o]) => ({ value: v, label: o.label }))} />
           </Form.Item>
-          <Form.Item name="description" label="Chi tiết phương án" rules={[{ required: true, whitespace: true, message: 'Nhập mô tả' }]}>
+          <Form.Item name="description" label="Chi tiết phương án" rules={[{ required: true, message: 'Nhập mô tả' }]}>
             <TextArea rows={4} placeholder="Nêu rõ đoạn thời gian cần điều chỉnh, mức % mới, nhân sự đối ứng..." />
           </Form.Item>
         </Form>
@@ -462,10 +470,10 @@ export default function ConflictDetailPage() {
           <Form.Item name="force" hidden><Input /></Form.Item>
           {closeForm.getFieldValue('action') === 'ESCALATE' ? (
             <>
-              <Form.Item name="recommendedOption" label="Phương án khuyến nghị" rules={[{ required: true, whitespace: true, message: 'Nhập phương án khuyến nghị' }]}>
+              <Form.Item name="recommendedOption" label="Phương án khuyến nghị" rules={[{ required: true, message: 'Nhập phương án khuyến nghị' }]}>
                 <Input placeholder="VD: lùi đoạn 15/08–30/09 của dự án B xuống 30%" />
               </Form.Item>
-              <Form.Item name="description" label="Phân tích gửi Director" rules={[{ required: true, whitespace: true, message: 'Nhập phân tích' }]}>
+              <Form.Item name="description" label="Phân tích gửi Director" rules={[{ required: true, message: 'Nhập phân tích' }]}>
                 <TextArea rows={4} placeholder="Tóm tắt các đoạn vượt trần, phương án đã thử và lý do cần Director quyết..." />
               </Form.Item>
             </>
@@ -491,7 +499,7 @@ export default function ConflictDetailPage() {
           </Form.Item>
           <Form.Item noStyle shouldUpdate={(a, b) => a.action !== b.action}>
             {({ getFieldValue }) => getFieldValue('action') === 'COUNTER' && (
-              <Form.Item name="counterComment" label="Ý kiến đối ứng" rules={[{ required: true, whitespace: true, message: 'Nhập ý kiến đối ứng' }]}>
+              <Form.Item name="counterComment" label="Ý kiến đối ứng" rules={[{ required: true, message: 'Nhập ý kiến đối ứng' }]}>
                 <TextArea rows={3} placeholder="Vì sao không giảm được, hoặc phương án thay thế..." />
               </Form.Item>
             )}
@@ -502,11 +510,16 @@ export default function ConflictDetailPage() {
       <Modal open={assignOpen} title="Điều chỉnh phân công" onCancel={() => setAssignOpen(false)}
         onOk={() => assignForm.submit()} confirmLoading={busy}>
         <Form form={assignForm} layout="vertical" onFinish={submitAssign}>
-          <Form.Item name="allocationPercent" label="Tỷ lệ phân bổ (%)" rules={[{ required: true, message: 'Nhập tỷ lệ' }]}>
-            <InputNumber min={0} max={100} addonAfter="%" style={{ width: '100%' }} />
-          </Form.Item>
+          {/* Ngày trước, giờ sau: %effort chỉ tính được khi đã biết khoảng ngày. */}
           <Form.Item name="dateRange" label="Khoảng thời gian" rules={[{ required: true, message: 'Chọn khoảng thời gian' }]}>
             <RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+          </Form.Item>
+          <Form.Item
+            name="plannedHours" label="Số giờ kế hoạch"
+            tooltip="Tỷ lệ phân bổ (%) do hệ thống tính từ số giờ chia cho số ngày công — không nhập tay. Muốn giảm tải mà không cắt việc thì giữ nguyên giờ và kéo dài khoảng thời gian."
+            rules={[{ required: true, message: 'Nhập số giờ kế hoạch' }]}
+          >
+            <PlannedHoursField from={assignFrom} to={assignTo} />
           </Form.Item>
         </Form>
       </Modal>
@@ -517,7 +530,7 @@ export default function ConflictDetailPage() {
           <Form.Item name="newStaffId" label="Mã nhân sự thay thế" rules={[{ required: true, message: 'Nhập mã nhân sự' }]}>
             <InputNumber style={{ width: '100%' }} placeholder="staffId của người thay thế" />
           </Form.Item>
-          <Form.Item name="reason" label="Lý do thay thế" rules={[{ required: true, whitespace: true, message: 'Nhập lý do' }]}>
+          <Form.Item name="reason" label="Lý do thay thế" rules={[{ required: true, message: 'Nhập lý do' }]}>
             <TextArea rows={3} placeholder="Ghi lý do để lưu vết..." />
           </Form.Item>
         </Form>

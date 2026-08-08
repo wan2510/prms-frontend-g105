@@ -2,11 +2,12 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Form, Select, InputNumber, DatePicker, Input, Card, Space, Alert,
-  Divider, Button, Row, Col, message,
+  Divider, Button, Row, Col, message, Collapse, Tag,
 } from 'antd';
 import { PlusOutlined, DeleteOutlined, TeamOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import FormPageShell from '../../shared/components/FormPageShell';
+import PlannedHoursField from '../../shared/components/PlannedHoursField';
 import {
   pmListRequests, pmCreateRequest, pmUpdateRequest, pmGetTeamLeads,
   getJobPositions, getJobLevels, getSkillsets, canPmEdit,
@@ -44,6 +45,10 @@ export default function AllocationRequestFormPage() {
   const [levels, setLevels] = useState([]);
   const [skills, setSkills] = useState([]);
   const [target, setTarget] = useState(null); // bản ghi đang sửa
+  // Khối "Các vị trí cần tuyển" mặc định ĐÓNG: mỗi vị trí là một thẻ 6 trường, để
+  // mở sẵn thì phần "Phạm vi & thời gian" bị đẩy xuống và PM phải cuộn mới nắm
+  // được yêu cầu mình đang tạo. Tiêu đề mang sẵn tóm tắt nên đóng vẫn đọc được.
+  const [positionsOpen, setPositionsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -83,7 +88,9 @@ export default function AllocationRequestFormPage() {
           jobPositionId: found.jobPositionId ?? undefined,
           jobLevelId: found.jobLevelId ?? undefined,
           skillIds: found.requiredSkillIds ?? [],
-          effortPercent: found.effortPercent != null ? Number(found.effortPercent) : undefined,
+          // Điền lại SỐ GIỜ (BE suy ngược từ effortPercent + khoảng ngày), không
+          // điền phần trăm — phần trăm là kết quả, không phải thứ người dùng sửa.
+          plannedHours: found.plannedHours != null ? Number(found.plannedHours) : undefined,
           dateRange: (found.startDate && found.endDate)
             ? [dayjs(found.startDate), dayjs(found.endDate)] : undefined,
           requestNote: found.requestNote ?? undefined,
@@ -94,7 +101,7 @@ export default function AllocationRequestFormPage() {
             .catch(() => {});
         }
       } else {
-        form.setFieldsValue({ effortPercent: 100, lines: [{ quantity: 1 }] });
+        form.setFieldsValue({ lines: [{ quantity: 1 }] });
       }
     } catch (err) {
       message.error(errMsg(err, 'Không tải được dữ liệu cho form.'));
@@ -108,6 +115,11 @@ export default function AllocationRequestFormPage() {
 
   const watchProjectId = Form.useWatch('projectId', form);
   const watchTaskId = Form.useWatch('taskId', form);
+  // Ô nhập giờ cần biết khoảng ngày để hỏi BE ra %effort tương ứng.
+  const watchRange = Form.useWatch('dateRange', form);
+  const rangeFrom = watchRange?.[0] ? watchRange[0].format('YYYY-MM-DD') : null;
+  const rangeTo = watchRange?.[1] ? watchRange[1].format('YYYY-MM-DD') : null;
+  const watchLines = Form.useWatch('lines', form);
 
   /** Cửa sổ timeline hợp lệ: theo task nếu có, ngược lại theo dự án. */
   const planWindow = useMemo(() => {
@@ -130,6 +142,19 @@ export default function AllocationRequestFormPage() {
     return false;
   }, [planWindow]);
 
+  // Một task chỉ giao cho một người, nên yêu cầu gắn task chỉ được xin 1 người.
+  // Backend chặn cứng luật này; ở đây ép form về đúng hình dạng hợp lệ để PM không
+  // khai một đằng rồi bị từ chối một nẻo lúc bấm gửi.
+  const taskScoped = Boolean(watchTaskId);
+
+  const onTaskChange = (taskId) => {
+    if (!taskId) return;
+    const lines = form.getFieldValue('lines') || [];
+    const first = lines[0] || {};
+    form.setFieldsValue({ lines: [{ ...first, quantity: 1 }] });
+    setPositionsOpen(true);
+  };
+
   const onProjectChange = (projectId) => {
     form.setFieldsValue({ taskId: undefined });
     setTasks([]);
@@ -139,7 +164,22 @@ export default function AllocationRequestFormPage() {
       .catch(() => {});
   };
 
+  /** Tóm tắt hiện ngay trên thanh tiêu đề để không phải mở ra mới biết đã khai gì. */
+  const positionSummary = useMemo(() => {
+    const lines = (watchLines || []).filter(Boolean);
+    if (!lines.length) return <Tag color="warning">chưa khai vị trí nào</Tag>;
+    const people = lines.reduce((sum, l) => sum + (l?.quantity ?? 1), 0);
+    return (
+      <Tag color={watchTaskId ? 'gold' : 'blue'}>
+        {watchTaskId ? '1 vị trí · 1 người (gắn task)' : `${lines.length} vị trí · ${people} người`}
+      </Tag>
+    );
+  }, [watchLines, watchTaskId]);
+
   const handleSubmit = () => {
+    // Mở khối vị trí ra trước khi validate: nếu lỗi nằm trong đó mà panel đang
+    // đóng thì người dùng chỉ thấy nút submit không ăn, không thấy ô nào đỏ.
+    setPositionsOpen(true);
     form.validateFields().then(async (vals) => {
       setSaving(true);
       try {
@@ -150,7 +190,7 @@ export default function AllocationRequestFormPage() {
             jobPositionId: vals.jobPositionId ?? null,
             jobLevelId: vals.jobLevelId ?? null,
             skillIds: vals.skillIds ?? [],
-            effortPercent: vals.effortPercent,
+            plannedHours: vals.plannedHours,
             startDate: vals.dateRange[0].format('YYYY-MM-DD'),
             endDate: vals.dateRange[1].format('YYYY-MM-DD'),
             requestNote: vals.requestNote ?? null,
@@ -167,7 +207,7 @@ export default function AllocationRequestFormPage() {
             projectId: vals.projectId,
             taskId: vals.taskId ?? null,
             assignedTlStaffId: vals.assignedTlStaffId ?? null,
-            effortPercent: vals.effortPercent,
+            plannedHours: vals.plannedHours,
             startDate: vals.dateRange[0].format('YYYY-MM-DD'),
             endDate: vals.dateRange[1].format('YYYY-MM-DD'),
             requestNote: vals.requestNote ?? null,
@@ -177,7 +217,7 @@ export default function AllocationRequestFormPage() {
               jobPositionId: l.jobPositionId ?? null,
               jobLevelId: l.jobLevelId ?? null,
               quantity: l.quantity ?? 1,
-              effortPercent: l.effortPercent ?? null,
+              plannedHours: l.plannedHours ?? null,
               skillIds: l.skillIds ?? [],
               assignedTlStaffId: l.assignedTlStaffId ?? null,
             })),
@@ -191,7 +231,7 @@ export default function AllocationRequestFormPage() {
       } finally {
         setSaving(false);
       }
-    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
+    });
   };
 
   const tlOptions = teamLeads.map((t) => ({
@@ -242,20 +282,24 @@ export default function AllocationRequestFormPage() {
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
-            <Form.Item name="taskId" label="Task (tuỳ chọn)">
+            <Form.Item
+              name="taskId" label="Task (tuỳ chọn)"
+              tooltip="Gắn vào task = xin người cho đúng công việc đó, và chỉ được 1 người. Để trống = xin ở phạm vi dự án, số lượng tuỳ ý."
+            >
               <Select allowClear showSearch placeholder="Gắn yêu cầu vào một task cụ thể"
-                optionFilterProp="label" options={taskOptions} />
+                optionFilterProp="label" options={taskOptions} onChange={onTaskChange} />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
             <Form.Item
-              name="effortPercent"
-              label={isEdit ? 'Effort (%)' : 'Effort mặc định cho MỖI người (%)'}
-              tooltip={isEdit ? undefined
-                : 'Đây là % công suất của từng người, không phải tổng của cả yêu cầu. Mỗi vị trí có thể ghi đè riêng.'}
-              rules={[{ required: true, message: 'Nhập effort' }]}
+              name="plannedHours"
+              label={isEdit ? 'Số giờ kế hoạch' : 'Số giờ kế hoạch'}
+              tooltip={isEdit
+                ? 'Hệ thống quy đổi số giờ này ra %effort; bạn không nhập phần trăm trực tiếp.'
+                : 'Số giờ cần của TỪNG người, không phải tổng của cả yêu cầu. %effort bên dưới do hệ thống tính ra. Mỗi vị trí có thể ghi đè số giờ riêng.'}
+              rules={[{ required: true, message: 'Nhập số giờ kế hoạch' }]}
             >
-              <InputNumber min={1} max={100} style={{ width: '100%' }} addonAfter="%" />
+              <PlannedHoursField from={rangeFrom} to={rangeTo} />
             </Form.Item>
           </Col>
         </Row>
@@ -308,12 +352,22 @@ export default function AllocationRequestFormPage() {
             </Row>
           </>
         ) : (
+          <Collapse
+            style={{ marginBottom: 16 }}
+            activeKey={positionsOpen ? ['lines'] : []}
+            onChange={(keys) => setPositionsOpen(keys.length > 0)}
+            items={[{
+              key: 'lines',
+              label: (
+                <Space><TeamOutlined /><b>Các vị trí cần tuyển</b>{positionSummary}</Space>
+              ),
+              children: (
           <>
-            <Divider orientation="left" orientationMargin={0}>
-              <Space><TeamOutlined />Các vị trí cần tuyển</Space>
-            </Divider>
-            <Alert type="info" showIcon style={{ marginBottom: 12 }}
-              message="Mỗi dòng là MỘT vị trí riêng. Cần 3 người ở 3 vị trí khác nhau thì thêm 3 dòng; cần 3 người cùng một vị trí thì để số lượng = 3. Mỗi dòng có thể giao cho một TL khác nhau." />
+            <Alert
+              type={taskScoped ? 'warning' : 'info'} showIcon style={{ marginBottom: 12 }}
+              message={taskScoped
+                ? 'Yêu cầu này đang gắn với một task nên chỉ xin được ĐÚNG 1 NGƯỜI — một task chỉ giao cho một người, nếu hai người cùng gánh thì không chia được giờ kế hoạch và %effort mất nghĩa. Cần nhiều người thì bỏ chọn Task ở trên để xin ở phạm vi dự án.'
+                : 'Mỗi dòng là MỘT vị trí riêng. Cần 3 người ở 3 vị trí khác nhau thì thêm 3 dòng; cần 3 người cùng một vị trí thì để số lượng = 3. Mỗi dòng có thể giao cho một TL khác nhau.'} />
 
             <Form.List name="lines">
               {(fields, { add, remove }) => (
@@ -321,7 +375,7 @@ export default function AllocationRequestFormPage() {
                   {fields.map(({ key, name, ...rest }) => (
                     <Card key={key} size="small" style={{ marginBottom: 12 }}
                       title={`Vị trí #${name + 1}`}
-                      extra={fields.length > 1 && (
+                      extra={fields.length > 1 && !taskScoped && (
                         <Button type="text" danger size="small" icon={<DeleteOutlined />}
                           onClick={() => remove(name)}>Xoá</Button>
                       )}>
@@ -342,16 +396,18 @@ export default function AllocationRequestFormPage() {
                         </Col>
                         <Col xs={12} md={4}>
                           <Form.Item {...rest} name={[name, 'quantity']} label="Số lượng"
+                            tooltip={taskScoped ? 'Yêu cầu gắn với task luôn là 1 người.' : undefined}
                             rules={[{ required: true, message: 'Nhập số lượng' }]}
                             style={{ marginBottom: 8 }}>
-                            <InputNumber min={1} max={99} style={{ width: '100%' }} />
+                            <InputNumber min={1} max={taskScoped ? 1 : 99} disabled={taskScoped}
+                              style={{ width: '100%' }} />
                           </Form.Item>
                         </Col>
                         <Col xs={12} md={8}>
-                          <Form.Item {...rest} name={[name, 'effortPercent']} label="Effort riêng (%)"
+                          <Form.Item {...rest} name={[name, 'plannedHours']} label="Số giờ riêng"
+                            tooltip="Để trống = dùng số giờ chung ở trên. %effort của vị trí này do hệ thống tính từ số giờ."
                             style={{ marginBottom: 8 }}>
-                            <InputNumber min={1} max={100} style={{ width: '100%' }} addonAfter="%"
-                              placeholder="theo mặc định" />
+                            <PlannedHoursField from={rangeFrom} to={rangeTo} placeholder="theo mặc định" />
                           </Form.Item>
                         </Col>
                       </Row>
@@ -375,13 +431,18 @@ export default function AllocationRequestFormPage() {
                       </Row>
                     </Card>
                   ))}
-                  <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({ quantity: 1 })}>
-                    Thêm vị trí
-                  </Button>
+                  {!taskScoped && (
+                    <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({ quantity: 1 })}>
+                      Thêm vị trí
+                    </Button>
+                  )}
                 </>
               )}
             </Form.List>
           </>
+              ),
+            }]}
+          />
         )}
 
         <Divider orientation="left" orientationMargin={0}>Ghi chú</Divider>

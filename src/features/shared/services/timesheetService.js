@@ -20,8 +20,14 @@ export const decideTimesheet = (id, payload) =>
 // payload: { decision: 'APPROVE'|'REJECT', rejectReason? }
 
 // ── Workflow xác nhận hoàn thành Task (màn Timesheet task-based) ──
-// MyTaskDto: { taskId, title, description, status, projectName, milestoneName,
-//   startDate, dueDate, priority, assignedStaffName, reviewNote, reviewedByName, reviewedAt }
+// MyTaskDto: { taskId, title, description, status, projectId, projectName,
+//   projectManagerName, milestoneId, milestoneName, startDate, dueDate, priority,
+//   assignedStaffId, assignedStaffName, reviewNote, createdAt,
+//   plannedHours, effortPercent, countedInWorkload, staffPeakUtilizationPercent }
+// effortPercent = mức chiếm dụng MỖI NGÀY CÔNG của riêng task đó;
+// staffPeakUtilizationPercent = đỉnh tải của người được giao, LẶP LẠI trên mọi
+// dòng. Cả hai do backend tính (EffortCalculationService) — FE không tự tính,
+// và tuyệt đối KHÔNG cộng dồn effortPercent để ra tổng tải.
 // Staff:
 export const getMyTasks = () => axiosClient.get('/staff/my-tasks');
 // Nhận task PM vừa giao: PENDING (Chờ nhận) -> RECEIVED (Đã nhận).

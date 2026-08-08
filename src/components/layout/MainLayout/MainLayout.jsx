@@ -65,8 +65,8 @@ const MENU_BY_ROLE = {
         { key: '/pm/dashboard',  icon: <DashboardOutlined />, label: 'Tổng quan' },
         { key: '/pm/projects',   icon: <ProjectOutlined />,   label: 'Dự án của tôi' },
         { key: '/pm/planning',   icon: <FlagOutlined />,      label: 'Kế hoạch dự án' },
-        { key: '/pm/allocation-requests', icon: <SolutionOutlined />, label: 'Yêu cầu nguồn lực' },
         { key: '/pm/tasks',      icon: <ScheduleOutlined />,  label: 'Quản lý công việc' },
+        { key: '/pm/allocation-requests', icon: <SolutionOutlined />, label: 'Yêu cầu nguồn lực' },
         { key: '/pm/task-approval', icon: <CheckCircleOutlined />, label: 'Duyệt công việc nộp về' },
         { key: '/pm/conflicts',  icon: <WarningOutlined />,   label: 'Xung đột phân bổ' },
         { key: '/pm/reports',    icon: <FileTextOutlined />,  label: 'Báo cáo' },
@@ -85,9 +85,12 @@ const MENU_BY_ROLE = {
 
     STAFF: [
         { key: '/staff/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan' },
-        { key: '/staff/my-tasks',  icon: <ScheduleOutlined />,  label: 'Công việc & lịch phân công' },
+        // Hai mục dưới đây trước đây tên là "Công việc & lịch phân công" và "Chấm
+        // công" nên bị hiểu ngược: mục đầu là danh sách PHÂN BỔ vào dự án, mục sau
+        // mới là TASK và không hề có thao tác chấm giờ nào.
+        { key: '/staff/my-tasks',  icon: <ScheduleOutlined />,  label: 'Phân bổ vào dự án' },
         { key: '/staff/skill-requests', icon: <BookOutlined />, label: 'Yêu cầu kỹ năng' },
-        { key: '/staff/timesheet', icon: <ClockCircleOutlined />, label: 'Chấm công' },
+        { key: '/staff/timesheet', icon: <ClockCircleOutlined />, label: 'Công việc của tôi' },
         { key: '/staff/leave-requests', icon: <CalendarOutlined />, label: 'Đơn nghỉ phép' },
         { key: '/staff/raise-conflict', icon: <WarningOutlined />, label: 'Báo cáo vấn đề phân bổ' },
     ],

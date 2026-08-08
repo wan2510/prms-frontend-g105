@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Table, Button, Card, Row, Col, Statistic, Tag, Space, Progress, Modal,
-  Form, Select, InputNumber, DatePicker, Checkbox, message, Popconfirm, Typography, Tooltip
+  Form, Select, DatePicker, Checkbox, message, Popconfirm, Typography, Tooltip
 } from 'antd';
 import {
   TeamOutlined, UserOutlined, WarningOutlined, ReloadOutlined,
@@ -12,6 +12,7 @@ import {
   getTeamMembers, getAssignableProjects, getMemberAssignments,
   assignMember, removeAssignment
 } from '../services/tlService';
+import PlannedHoursField from '../../shared/components/PlannedHoursField';
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -49,11 +50,18 @@ export default function TeamManagement() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Hoãn sang microtask thay vì gọi setState ngay trong thân effect: gọi thẳng
+  // sinh render dây chuyền (React cảnh báo set-state-in-effect).
   useEffect(() => {
-    fetchMembers();
-    getAssignableProjects()
-      .then((res) => setProjects(Array.isArray(res) ? res : []))
-      .catch(() => {});
+    let isMounted = true;
+    Promise.resolve().then(() => {
+      if (!isMounted) return;
+      fetchMembers();
+      getAssignableProjects()
+        .then((res) => { if (isMounted) setProjects(Array.isArray(res) ? res : []); })
+        .catch(() => {});
+    });
+    return () => { isMounted = false; };
   }, [fetchMembers]);
 
   // ── Gán dự án ──────────────────────────────────────────────────────
@@ -61,9 +69,15 @@ export default function TeamManagement() {
     setAssignTarget(member);
     setSelectedProjectId(null);
     assignForm.resetFields();
-    assignForm.setFieldsValue({ allocationPercent: 50, dateRange: [dayjs(), dayjs().add(1, 'month')] });
+    // Không đặt sẵn % nữa: tỉ lệ phân bổ do BE sinh ra từ số giờ kế hoạch.
+    assignForm.setFieldsValue({ dateRange: [dayjs(), dayjs().add(1, 'month')] });
     setAssignOpen(true);
   };
+
+  // Ô số giờ cần biết khoảng ngày để hỏi BE ra %effort tương ứng.
+  const assignRange = Form.useWatch('dateRange', assignForm);
+  const assignFrom = assignRange?.[0] ? assignRange[0].format('YYYY-MM-DD') : null;
+  const assignTo = assignRange?.[1] ? assignRange[1].format('YYYY-MM-DD') : null;
 
   const submitAssign = async (vals) => {
     setAssignLoading(true);
@@ -71,7 +85,7 @@ export default function TeamManagement() {
       await assignMember({
         staffId: assignTarget.staffId,
         projectId: vals.projectId,
-        allocationPercent: vals.allocationPercent,
+        plannedHours: vals.plannedHours,
         startDate: vals.dateRange[0].format('YYYY-MM-DD'),
         endDate: vals.dateRange[1].format('YYYY-MM-DD'),
         syncToAzure: !!vals.syncToAzure,
@@ -191,11 +205,17 @@ export default function TeamManagement() {
               options={projects.map((p) => ({ value: p.projectId, label: p.azureLinked ? `${p.projectName} · Azure` : p.projectName }))}
             />
           </Form.Item>
-          <Form.Item name="allocationPercent" label="Tỉ lệ phân bổ (%)" rules={[{ required: true, message: 'Nhập %' }]}>
-            <InputNumber min={1} max={100} style={{ width: '100%' }} addonAfter="%" />
-          </Form.Item>
+          {/* Ngày đứng TRƯỚC số giờ: số giờ chỉ quy đổi ra %effort được khi đã biết
+              khoảng thời gian, nên hỏi ngày trước thì ô bên dưới hiện số ngay. */}
           <Form.Item name="dateRange" label="Thời gian tham gia" rules={[{ required: true, message: 'Chọn khoảng thời gian' }]}>
             <RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+          </Form.Item>
+          <Form.Item
+            name="plannedHours" label="Số giờ kế hoạch"
+            tooltip="Tỉ lệ phân bổ (%) do hệ thống tính từ số giờ này chia cho số ngày công trong khoảng đã chọn — không nhập tay."
+            rules={[{ required: true, message: 'Nhập số giờ kế hoạch' }]}
+          >
+            <PlannedHoursField from={assignFrom} to={assignTo} />
           </Form.Item>
           <Form.Item name="syncToAzure" valuePropName="checked">
             <Checkbox disabled={!selectedProject?.azureLinked}>

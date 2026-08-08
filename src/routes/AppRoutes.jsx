@@ -67,6 +67,7 @@ import TeamLeadDashboard from '../features/teamLead/pages/TeamLeadDashboard';
 import SkillRequestReviewPage from '../features/teamLead/pages/SkillRequestReviewPage';
 import TLReportsPage from '../features/teamLead/pages/TLReportsPage';
 import TLAllocationRequestsPage from '../features/teamLead/pages/TLAllocationRequestsPage';
+import TLAllocationRequestDetailPage from '../features/teamLead/pages/TLAllocationRequestDetailPage';
 import TLLeaveRequestsPage from '../features/teamLead/pages/TLLeaveRequestsPage';
 import { TeamManagement } from '../features/teamLead';
 
@@ -174,6 +175,8 @@ function AppRoutes() {
         <Route path="/tl/dashboard"  element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamLeadDashboard /></RoleRoute>} />
         <Route path="/tl/team"       element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamManagement /></RoleRoute>} />
         <Route path="/tl/allocation-requests" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLAllocationRequestsPage /></RoleRoute>} />
+        {/* Xử lý một yêu cầu: tách khỏi pop-up vì quá nhiều trường thông tin. */}
+        <Route path="/tl/allocation-requests/:id" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLAllocationRequestDetailPage /></RoleRoute>} />
         <Route path="/tl/skill-requests" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><SkillRequestReviewPage /></RoleRoute>} />
         {/* TL là người duyệt đơn nghỉ phép của team mình (đổi từ RM sang TL, 2026-07). */}
         <Route path="/tl/leave-requests" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLLeaveRequestsPage /></RoleRoute>} />

@@ -6,6 +6,7 @@ import {
 import {
   CloudOutlined, ApiOutlined, SaveOutlined, SyncOutlined,
   CheckCircleOutlined, CloseCircleOutlined, LinkOutlined, ReloadOutlined,
+  ThunderboltOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { systemConfigService } from '../../../services/adminService';
@@ -39,14 +40,28 @@ export default function SystemConfigPage() {
   const [testResult, setTestResult] = useState(null); // { type, message }
   const [form] = Form.useForm();
 
+  // Tham số mô hình tính effort — lưu cùng bảng cấu hình nhưng là biểu mẫu riêng.
+  const [effort, setEffort] = useState(null);
+  const [effortSaving, setEffortSaving] = useState(false);
+  const [effortForm] = Form.useForm();
+
   const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [cfg, maps, items] = await Promise.allSettled([
+      const [cfg, maps, items, eff] = await Promise.allSettled([
         systemConfigService.get(),
         systemConfigService.getProjectMappings(),
         systemConfigService.getSyncedItems(),
+        systemConfigService.getEffort(),
       ]);
+      if (eff.status === 'fulfilled' && eff.value) {
+        setEffort(eff.value);
+        effortForm.setFieldsValue({
+          standardHoursPerDay: eff.value.standardHoursPerDay,
+          overAllocationThreshold: eff.value.overAllocationThreshold,
+          planningHorizonDays: eff.value.planningHorizonDays,
+        });
+      }
       if (cfg.status === 'fulfilled') {
         setConfig(cfg.value);
         form.setFieldsValue({
@@ -61,9 +76,15 @@ export default function SystemConfigPage() {
     } finally {
       setLoading(false);
     }
-  }, [form]);
+  }, [form, effortForm]);
 
-  useEffect(() => { fetchAll(); }, [fetchAll]);
+  // Hoãn sang microtask thay vì gọi setState ngay trong thân effect (React cảnh
+  // báo set-state-in-effect); cờ isMounted chặn setState sau khi rời trang.
+  useEffect(() => {
+    let isMounted = true;
+    Promise.resolve().then(() => { if (isMounted) fetchAll(); });
+    return () => { isMounted = false; };
+  }, [fetchAll]);
 
   // ── save config ───────────────────────────────────────────────
   const submitSave = async (vals) => {
@@ -83,6 +104,34 @@ export default function SystemConfigPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  // ── lưu tham số mô hình effort ────────────────────────────────
+  const submitEffort = async (vals) => {
+    setEffortSaving(true);
+    try {
+      const res = await systemConfigService.saveEffort({
+        standardHoursPerDay: vals.standardHoursPerDay,
+        overAllocationThreshold: vals.overAllocationThreshold,
+        planningHorizonDays: vals.planningHorizonDays,
+      });
+      setEffort(res);
+      message.success('Đã lưu. Mọi %effort trong hệ thống tính lại theo tham số mới ngay lập tức.');
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Lưu tham số thất bại.');
+    } finally {
+      setEffortSaving(false);
+    }
+  };
+
+  /** Trả ba ô về đúng mặc định của bản triển khai (chưa lưu, người dùng vẫn phải bấm Lưu). */
+  const resetEffortToDefault = () => {
+    if (!effort) return;
+    effortForm.setFieldsValue({
+      standardHoursPerDay: effort.defaultStandardHours,
+      overAllocationThreshold: effort.defaultThreshold,
+      planningHorizonDays: effort.defaultHorizonDays,
+    });
   };
 
   // ── test connection (dùng giá trị đang nhập trên form) ────────
@@ -162,12 +211,96 @@ export default function SystemConfigPage() {
       <div style={{ marginBottom: 24 }}>
         <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
           <CloudOutlined style={{ marginRight: 8, color: '#0078d4' }} />
-          System Config — Azure DevOps
+          Cấu hình hệ thống
         </h2>
         <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
-          Cấu hình tích hợp Azure DevOps và giám sát đồng bộ dữ liệu dự án (SCR-53).
+          Tham số của mô hình tính effort và cấu hình tích hợp Azure DevOps.
         </p>
       </div>
+
+      {/* ── Tham số mô hình tính effort ──────────────────────────────────
+          Đặt LÊN TRÊN khối Azure vì ba con số này chi phối mọi màn hình tải việc
+          của cả bảy vai trò, còn Azure chỉ là tích hợp tuỳ chọn. */}
+      <Card
+        style={{ marginBottom: 16 }}
+        title={
+          <span>
+            <ThunderboltOutlined style={{ marginRight: 8, color: '#185FA5' }} />
+            Tham số mô hình tính effort
+          </span>
+        }
+        extra={effort && (
+          <Tag color={effort.fromDatabase ? 'blue' : 'default'}>
+            {effort.fromDatabase ? 'Đang dùng cấu hình của Admin' : 'Đang dùng mặc định hệ thống'}
+          </Tag>
+        )}
+        loading={loading}
+      >
+        <Alert
+          type="info" showIcon style={{ marginBottom: 16 }}
+          message="Công thức: %effort = số giờ kế hoạch ÷ (số ngày công × số giờ chuẩn một ngày) × 100"
+          description="Số giờ chuẩn chính là MẪU SỐ của công thức. Đổi giá trị này sẽ làm mọi %effort đang có trong hệ thống thay đổi theo ngay lập tức — hạ từ 8 xuống 4 sẽ nhân đôi phần trăm của mọi công việc và có thể đẩy hàng loạt nhân sự sang trạng thái quá tải."
+        />
+
+        <Form form={effortForm} layout="vertical" onFinish={submitEffort}>
+          <Row gutter={16}>
+            <Col xs={24} md={8}>
+              <Form.Item
+                name="standardHoursPerDay"
+                label="Số giờ chuẩn một ngày công"
+                tooltip="Số 8 trong công thức. Doanh nghiệp làm 7 giờ/ngày thì đặt 7."
+                extra={effort ? `Mặc định hệ thống: ${effort.defaultStandardHours} giờ` : undefined}
+                rules={[
+                  { required: true, message: 'Nhập số giờ chuẩn' },
+                  { type: 'number', min: 1, max: 24, message: 'Từ 1 đến 24 giờ' },
+                ]}
+              >
+                <InputNumber min={1} max={24} style={{ width: '100%' }} addonAfter="giờ/ngày" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item
+                name="overAllocationThreshold"
+                label="Ngưỡng quá tải"
+                tooltip="Vượt ngưỡng này thì hệ thống coi là quá tải và sinh xung đột phân bổ."
+                extra={effort ? `Mặc định hệ thống: ${effort.defaultThreshold}%` : undefined}
+                rules={[
+                  { required: true, message: 'Nhập ngưỡng quá tải' },
+                  { type: 'number', min: 50, max: 200, message: 'Từ 50% đến 200%' },
+                ]}
+              >
+                <InputNumber min={50} max={200} style={{ width: '100%' }} addonAfter="%" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item
+                name="planningHorizonDays"
+                label="Cửa sổ lập kế hoạch"
+                tooltip="Đỉnh tải được tính trong khoảng từ hôm nay đến bấy nhiêu ngày tới."
+                extra={effort ? `Mặc định hệ thống: ${effort.defaultHorizonDays} ngày` : undefined}
+                rules={[
+                  { required: true, message: 'Nhập độ dài cửa sổ' },
+                  { type: 'number', min: 7, max: 730, message: 'Từ 7 đến 730 ngày' },
+                ]}
+              >
+                <InputNumber min={7} max={730} style={{ width: '100%' }} addonAfter="ngày" />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Space>
+            <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={effortSaving}>
+              Lưu tham số
+            </Button>
+            <Button icon={<ReloadOutlined />} onClick={resetEffortToDefault} disabled={!effort}>
+              Điền lại giá trị mặc định
+            </Button>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              <WarningOutlined /> Có hiệu lực ngay, không cần khởi động lại máy chủ.
+            </Text>
+          </Space>
+        </Form>
+      </Card>
 
       {/* Sync status cards */}
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
@@ -244,7 +377,7 @@ export default function SystemConfigPage() {
             <Form form={form} layout="vertical" onFinish={submitSave}>
               <Form.Item
                 name="organization" label="Tổ chức"
-                rules={[{ required: true, whitespace: true, message: 'Nhập tên organization' }, { max: 200 }]}
+                rules={[{ required: true, message: 'Nhập tên organization' }, { max: 200 }]}
                 extra="Phần sau https://dev.azure.com/ — VD: g105-prms"
               >
                 <Input placeholder="VD: g105-prms" />
