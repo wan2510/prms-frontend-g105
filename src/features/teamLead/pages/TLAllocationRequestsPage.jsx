@@ -88,8 +88,8 @@ export default function TLAllocationRequestsPage() {
       render: (_, r) => <span>{r.jobPositionName || '—'}{r.jobLevelName ? ` · ${r.jobLevelName}` : ''}</span> },
     { title: 'Ứng viên đã gửi', dataIndex: 'requestedStaffName', key: 'requestedStaffName', width: 140,
       render: (v) => v || <Text type="secondary">—</Text> },
-    { title: 'Phản hồi PM', dataIndex: 'reviewNote', key: 'reviewNote', width: 200,
-      render: (v) => (v && v.startsWith('PM từ chối')
+    { title: 'Phản hồi RM', dataIndex: 'reviewNote', key: 'reviewNote', width: 200,
+      render: (v) => (v && v.startsWith('RM từ chối')
         ? <Tooltip title={v}><Tag color="orange" style={{ maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis' }}>{v}</Tag></Tooltip>
         : <Text type="secondary">—</Text>) },
     { title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 120,

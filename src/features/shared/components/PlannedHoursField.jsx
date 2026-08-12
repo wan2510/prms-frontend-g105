@@ -23,8 +23,11 @@ const { Text } = Typography;
  *   value, onChange — do Form.Item truyền vào (số giờ)
  *   from, to        — khoảng thời gian, dạng 'YYYY-MM-DD'; thiếu thì không xem trước được
  *   placeholder     — gợi ý trong ô nhập
+ *   onExceedsChange — gọi lại (true/false) mỗi khi biết được preview mới có vượt
+ *                     trần 100% hay không, để Form.Item cha chặn submit bằng
+ *                     validator thay vì để lọt xuống backend rồi mới báo lỗi.
  */
-export default function PlannedHoursField({ value, onChange, from, to, placeholder }) {
+export default function PlannedHoursField({ value, onChange, from, to, placeholder, onExceedsChange }) {
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState(null);
 
@@ -55,6 +58,15 @@ export default function PlannedHoursField({ value, onChange, from, to, placehold
     && Number(preview.plannedHours) === Number(value)
     && preview.fromDate === from && preview.toDate === to
     ? preview : null;
+
+  // Báo lên Form.Item cha ngay khi có kết quả preview mới (kể cả không vượt trần,
+  // để cha biết mà bỏ trạng thái lỗi cũ đi). Không báo khi đang chờ round-trip
+  // (fresh null nhưng canPreview true) — tránh nhấp nháy lỗi/hết lỗi khi đang gõ.
+  useEffect(() => {
+    if (!onExceedsChange) return;
+    if (fresh) onExceedsChange(!!fresh.exceedsCapacity);
+    else if (!canPreview) onExceedsChange(false);
+  }, [fresh, canPreview, onExceedsChange]);
 
   return (
     <div>

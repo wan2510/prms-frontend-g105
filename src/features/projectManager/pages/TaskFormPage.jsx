@@ -14,6 +14,15 @@ import { listMilestones, listScopeItems } from '../../shared/services/planningSe
 const { TextArea } = Input;
 const LIST_PATH = '/pm/tasks';
 
+// Cùng luật với WorkingDayService bên backend (Thứ Bảy/Chủ Nhật không phải ngày
+// công, cố định, không cấu hình theo công ty): khoá luôn 2 ngày này trên UI thay
+// vì để người dùng chọn rồi mới thấy %effort bị đội lên do mẫu số hụt mất 2 ngày.
+function isWeekend(date) {
+  if (!date) return false;
+  const dow = date.day(); // dayjs: 0 = Chủ Nhật, 6 = Thứ Bảy
+  return dow === 0 || dow === 6;
+}
+
 /**
  * Trang Tạo / Sửa công việc (SCR-28).
  *
@@ -47,6 +56,10 @@ export default function TaskFormPage() {
   const [azureConfigured, setAzureConfigured] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // Cờ "giờ kế hoạch đang vượt trần 100%/ngày công" do PlannedHoursField báo lên
+  // qua preview của backend — dùng để CHẶN NGAY lúc gõ, không đợi bấm Tạo Task
+  // rồi mới bị backend (EffortCalculationService.taskPercentFromHours) trả 400.
+  const [effortExceeds, setEffortExceeds] = useState(false);
 
   // Quay lại đúng dự án đang xem, không tụt về dự án đầu tiên của danh sách.
   const backTo = projectId ? `${LIST_PATH}?projectId=${projectId}` : LIST_PATH;
@@ -166,6 +179,7 @@ export default function TaskFormPage() {
       loading={loading}
       submitting={saving}
       submitText={isEdit ? 'Lưu thay đổi' : 'Tạo Task'}
+      submitDisabled={effortExceeds}
       onSubmit={handleSubmit}
     >
       <Form form={form} layout="vertical">
@@ -191,7 +205,10 @@ export default function TaskFormPage() {
               name="startDate" label="Ngày bắt đầu"
               rules={[{ required: true, message: 'Chọn ngày bắt đầu' }]}
             >
-              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn ngày" />
+              <DatePicker
+                format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn ngày"
+                disabledDate={isWeekend}
+              />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
@@ -209,7 +226,10 @@ export default function TaskFormPage() {
                 }),
               ]}
             >
-              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn ngày" />
+              <DatePicker
+                format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn ngày"
+                disabledDate={isWeekend}
+              />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
@@ -228,9 +248,23 @@ export default function TaskFormPage() {
                       ? Promise.resolve()
                       : Promise.reject(new Error('Tối đa 2 chữ số thập phân (VD: 16.5 hoặc 16.25)')),
                 },
+                // Chặn NGAY khi còn đang gõ, dựa trên cờ PlannedHoursField báo lên
+                // từ preview backend — không đợi bấm Tạo Task rồi mới bị 400.
+                {
+                  validator: () =>
+                    effortExceeds
+                      ? Promise.reject(new Error('Số giờ đang vượt trần 100%/ngày công của một người — giảm giờ, kéo dài thời gian, hoặc tách task nhỏ hơn.'))
+                      : Promise.resolve(),
+                },
               ]}
             >
-              <PlannedHoursField from={rangeFrom} to={rangeTo} placeholder="VD: 16" />
+              <PlannedHoursField
+                from={rangeFrom} to={rangeTo} placeholder="VD: 16"
+                onExceedsChange={(exceeds) => {
+                  setEffortExceeds(exceeds);
+                  form.validateFields(['plannedHours']).catch(() => {});
+                }}
+              />
             </Form.Item>
           </Col>
         </Row>

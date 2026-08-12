@@ -1,25 +1,21 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Table, Tag, Button, Card, Modal, Form, Input, Select,
+  Table, Tag, Button, Card, Modal, Input, Select,
   Space, Alert, message, Typography, Badge, Tooltip, Popconfirm,
   Descriptions, Divider, Empty,
 } from 'antd';
 import {
   SolutionOutlined, PlusOutlined, ReloadOutlined, EyeOutlined,
-  StopOutlined, CheckCircleOutlined, CloseCircleOutlined, SearchOutlined,
-  EditOutlined,
+  StopOutlined, SearchOutlined, EditOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
-  pmListRequests, pmCancelRequest, pmApproveRequest, pmRejectRequest,
-  pmGetCandidateWorkload,
-  AR_STATUS, isRequestOpen, canPmDecide, canPmEdit,
+  pmListRequests, pmCancelRequest,
+  AR_STATUS, isRequestOpen, canPmEdit,
 } from '../../shared/services/allocationRequestService';
-import CandidateWorkloadPanel from '../../shared/components/CandidateWorkloadPanel';
 
 const { Title, Text, Paragraph } = Typography;
-const { TextArea } = Input;
 
 /** Lấy thông điệp lỗi nghiệp vụ do BE trả về (AppException → { message }). */
 const errMsg = (err, fallback) => err?.response?.data?.message || fallback;
@@ -27,7 +23,14 @@ const errMsg = (err, fallback) => err?.response?.data?.message || fallback;
 const fmtDate = (d) => (d ? dayjs(d).format('DD/MM/YYYY') : '—');
 const fmtRange = (a, b) => `${fmtDate(a)} → ${fmtDate(b)}`;
 
-// SCR-47 Allocation Request List + SCR-49 Create Allocation Request (PM)
+/**
+ * SCR-47 Allocation Request List + SCR-49 Create Allocation Request (PM).
+ *
+ * Quyết định cuối (duyệt yêu cầu, nhận/từ chối ứng viên) nay thuộc RM — trang
+ * này chỉ còn TẠO / SỬA / HUỶ / XEM, cùng trạng thái đọc-hiểu để PM theo dõi
+ * yêu cầu của mình đang ở đâu trong luồng RM ↔ TL. Trước đây trang này có nút
+ * "Duyệt tất cả"/"Từ chối tất cả" — đã bỏ vì PM không còn thẩm quyền đó.
+ */
 export default function PMAllocationRequestsPage() {
   const navigate = useNavigate();
 
@@ -35,23 +38,13 @@ export default function PMAllocationRequestsPage() {
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState(null);
 
-  // Form Tạo / Sửa đã tách sang TRANG RIÊNG (AllocationRequestFormPage) nên trang
-  // này không còn cần projects/tasks/dictionaries/teamLeads — chỉ lo danh sách.
-
   // detail modal
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail,     setDetail]     = useState(null);
 
-  // reject modal (PM từ chối ứng viên TL gửi — cần lý do để TL chọn lại)
-  const [rejectOpen,   setRejectOpen]   = useState(false);
-  const [rejectTarget, setRejectTarget] = useState(null); // null = từ chối hàng loạt
-  const [rejectLoad,   setRejectLoad]   = useState(false);
-  const [rejectForm]                    = Form.useForm();
-
-  // lọc / tìm kiếm / loading của thao tác hàng loạt
+  // lọc / tìm kiếm
   const [keyword,   setKeyword]   = useState('');
   const [statusFil, setStatusFil] = useState('ALL');
-  const [bulkLoad,  setBulkLoad]  = useState(false);
 
   const fetchList = useCallback(async () => {
     setLoading(true);
@@ -67,6 +60,7 @@ export default function PMAllocationRequestsPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchList();
   }, [fetchList]);
 
@@ -82,128 +76,6 @@ export default function PMAllocationRequestsPage() {
       fetchList();
     } catch (err) {
       message.error(errMsg(err, 'Huỷ thất bại.'));
-    }
-  };
-
-  // PM duyệt ứng viên TL đã gửi (REVIEWED → ALLOCATED "Đã phân bổ").
-  const doApprove = async (record) => {
-    setBulkLoad(true);
-    try {
-      await pmApproveRequest(record.id);
-      message.success(`Đã duyệt & phân bổ ${record.requestedStaffName || 'nhân sự'}.`);
-      fetchList();
-    } catch (err) {
-      // Lỗi xung đột (trùng phân bổ / vượt 100% công suất) hiển thị đầy đủ, không cắt ngắn.
-      Modal.error({ title: 'Không duyệt được yêu cầu này', content: errMsg(err, 'Duyệt thất bại.') });
-    } finally {
-      setBulkLoad(false);
-    }
-  };
-
-  /**
-   * Trước khi duyệt, cho PM xem nhân sự này đang bận ở đâu trong đúng khoảng thời
-   * gian yêu cầu — để người có thẩm quyền thấy effort & thời gian làm việc thật,
-   * chứ không chỉ nhận thông báo lỗi sau khi bấm duyệt.
-   */
-  const confirmApprove = async (record) => {
-    setBulkLoad(true);
-    let w = null;
-    try {
-      const data = await pmGetCandidateWorkload(record.id);
-      w = Array.isArray(data) ? data[0] : null;
-    } catch {
-      // Không lấy được tải thì w giữ nguyên null và vẫn cho duyệt;
-      // backend sẽ chặn nếu thực sự vi phạm công suất.
-    } finally {
-      setBulkLoad(false);
-    }
-    Modal.confirm({
-      title: `Duyệt & phân bổ ${record.requestedStaffName || 'ứng viên'}?`,
-      width: 640,
-      okText: 'Duyệt & phân bổ',
-      cancelText: 'Không',
-      okButtonProps: { disabled: !!(w && !w.available) },
-      content: <CandidateWorkloadPanel w={w} range={fmtRange(record.startDate, record.endDate)} />,
-      onOk: () => doApprove(record),
-    });
-  };
-
-  /** Danh sách đang chờ PM quyết định, tính trên tập đã lọc để "tất cả" đúng thứ đang xem. */
-  const pendingRows = useMemo(
-    () => rows.filter((r) => canPmDecide(r.status)),
-    [rows],
-  );
-
-  const doApproveAll = async () => {
-    if (!pendingRows.length) {
-      message.info('Không có yêu cầu nào đang chờ duyệt.');
-      return;
-    }
-    setBulkLoad(true);
-    const failures = [];
-    let ok = 0;
-    for (const r of pendingRows) {
-      try {
-        await pmApproveRequest(r.id);
-        ok += 1;
-      } catch (err) {
-        failures.push(`#${r.id} ${r.requestedStaffName || ''}: ${errMsg(err, 'lỗi không xác định')}`);
-      }
-    }
-    setBulkLoad(false);
-    fetchList();
-    if (!failures.length) {
-      message.success(`Đã duyệt ${ok}/${pendingRows.length} yêu cầu.`);
-    } else {
-      Modal.warning({
-        title: `Đã duyệt ${ok}/${pendingRows.length} yêu cầu`,
-        content: (
-          <div>
-            <Paragraph style={{ marginBottom: 6 }}>Các yêu cầu sau không duyệt được:</Paragraph>
-            {failures.map((f) => <Paragraph key={f} style={{ margin: 0 }}>• {f}</Paragraph>)}
-          </div>
-        ),
-        width: 560,
-      });
-    }
-  };
-
-  /** Mở modal nhập lý do. record = 1 yêu cầu; null = từ chối tất cả yêu cầu đang chờ. */
-  const openReject = (record) => {
-    if (!record && !pendingRows.length) {
-      message.info('Không có yêu cầu nào đang chờ duyệt.');
-      return;
-    }
-    setRejectTarget(record || null);
-    rejectForm.resetFields();
-    setRejectOpen(true);
-  };
-
-  const submitReject = async (vals) => {
-    const reason = (vals.reason || '').trim();
-    const targets = rejectTarget ? [rejectTarget] : pendingRows;
-    setRejectLoad(true);
-    const failures = [];
-    let ok = 0;
-    for (const r of targets) {
-      try {
-        await pmRejectRequest(r.id, reason);
-        ok += 1;
-      } catch (err) {
-        failures.push(`#${r.id}: ${errMsg(err, 'lỗi không xác định')}`);
-      }
-    }
-    setRejectLoad(false);
-    setRejectOpen(false);
-    fetchList();
-    if (!failures.length) {
-      message.success(`Đã từ chối ${ok}/${targets.length} yêu cầu — TL sẽ chọn nhân sự khác.`);
-    } else {
-      Modal.warning({
-        title: `Đã từ chối ${ok}/${targets.length} yêu cầu`,
-        content: failures.map((f) => <Paragraph key={f} style={{ margin: 0 }}>• {f}</Paragraph>),
-        width: 560,
-      });
     }
   };
 
@@ -239,31 +111,19 @@ export default function PMAllocationRequestsPage() {
       ) },
     { title: 'Ứng viên (TL)', dataIndex: 'requestedStaffName', key: 'requestedStaffName', width: 140,
       render: (v) => v || <Text type="secondary">—</Text> },
-    { title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 120,
+    { title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 150,
       render: (s) => {
         const cfg = AR_STATUS[(s || '').toUpperCase()] || { badge: 'default', label: s };
         return <Badge status={cfg.badge} text={cfg.label} />;
       } },
-    { title: 'Hành động', key: 'action', width: 160, fixed: 'right',
+    { title: 'Hành động', key: 'action', width: 120, fixed: 'right',
       render: (_, r) => (
         <Space>
           <Tooltip title="Xem chi tiết">
             <Button type="text" size="small" icon={<EyeOutlined />} onClick={() => { setDetail(r); setDetailOpen(true); }} />
           </Tooltip>
-          {canPmDecide(r.status) && (
-            <Tooltip title="Xem tải nhân sự & duyệt">
-              <Button type="text" size="small" style={{ color: '#52c41a' }} icon={<CheckCircleOutlined />}
-                disabled={bulkLoad} onClick={() => confirmApprove(r)} />
-            </Tooltip>
-          )}
-          {canPmDecide(r.status) && (
-            <Tooltip title="Từ chối ứng viên — TL chọn người khác">
-              <Button type="text" size="small" style={{ color: '#fa8c16' }} icon={<CloseCircleOutlined />}
-                disabled={bulkLoad} onClick={() => openReject(r)} />
-            </Tooltip>
-          )}
           {canPmEdit(r.status) && (
-            <Tooltip title="Sửa yêu cầu (TL chưa gửi ứng viên)">
+            <Tooltip title="Sửa yêu cầu (RM/TL chưa xử lý xong)">
               <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} />
             </Tooltip>
           )}
@@ -289,24 +149,17 @@ export default function PMAllocationRequestsPage() {
           </Title>
           <Space>
             <Button icon={<ReloadOutlined />} onClick={fetchList} loading={loading}>Làm mới</Button>
-            <Popconfirm title={`Duyệt tất cả ${pendingRows.length} yêu cầu TL đã gửi?`}
-              okText="Duyệt tất cả" cancelText="Không" onConfirm={doApproveAll}
-              disabled={!pendingRows.length || bulkLoad}>
-              <Button icon={<CheckCircleOutlined />} loading={bulkLoad}
-                disabled={!pendingRows.length}>
-                Duyệt tất cả ({pendingRows.length})
-              </Button>
-            </Popconfirm>
-            <Button icon={<CloseCircleOutlined />} disabled={!pendingRows.length || bulkLoad}
-              onClick={() => openReject(null)}>
-              Từ chối tất cả
-            </Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Tạo yêu cầu</Button>
           </Space>
         </div>
       </Card>
 
       {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 12 }} />}
+
+      <Alert
+        type="info" showIcon closable style={{ marginBottom: 12 }}
+        message="Yêu cầu qua 3 bước: RM duyệt yêu cầu → TL chọn nhân sự phù hợp → RM nhận/từ chối ứng viên. Bạn theo dõi tiến độ ở cột Trạng thái; duyệt/từ chối cuối cùng do RM xử lý."
+      />
 
       <Card size="small" style={{ marginBottom: 12 }}>
         <Space wrap>
@@ -334,34 +187,6 @@ export default function PMAllocationRequestsPage() {
         pagination={{ pageSize: 15, showSizeChanger: true, pageSizeOptions: [10, 15, 30, 50],
           showTotal: (t) => `${t} yêu cầu` }}
       />
-
-      
-
-      {/* ── Từ chối ứng viên (1 yêu cầu hoặc tất cả) ── */}
-      <Modal
-        open={rejectOpen}
-        title={rejectTarget
-          ? `Từ chối ứng viên ${rejectTarget.requestedStaffName || ''} (yêu cầu #${rejectTarget.id})`
-          : `Từ chối tất cả ${pendingRows.length} yêu cầu đang chờ duyệt`}
-        onCancel={() => setRejectOpen(false)}
-        onOk={() => rejectForm.submit()}
-        confirmLoading={rejectLoad}
-        okText="Từ chối"
-        okButtonProps={{ danger: true }}
-        cancelText="Huỷ"
-        width={520}
-      >
-        <Alert type="info" showIcon style={{ marginBottom: 12 }}
-          message="Yêu cầu sẽ quay lại trạng thái 'Đã gửi' để Team Lead chọn nhân sự khác. Không sinh phân bổ." />
-        <Form form={rejectForm} layout="vertical" onFinish={submitReject}>
-          <Form.Item name="reason" label="Lý do từ chối"
-            rules={[{ required: true, message: 'Nhập lý do để TL biết cần chọn lại thế nào' },
-              { min: 5, message: 'Lý do quá ngắn (tối thiểu 5 ký tự)' }]}>
-            <TextArea rows={3} maxLength={400} showCount
-              placeholder="Ví dụ: Ứng viên chưa đủ kỹ năng React; cần người có kinh nghiệm >2 năm." />
-          </Form.Item>
-        </Form>
-      </Modal>
 
       {/* ── Detail ── */}
       <Modal
@@ -401,7 +226,7 @@ export default function PMAllocationRequestsPage() {
             </Descriptions>
             <Divider style={{ margin: '12px 0' }}>Ghi chú</Divider>
             <Paragraph style={{ margin: 0 }}><Text strong>PM: </Text>{detail.requestNote || '(không có)'}</Paragraph>
-            <Paragraph style={{ margin: 0 }}><Text strong>TL: </Text>{detail.reviewNote || '(không có)'}</Paragraph>
+            <Paragraph style={{ margin: 0 }}><Text strong>RM/TL: </Text>{detail.reviewNote || '(không có)'}</Paragraph>
           </>
         )}
       </Modal>

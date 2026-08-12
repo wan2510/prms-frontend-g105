@@ -44,6 +44,7 @@ import HRReportListPage from '../features/humanResource/pages/HRReportListPage';
 // Resource Manager
 import ResourceManagerDashboard    from '../features/ResourceManager/pages/ResourceManagerDashboard';
 import AllocationPlanPage         from '../features/ResourceManager/pages/AllocationPlanPage';
+import RMAllocationRequestsPage   from '../features/ResourceManager/pages/RMAllocationRequestsPage';
 import ReportsPage                from '../features/ResourceManager/pages/ReportsPage';
 import HiringRequestsPage         from '../features/ResourceManager/pages/HiringRequestsPage';
 import HiringRequestFormPage      from '../features/ResourceManager/pages/HiringRequestFormPage';
@@ -136,6 +137,7 @@ function AppRoutes() {
         {/* RESOURCE MANAGER */}
         <Route path="/rm/dashboard"          element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceManagerDashboard /></RoleRoute>} />
         <Route path="/rm/allocation-plan"    element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><AllocationPlanPage /></RoleRoute>} />
+        <Route path="/rm/allocation-requests" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><RMAllocationRequestsPage /></RoleRoute>} />
         <Route path="/rm/conflicts"          element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ConflictListPage /></RoleRoute>} />
         <Route path="/rm/conflicts/:caseId"  element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ConflictDetailPage /></RoleRoute>} />
         <Route path="/rm/reports"            element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ReportsPage /></RoleRoute>} />

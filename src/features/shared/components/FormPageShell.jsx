@@ -31,6 +31,7 @@ export default function FormPageShell({
   loading = false,
   submitting = false,
   submitText = 'Lưu',
+  submitDisabled = false,
   onSubmit,
   extraActions,
   children,
@@ -68,7 +69,7 @@ export default function FormPageShell({
       >
         {extraActions}
         <Button onClick={goBack} disabled={submitting}>Hủy</Button>
-        <Button type="primary" onClick={onSubmit} loading={submitting}>
+        <Button type="primary" onClick={onSubmit} loading={submitting} disabled={submitDisabled}>
           {submitText}
         </Button>
       </div>

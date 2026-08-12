@@ -134,11 +134,18 @@ export default function AllocationRequestFormPage() {
     return { lo: null, hi: null, of: null };
   }, [projects, tasks, watchProjectId, watchTaskId]);
 
-  /** Chặn ngày ngoài timeline ngay trên lịch — BE vẫn kiểm tra lại (400). */
+  /**
+   * Chặn ngày ngoài timeline ngay trên lịch — BE vẫn kiểm tra lại (400).
+   * Chặn cả Thứ Bảy/Chủ Nhật: cùng luật cố định với WorkingDayService bên
+   * backend (không phải ngày công), nên để chọn được rồi mới báo %effort bị
+   * đội lên chỉ gây khó hiểu — chặn ngay từ lịch cho khỏi chọn nhầm.
+   */
   const disabledDate = useCallback((d) => {
     if (!d) return false;
     if (planWindow.lo && d.isBefore(dayjs(planWindow.lo), 'day')) return true;
     if (planWindow.hi && d.isAfter(dayjs(planWindow.hi), 'day')) return true;
+    const dow = d.day();
+    if (dow === 0 || dow === 6) return true;
     return false;
   }, [planWindow]);
 

@@ -54,6 +54,7 @@ const MENU_BY_ROLE = {
     RESOURCE_MANAGER: [
         { key: '/rm/dashboard',            icon: <DashboardOutlined />, label: 'Tổng quan' },
         { key: '/rm/allocation-plan',      icon: <TeamOutlined />,      label: 'Tải việc nhân sự' },
+        { key: '/rm/allocation-requests',  icon: <SolutionOutlined />,  label: 'Yêu cầu nguồn lực' },
         { key: '/rm/conflicts',            icon: <WarningOutlined />,   label: 'Xung đột phân bổ' },
         { key: '/rm/hiring-requests',      icon: <SolutionOutlined />,  label: 'Yêu cầu tuyển dụng' },
         { key: '/rm/leave-requests',       icon: <CalendarOutlined />,  label: 'Đơn nghỉ phép' },

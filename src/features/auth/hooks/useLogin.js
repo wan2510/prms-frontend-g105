@@ -18,7 +18,7 @@ function useLogin() {
         userId:   res.userId,
         staffId:  res.staffId,
         fullName: res.fullName,
-        role:     res.role,          // e.g. "RESOURCE_MANAGER"
+        role:     res.role,
         avatar:   res.avatar ?? res.fullName?.charAt(0)?.toUpperCase() ?? '?',
       }));
       message.success(`Xin chào, ${res.fullName}!`);
