@@ -1,14 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Table, Tag, Button, Modal, Input, Space, Alert,
-  message, Descriptions, Typography, Badge, Tabs,
-  Card, Popconfirm
+  Table, Tag, Button, Space, Alert,
+  message, Typography, Badge, Tabs,
+  Card, Popconfirm,
 } from 'antd';
 import {
   SolutionOutlined, PlusOutlined,
   ReloadOutlined, UndoOutlined,
-  EyeOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
@@ -17,7 +16,7 @@ import {
 } from '../services/rmService';
 import { HIRING_STATUS } from '../../../utils/enums';
 
-const { Title, Text, Paragraph } = Typography;
+const { Title, Text } = Typography;
 
 // Trạng thái CHUẨN từ Backend (bảng hiring_request) — xem src/utils/enums.js
 // PENDING | APPROVED | REJECTED | CANCELLED | INPROGRESS | FULFILLED
@@ -32,12 +31,9 @@ export default function ResourceRequestsPage() {
   const [activeTab,    setActiveTab]    = useState('PENDING');
   const [refreshKey,   setRefreshKey]   = useState(0);
 
-  // Form tạo phiếu đã tách sang TRANG RIÊNG (ResourceRequestFormPage); ở đây chỉ
-  // còn modal xem chi tiết (thuần đọc, không có trường nhập).
-  const [detailOpen,   setDetailOpen]   = useState(false);
-  const [detail,       setDetail]       = useState(null);
-
   // ── 1. Tải danh sách yêu cầu từ Backend theo trạng thái ──────────────────
+  // Chi tiết hồ sơ đã tách sang TRANG RIÊNG (ResourceRequestDetailPage) — bấm dòng
+  // để mở, thay cho Modal "Xem" trước đây.
   const fetchRequests = useCallback(async () => {
     try {
       const params = activeTab === 'ALL' ? {} : { status: activeTab };
@@ -59,16 +55,15 @@ export default function ResourceRequestsPage() {
         fetchRequests();
       }
     });
-
-    // Danh sách dự án từng được tải ở đây để nuôi dropdown của form tạo phiếu.
-    // Form đã tách sang trang riêng (ResourceRequestFormPage) nên lời gọi này chỉ
-    // còn tốn thêm một request mỗi lần mở trang mà không ai dùng kết quả — đã bỏ.
-
     return () => { isMounted = false; };
   }, [refreshKey, fetchRequests]);
 
   const changeTab = (key) => {
     setActiveTab(key);
+  };
+
+  const openDetail = (record) => {
+    navigate(`/rm/resource-requests/${record.id}`, { state: { record } });
   };
 
   // ── 2. Thu hồi yêu cầu (PENDING → CANCELLED) ─────────────────────────────
@@ -94,10 +89,10 @@ export default function ResourceRequestsPage() {
       render: (s) => <Badge color={STATUS_CONFIG[s]?.color} text={STATUS_CONFIG[s]?.label ?? s} />
     },
     {
-      title: 'Hành động', key: 'action', width: 160, fixed: 'right',
+      title: 'Hành động', key: 'action', width: 130, fixed: 'right',
+      // stopPropagation: bấm "Thu hồi" không kích hoạt row-click mở trang chi tiết.
       render: (_, r) => (
-        <Space size="small">
-          <Button type="text" icon={<EyeOutlined />} size="small" onClick={() => { setDetail(r); setDetailOpen(true); }}>Xem</Button>
+        <Space size="small" onClick={(e) => e.stopPropagation()}>
           {r.status === 'PENDING' && (
             <Popconfirm title="Thu hồi (hủy) hồ sơ yêu cầu này?" onConfirm={() => handleRecallRequest(r.id)} okText="Thu hồi" cancelText="Hủy">
               <Button type="text" icon={<UndoOutlined />} size="small" danger>Thu hồi</Button>
@@ -134,29 +129,10 @@ export default function ResourceRequestsPage() {
 
       {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
 
-      <Table rowKey="id" columns={columns} dataSource={requests} loading={loading} size="small" />
-
-      {/* Modal 2: Xem chi tiết hồ sơ yêu cầu */}
-      <Modal open={detailOpen} title={`Hồ sơ yêu cầu bổ sung tài nguyên`} onCancel={() => setDetailOpen(false)} footer={null} width={650}>
-        {detail && (
-          <div style={{ marginTop: 14 }}>
-            <Descriptions size="small" bordered column={2}>
-              <Descriptions.Item label="Mã yêu cầu">#REQ-{detail.id}</Descriptions.Item>
-              <Descriptions.Item label="Trạng thái"><Badge color={STATUS_CONFIG[detail.status]?.color} text={STATUS_CONFIG[detail.status]?.label ?? detail.status} /></Descriptions.Item>
-              <Descriptions.Item label="Vị trí">{detail.jobPositionName ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="Cấp bậc">{detail.jobLevelName ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="Số lượng yêu cầu"><Text strong>{detail.quantity} người</Text></Descriptions.Item>
-              <Descriptions.Item label="Người tạo">{detail.requestedByName ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="Ngày tạo">{detail.createdAt ? dayjs(detail.createdAt).format('DD/MM/YYYY HH:mm') : '—'}</Descriptions.Item>
-              <Descriptions.Item label="Ngày quyết định">{detail.decidedAt ? dayjs(detail.decidedAt).format('DD/MM/YYYY HH:mm') : '—'}</Descriptions.Item>
-              <Descriptions.Item label="Nội dung yêu cầu" span={2}><Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{detail.reason ?? '—'}</Paragraph></Descriptions.Item>
-              {detail.decisionReason && (
-                <Descriptions.Item label="Lý do quyết định" span={2}><Paragraph style={{ margin: 0 }}>{detail.decisionReason}</Paragraph></Descriptions.Item>
-              )}
-            </Descriptions>
-          </div>
-        )}
-      </Modal>
+      <Table
+        rowKey="id" columns={columns} dataSource={requests} loading={loading} size="small"
+        onRow={(r) => ({ onClick: () => openDetail(r), style: { cursor: 'pointer' } })}
+      />
     </div>
   );
 }

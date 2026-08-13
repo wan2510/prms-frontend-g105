@@ -1,17 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Card, Select, Button, Table, Tag, Space, Modal, Form, Input, DatePicker,
   Row, Col, Alert, message, Typography, Tooltip, Drawer, List,
 } from 'antd';
 import {
   PlusOutlined, ReloadOutlined, EditOutlined, FlagOutlined, ProfileOutlined,
+  UsergroupAddOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
 import {
   listMilestones, createMilestone, updateMilestone,
   listScopeItems, createScopeItem, updateScopeItem,
-  MILESTONE_STATUS_CONFIG,
+  MILESTONE_STATUS_CONFIG, MILESTONE_SELECTABLE_STATUSES,
 } from '../services/planningService';
 import { getTasks } from '../../projectManager/services/pmService';
 import { TASK_STATUS } from '../../../utils/enums';
@@ -20,8 +22,10 @@ const { Text } = Typography;
 const { TextArea } = Input;
 const API_DATE = 'YYYY-MM-DD';
 
-const MILESTONE_STATUS_OPTIONS = Object.entries(MILESTONE_STATUS_CONFIG)
-  .map(([value, cfg]) => ({ value, label: cfg.label }));
+// Vòng đời milestone rút gọn còn 3 trạng thái (Chuẩn bị / Đang triển khai / Hoàn
+// thành). Chỉ những trạng thái này mới được chọn khi tạo/sửa.
+const MILESTONE_STATUS_OPTIONS = MILESTONE_SELECTABLE_STATUSES
+  .map((value) => ({ value, label: MILESTONE_STATUS_CONFIG[value]?.label ?? value }));
 
 // SCR-29 (UC-21 Milestone, UC-22 Scope) — Planning List: 2 bảng trên 1 màn.
 // Dùng chung cho PM (CRUD dự án mình) và Director (read-only mọi dự án).
@@ -31,6 +35,10 @@ const MILESTONE_STATUS_OPTIONS = Object.entries(MILESTONE_STATUS_CONFIG)
 //   readOnly      — Director: true (ẩn nút Thêm/Sửa)
 //   fetchProjects — async () => list dự án cho ô chọn (PM: của mình; Director: tất cả)
 export default function ProjectPlanningPage({ role, description, readOnly = false, fetchProjects }) {
+  const navigate = useNavigate();
+  // Chỉ PM (không phải Director read-only) mới lập được yêu cầu nguồn lực.
+  const canAllocate = !readOnly && role === 'PROJECT_MANAGER';
+
   const [projects, setProjects]   = useState([]);
   const [projectId, setProjectId] = useState(null);
   const [milestones, setMilestones] = useState([]);
@@ -193,6 +201,21 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
         <Button type="link" size="small" icon={<ProfileOutlined />} onClick={() => openMilestoneTasks(r)}>Công việc</Button>
       ),
     },
+    // PM: lập nhanh yêu cầu nguồn lực cho dự án này ngay từ milestone. Form nhận
+    // sẵn projectId qua router state (trang planning luôn gắn với 1 dự án).
+    ...(canAllocate ? [{
+      title: '', key: 'allocReq', width: 168,
+      render: () => (
+        <Tooltip title="Lập yêu cầu nguồn lực cho dự án này">
+          <Button
+            type="link" size="small" icon={<UsergroupAddOutlined />}
+            onClick={() => navigate('/pm/allocation-requests/new', { state: { projectId } })}
+          >
+            Yêu cầu nguồn lực
+          </Button>
+        </Tooltip>
+      ),
+    }] : []),
     ...(readOnly ? [] : [{
       title: '', key: 'action', width: 60,
       render: (_, r) => (
@@ -307,8 +330,20 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
             <TextArea rows={3} placeholder="Mô tả milestone (tuỳ chọn)" />
           </Form.Item>
           {msEdit && (
-            <Form.Item name="status" label="Trạng thái" extra="BR-02: milestone không cần nữa thì đặt 'Đã huỷ' thay cho xoá.">
-              <Select options={MILESTONE_STATUS_OPTIONS} />
+            <Form.Item name="status" label="Trạng thái" extra="Vòng đời milestone: Chuẩn bị → Đang triển khai → Hoàn thành.">
+              <Select
+                options={
+                  // Dữ liệu cũ có thể mang trạng thái ngoài 3 giá trị chuẩn (DELAYED/
+                  // CANCELLED) — thêm tạm vào để Select hiển thị đúng, không dùng cho
+                  // milestone mới.
+                  msEdit && !MILESTONE_SELECTABLE_STATUSES.includes(msEdit.status)
+                    ? [...MILESTONE_STATUS_OPTIONS, {
+                        value: msEdit.status,
+                        label: MILESTONE_STATUS_CONFIG[msEdit.status]?.label ?? msEdit.status,
+                      }]
+                    : MILESTONE_STATUS_OPTIONS
+                }
+              />
             </Form.Item>
           )}
         </Form>

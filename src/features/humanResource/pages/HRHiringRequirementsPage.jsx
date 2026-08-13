@@ -9,7 +9,8 @@ import {
 const { Option } = Select;
 
 // SCR-26: "status update only to [HR] on APPROVED rows" — HR theo dõi tiến độ tuyển dụng
-// sau khi Director đã duyệt: APPROVED -> FULFILLED, hoặc APPROVED -> CANCELLED.
+// sau khi Director đã duyệt: APPROVED -> FULFILLED. Huỷ yêu cầu là hành động riêng của
+// RM (recall, chỉ khi PENDING) — HR không được phép huỷ yêu cầu đã duyệt qua API này.
 // Bỏ trạng thái trung gian "Đang tuyển" (INPROGRESS) vì không nằm trong CHECK
 // constraint chk_hrq_status của bảng hiring_request — chọn nó sẽ lỗi SQL Server 547.
 // FT-17: HR xem toàn bộ danh sách yêu cầu tuyển dụng.
@@ -89,7 +90,6 @@ function HRHiringRequirementsPage() {
             <Form.Item name="status" label="Trạng thái mới" rules={[{ required: true, message: 'Chọn trạng thái' }]}>
               <Select placeholder="Chọn trạng thái">
                 <Option value="FULFILLED">Đã tuyển đủ</Option>
-                <Option value="CANCELLED">Hủy yêu cầu</Option>
               </Select>
             </Form.Item>
           </Form>

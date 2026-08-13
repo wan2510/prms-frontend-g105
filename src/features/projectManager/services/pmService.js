@@ -6,6 +6,8 @@ export const getPmDashboard = () => axiosClient.get('/pm/dashboard');
 // ── Projects của PM — BE: /api/pm/projects (ProjectDto, chỉ dự án PM sở hữu) ─
 export const getMyProjects = () => axiosClient.get('/pm/projects');
 export const getProject = (id) => axiosClient.get(`/pm/projects/${id}`);
+// BF-03: danh mục loại dự án (PM đọc được — GET đã mở quyền cho PM/Director/RM).
+export const getProjectTypes = () => axiosClient.get('/admin/project-types');
 export const createProject = (payload) => axiosClient.post('/pm/projects', payload);
 // payload: { projectName, status?, azureDevopsProjectId? }
 export const updateProject = (id, payload) => axiosClient.put(`/pm/projects/${id}`, payload);

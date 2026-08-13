@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
   Form, Select, InputNumber, DatePicker, Input, Card, Space, Alert,
   Divider, Button, Row, Col, message, Collapse, Tag,
@@ -9,7 +9,7 @@ import dayjs from 'dayjs';
 import FormPageShell from '../../shared/components/FormPageShell';
 import PlannedHoursField from '../../shared/components/PlannedHoursField';
 import {
-  pmListRequests, pmCreateRequest, pmUpdateRequest,
+  pmListRequests, pmCreateRequest, pmUpdateRequest, pmGetTeamLeads,
   getJobPositions, getJobLevels, getSkillsets, canPmEdit,
 } from '../../shared/services/allocationRequestService';
 import { getMyProjects, getTasks } from '../services/pmService';
@@ -35,12 +35,16 @@ const errMsg = (err, fallback) => err?.response?.data?.message || fallback;
 export default function AllocationRequestFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
   const isEdit = Boolean(id);
+  // Khi mở từ nút "Yêu cầu nguồn lực" ở màn Planning, projectId được truyền sẵn
+  // qua router state để chọn trước dự án (chỉ áp dụng lúc TẠO mới).
+  const prefillProjectId = location.state?.projectId ?? null;
 
   const [form] = Form.useForm();
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const [teamLeads, setTeamLeads] = useState([]);
   const [positions, setPositions] = useState([]);
   const [levels, setLevels] = useState([]);
   const [skills, setSkills] = useState([]);
@@ -55,11 +59,12 @@ export default function AllocationRequestFormPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [projRes, posRes, lvlRes, skRes] = await Promise.allSettled([
-        getMyProjects(), getJobPositions(), getJobLevels(), getSkillsets(),
+      const [projRes, tlRes, posRes, lvlRes, skRes] = await Promise.allSettled([
+        getMyProjects(), pmGetTeamLeads(), getJobPositions(), getJobLevels(), getSkillsets(),
       ]);
       const projectList = Array.isArray(projRes.value) ? projRes.value : (projRes.value?.content ?? []);
       setProjects(projectList);
+      setTeamLeads(Array.isArray(tlRes.value) ? tlRes.value : []);
       setPositions(Array.isArray(posRes.value) ? posRes.value : []);
       setLevels(Array.isArray(lvlRes.value) ? lvlRes.value : []);
       setSkills(Array.isArray(skRes.value) ? skRes.value : []);
@@ -83,6 +88,7 @@ export default function AllocationRequestFormPage() {
         form.setFieldsValue({
           projectId: found.projectId ?? undefined,
           taskId: found.taskId ?? undefined,
+          assignedTlStaffId: found.assignedTlStaffId ?? undefined,
           jobPositionId: found.jobPositionId ?? undefined,
           jobLevelId: found.jobLevelId ?? undefined,
           skillIds: found.requiredSkillIds ?? [],
@@ -99,26 +105,12 @@ export default function AllocationRequestFormPage() {
             .catch(() => {});
         }
       } else {
-        // Mở nhanh từ "Quản lý công việc": nhập sẵn dự án/task (và thời gian task).
-        const qpProject = searchParams.get('projectId');
-        const qpTask = searchParams.get('taskId');
-        const initial = { lines: [{ quantity: 1 }] };
-        if (qpProject) initial.projectId = Number(qpProject);
-        if (qpTask) initial.taskId = Number(qpTask);
-        form.setFieldsValue(initial);
-        if (qpProject) {
-          try {
-            const t = await getTasks(Number(qpProject));
-            const list = Array.isArray(t) ? t : (t?.content ?? []);
-            setTasks(list);
-            if (qpTask) {
-              const task = list.find((x) => String(x.taskId ?? x.id) === String(qpTask));
-              if (task && task.startDate && task.dueDate) {
-                form.setFieldsValue({ dateRange: [dayjs(task.startDate), dayjs(task.dueDate)] });
-              }
-              setPositionsOpen(true);
-            }
-          } catch { /* danh sách task không tải được thì bỏ qua, PM chọn tay */ }
+        form.setFieldsValue({ lines: [{ quantity: 1 }], projectId: prefillProjectId ?? undefined });
+        // Prefill từ Planning: nạp sẵn danh sách task của dự án để ô "Task" dùng được ngay.
+        if (prefillProjectId) {
+          getTasks(prefillProjectId)
+            .then((t) => setTasks(Array.isArray(t) ? t : (t?.content ?? [])))
+            .catch(() => {});
         }
       }
     } catch (err) {
@@ -126,7 +118,7 @@ export default function AllocationRequestFormPage() {
     } finally {
       setLoading(false);
     }
-  }, [id, isEdit, form, navigate, searchParams]);
+  }, [id, isEdit, form, navigate, prefillProjectId]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
@@ -211,6 +203,7 @@ export default function AllocationRequestFormPage() {
         if (isEdit) {
           await pmUpdateRequest(id, {
             taskId: vals.taskId ?? null,
+            assignedTlStaffId: vals.assignedTlStaffId ?? null,
             jobPositionId: vals.jobPositionId ?? null,
             jobLevelId: vals.jobLevelId ?? null,
             skillIds: vals.skillIds ?? [],
@@ -230,6 +223,7 @@ export default function AllocationRequestFormPage() {
           await pmCreateRequest({
             projectId: vals.projectId,
             taskId: vals.taskId ?? null,
+            assignedTlStaffId: vals.assignedTlStaffId ?? null,
             plannedHours: vals.plannedHours,
             startDate: vals.dateRange[0].format('YYYY-MM-DD'),
             endDate: vals.dateRange[1].format('YYYY-MM-DD'),
@@ -242,6 +236,7 @@ export default function AllocationRequestFormPage() {
               quantity: l.quantity ?? 1,
               plannedHours: l.plannedHours ?? null,
               skillIds: l.skillIds ?? [],
+              assignedTlStaffId: l.assignedTlStaffId ?? null,
             })),
           });
           const total = lines.reduce((s, l) => s + (l.quantity ?? 1), 0);
@@ -256,6 +251,10 @@ export default function AllocationRequestFormPage() {
     });
   };
 
+  const tlOptions = teamLeads.map((t) => ({
+    value: t.staffId,
+    label: `${t.fullName}${t.jobPositionName ? ` · ${t.jobPositionName}` : ''} · ${t.staffCount} nhân sự`,
+  }));
   const taskOptions = tasks.map((t) => ({
     value: t.taskId ?? t.id,
     label: t.title ?? t.name ?? `Task #${t.taskId ?? t.id}`,
@@ -334,12 +333,13 @@ export default function AllocationRequestFormPage() {
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
-            <Form.Item label="Định tuyến Team Lead">
-              <Alert
-                type="info" showIcon
-                message="Tự động theo Vị trí"
-                description="Hệ thống tự đưa yêu cầu tới Team Lead của phòng ban phụ trách Vị trí bạn chọn — bạn không cần chỉ định TL."
-              />
+            <Form.Item
+              name="assignedTlStaffId"
+              label={isEdit ? 'Team Lead phụ trách' : 'TL phụ trách (mặc định cho mọi vị trí)'}
+              tooltip="Chỉ Team Lead được chỉ định mới nhìn thấy và chọn thành viên cho yêu cầu này. Để trống = mọi TL đều thấy."
+            >
+              <Select allowClear showSearch placeholder="Để trống = mọi TL đều thấy"
+                optionFilterProp="label" options={tlOptions} />
             </Form.Item>
           </Col>
         </Row>
@@ -429,13 +429,20 @@ export default function AllocationRequestFormPage() {
                         </Col>
                       </Row>
                       <Row gutter={16}>
-                        <Col xs={24} md={24}>
+                        <Col xs={24} md={12}>
                           <Form.Item {...rest} name={[name, 'skillIds']} label="Kỹ năng yêu cầu"
                             style={{ marginBottom: 0 }}>
                             <Select mode="multiple" allowClear showSearch
                               placeholder="Theo kỹ năng chung nếu để trống"
                               optionFilterProp="label"
                               options={skills.map((s) => ({ value: s.id, label: s.name }))} />
+                          </Form.Item>
+                        </Col>
+                        <Col xs={24} md={12}>
+                          <Form.Item {...rest} name={[name, 'assignedTlStaffId']} label="TL phụ trách riêng"
+                            style={{ marginBottom: 0 }}>
+                            <Select allowClear showSearch placeholder="Theo TL mặc định nếu để trống"
+                              optionFilterProp="label" options={tlOptions} />
                           </Form.Item>
                         </Col>
                       </Row>

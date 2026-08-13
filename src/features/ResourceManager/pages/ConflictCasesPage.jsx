@@ -123,7 +123,6 @@ export default function ConflictCasesPage() {
         items={[
           { key: 'DETECTED', label: 'Mới phát hiện' },
           { key: 'ANALYSING', label: 'Đang phân tích' },
-          { key: 'RESOLVING', label: 'Đang xử lý' },
           { key: 'RAISING', label: 'Đã trình lên' },
           { key: 'CLOSED', label: 'Đã đóng' },
           { key: 'ALL', label: 'Tất cả' },

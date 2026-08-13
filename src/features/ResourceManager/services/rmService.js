@@ -88,24 +88,24 @@ export const getAnalyticsReport = (type, params = {}) =>
 
 // ────────────────────────────────────────────────
 // RESOURCE REQUESTS (RM lập yêu cầu bổ sung headcount)
-// BE thật: ResourceRequestController @ /api/resource-requests
-//   GET  /api/resource-requests?status
-//   POST /api/resource-requests
-//   POST /api/resource-requests/{id}/submit   (no-op, giữ tương thích)
-//   POST /api/resource-requests/{id}/recall   (-> CANCELLED)
-// Trả ResourceRequestDto: { id, requestedByName, jobPositionName, jobLevelName,
+// BE thật: HiringRequirementController @ /api/hiring-requirements
+//   GET  /api/hiring-requirements?status
+//   POST /api/hiring-requirements
+//   POST /api/hiring-requirements/{id}/submit   (no-op, giữ tương thích)
+//   POST /api/hiring-requirements/{id}/recall   (-> CANCELLED)
+// Trả HiringRequestDto: { id, requestedByName, jobPositionName, jobLevelName,
 //   quantity, reason, status, decisionReason, decidedAt, createdAt }
 // status thật (hiring_request): PENDING | APPROVED | REJECTED | CANCELLED | INPROGRESS | FULFILLED
 // ────────────────────────────────────────────────
 
 /** Danh sách resource request đã gửi */
 export const getResourceRequests = (params = {}) =>
-  axiosClient.get('/resource-requests', { params });
+  axiosClient.get('/hiring-requirements', { params });
 // params: { status }
 
 /** RM tạo mới (BE tạo luôn ở trạng thái PENDING) */
 export const createResourceRequest = (payload) =>
-  axiosClient.post('/resource-requests', payload);
+  axiosClient.post('/hiring-requirements', payload);
 // payload: {
 //   title, projectId?, jobPositionId?, neededBy (date),
 //   headcount, skills: [{ skillName, level, quantity }],
@@ -114,8 +114,8 @@ export const createResourceRequest = (payload) =>
 
 /** RM "gửi" (no-op phía BE — hiring_request không có DRAFT) */
 export const submitResourceRequest = (requestId) =>
-  axiosClient.post(`/resource-requests/${requestId}/submit`);
+  axiosClient.post(`/hiring-requirements/${requestId}/submit`);
 
 /** RM thu hồi request (-> CANCELLED) */
 export const recallResourceRequest = (requestId) =>
-  axiosClient.post(`/resource-requests/${requestId}/recall`);
+  axiosClient.post(`/hiring-requirements/${requestId}/recall`);

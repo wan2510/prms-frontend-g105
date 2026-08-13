@@ -8,7 +8,7 @@ import {
 import {
   ArrowLeftOutlined, ArrowUpOutlined, CheckCircleOutlined, CloseCircleOutlined,
   EditOutlined, LikeOutlined, DislikeOutlined, MessageOutlined, ReloadOutlined,
-  ThunderboltOutlined, UserSwitchOutlined, WarningOutlined,
+  ThunderboltOutlined, UserSwitchOutlined, WarningOutlined, UsergroupAddOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import AllocationCalendar from '../components/AllocationCalendar';
@@ -66,8 +66,13 @@ export default function ConflictDetailPage() {
     return u.role;
   }, []);
   const isRm = role === 'RESOURCE_MANAGER';
+  const isPm = role === 'PROJECT_MANAGER';
+  const isTl = role === 'TEAM_LEAD';
   const canRespond = role === 'PROJECT_MANAGER' || role === 'TEAM_LEAD';
   const canVote = ['RESOURCE_MANAGER', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DIRECTOR'].includes(role);
+  // BF-05 (step 6): PM được chia/điều chỉnh phân bổ; TL được đề xuất thay người; RM cả hai.
+  const canSplit = isRm || isPm;
+  const canSubstitute = isRm || isTl;
 
   const [detail, setDetail] = useState(null);
   const [calendar, setCalendar] = useState(null);
@@ -345,23 +350,29 @@ export default function ConflictDetailPage() {
                     {dayjs(a.startDate).format('DD/MM/YYYY')} → {dayjs(a.endDate).format('DD/MM/YYYY')}
                     <Tag style={{ marginLeft: 8 }}>{a.status}</Tag>
                   </div>
-                  {isRm && !locked && (
+                  {(canSplit || canSubstitute) && !locked && (
                     <Space size="small" style={{ marginTop: 8 }}>
-                      <Button
-                        size="small" icon={<EditOutlined />}
-                        onClick={() => {
-                          setTarget(a);
-                          assignForm.setFieldsValue({
-                            plannedHours: a.plannedHours != null ? Number(a.plannedHours) : undefined,
-                            dateRange: [dayjs(a.startDate), dayjs(a.endDate)],
-                          });
-                          setAssignOpen(true);
-                        }}
-                      >Sửa phân bổ</Button>
-                      <Button
-                        size="small" danger icon={<UserSwitchOutlined />}
-                        onClick={() => { setTarget(a); substForm.resetFields(); setSubstOpen(true); }}
-                      >Thay người</Button>
+                      {/* PM (và RM): chia/điều chỉnh phân bổ */}
+                      {canSplit && (
+                        <Button
+                          size="small" icon={<EditOutlined />}
+                          onClick={() => {
+                            setTarget(a);
+                            assignForm.setFieldsValue({
+                              plannedHours: a.plannedHours != null ? Number(a.plannedHours) : undefined,
+                              dateRange: [dayjs(a.startDate), dayjs(a.endDate)],
+                            });
+                            setAssignOpen(true);
+                          }}
+                        >Sửa phân bổ</Button>
+                      )}
+                      {/* TL (và RM): đề xuất thay nhân sự khác */}
+                      {canSubstitute && (
+                        <Button
+                          size="small" danger icon={<UserSwitchOutlined />}
+                          onClick={() => { setTarget(a); substForm.resetFields(); setSubstOpen(true); }}
+                        >Thay người</Button>
+                      )}
                     </Space>
                   )}
                 </Card>
@@ -441,6 +452,10 @@ export default function ConflictDetailPage() {
                     >Đóng cưỡng chế</Button>
                   </>
                 )}
+                {/* BF-05 (step 6): RM có thể lập yêu cầu tuyển dụng ngay từ màn xung đột. */}
+                <Button icon={<UsergroupAddOutlined />} onClick={() => navigate('/rm/hiring-requests/new')}>
+                  Tạo yêu cầu tuyển dụng
+                </Button>
               </Space>
             </Card>
           )}

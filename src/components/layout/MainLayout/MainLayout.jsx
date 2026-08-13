@@ -69,6 +69,7 @@ const MENU_BY_ROLE = {
         { key: '/pm/tasks',      icon: <ScheduleOutlined />,  label: 'Quản lý công việc' },
         { key: '/pm/allocation-requests', icon: <SolutionOutlined />, label: 'Yêu cầu nguồn lực' },
         { key: '/pm/task-approval', icon: <CheckCircleOutlined />, label: 'Duyệt công việc nộp về' },
+        { key: '/pm/timesheet-approval', icon: <ClockCircleOutlined />, label: 'Duyệt chấm công' },
         { key: '/pm/conflicts',  icon: <WarningOutlined />,   label: 'Xung đột phân bổ' },
         { key: '/pm/reports',    icon: <FileTextOutlined />,  label: 'Báo cáo' },
         { key: '/pm/timesheet',  icon: <ClockCircleOutlined />, label: 'Tải việc / Daily Effort' },
@@ -82,6 +83,7 @@ const MENU_BY_ROLE = {
         { key: '/tl/leave-requests', icon: <CalendarOutlined />,  label: 'Đơn nghỉ phép' },
         { key: '/tl/conflicts',      icon: <WarningOutlined />,   label: 'Xung đột phân bổ' },
         { key: '/tl/reports',        icon: <FileTextOutlined />,  label: 'Báo cáo' },
+        { key: '/tl/timesheet-approval', icon: <ClockCircleOutlined />, label: 'Duyệt chấm công' },
     ],
 
     STAFF: [

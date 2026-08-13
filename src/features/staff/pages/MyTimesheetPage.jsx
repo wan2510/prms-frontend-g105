@@ -12,6 +12,7 @@ import dayjs from 'dayjs';
 import { getMyTasks, acceptTask, confirmTaskDone } from '../../shared/services/timesheetService';
 import { getMyAllocationCalendar } from '../services/staffSelfService';
 import AllocationCalendar from '../../shared/components/AllocationCalendar.jsx';
+import TimesheetHoursPanel from './TimesheetHoursPanel.jsx';
 import { TASK_STATUS } from '../../../utils/enums';
 
 const { Title, Text, Paragraph } = Typography;
@@ -259,6 +260,14 @@ export default function MyTimesheetPage() {
         {calendar
           ? <AllocationCalendar data={calendar} />
           : <Empty description="Chưa có dữ liệu phân bổ trong khoảng thời gian này" />}
+      </Card>
+
+      {/* BF-07 (step 1-8): Staff ghi giờ công thực tế theo dự án/ngày, gửi TL/PM duyệt. */}
+      <Card
+        size="small" style={{ marginBottom: 16 }}
+        title={<span><ClockCircleOutlined style={{ color: '#185FA5', marginRight: 8 }} />Ghi giờ công thực tế (Timesheet)</span>}
+      >
+        <TimesheetHoursPanel />
       </Card>
 
       <Alert

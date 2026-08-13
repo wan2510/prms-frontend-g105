@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Card, Button, Table, Tag, Space, Modal, Form, Input, Select,
   Alert, message, Popconfirm, Typography, Tooltip, AutoComplete, Checkbox, DatePicker
@@ -10,7 +11,7 @@ import {
 import dayjs from 'dayjs';
 import {
   getMyProjects, createProject, updateProject, deleteProject,
-  getAzureStatus, getAzureProjects
+  getAzureStatus, getAzureProjects, getProjectTypes
 } from '../services/pmService';
 import { PROJECT_STATUS } from '../../../utils/enums';
 
@@ -19,10 +20,12 @@ const { Title, Text } = Typography;
 const STATUS_OPTIONS = Object.entries(PROJECT_STATUS).map(([value, cfg]) => ({ value, label: cfg.label }));
 
 export default function PMProjectsPage() {
+  const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(false);
   const [azureConfigured, setAzureConfigured] = useState(false);
   const [azureProjects, setAzureProjects] = useState([]);
+  const [projectTypes, setProjectTypes] = useState([]); // BF-03: danh mục loại dự án
 
   const [formOpen, setFormOpen] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
@@ -39,6 +42,9 @@ export default function PMProjectsPage() {
 
   useEffect(() => {
     fetchProjects();
+    getProjectTypes()
+      .then((list) => setProjectTypes(Array.isArray(list) ? list : []))
+      .catch(() => {});
     getAzureStatus()
       .then((res) => {
         const ok = !!res?.configured;
@@ -60,6 +66,8 @@ export default function PMProjectsPage() {
     form.setFieldsValue({
       projectName: record.projectName,
       status: record.status,
+      description: record.description,
+      projectTypeId: record.projectTypeId,
       azureDevopsProjectId: record.azureDevopsProjectId,
       dateRange: (record.startDate && record.endDate) ? [dayjs(record.startDate), dayjs(record.endDate)] : null,
     });
@@ -121,8 +129,9 @@ export default function PMProjectsPage() {
     { title: 'Ngày tạo', dataIndex: 'createdAt', key: 'createdAt', width: 120, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
     {
       title: 'Hành động', key: 'action', width: 120, fixed: 'right',
+      // stopPropagation: bấm Sửa/Xoá không kích hoạt row-click mở trang chi tiết.
       render: (_, r) => (
-        <Space size="small">
+        <Space size="small" onClick={(e) => e.stopPropagation()}>
           <Tooltip title="Sửa"><Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} /></Tooltip>
           <Popconfirm title="Xoá dự án này?" onConfirm={() => doDelete(r)} okText="Xoá" cancelText="Hủy">
             <Button type="text" size="small" danger icon={<DeleteOutlined />} />
@@ -151,7 +160,13 @@ export default function PMProjectsPage() {
         />
       )}
 
-      <Table rowKey="projectId" columns={columns} dataSource={projects} loading={loading} size="small" scroll={{ x: 800 }} />
+      <Table
+        rowKey="projectId" columns={columns} dataSource={projects} loading={loading} size="small" scroll={{ x: 800 }}
+        onRow={(r) => ({
+          onClick: () => navigate(`/pm/projects/${r.projectId}`, { state: { record: r } }),
+          style: { cursor: 'pointer' },
+        })}
+      />
 
       <Modal
         open={formOpen}
@@ -163,6 +178,18 @@ export default function PMProjectsPage() {
         <Form form={form} layout="vertical" onFinish={submitForm} style={{ marginTop: 12 }}>
           <Form.Item name="projectName" label="Tên dự án" rules={[{ required: true, whitespace: true, message: 'Nhập tên dự án' }, { max: 250 }]}>
             <Input placeholder="VD: Hệ thống quản lý nguồn lực" />
+          </Form.Item>
+          {/* BF-03: loại dự án + mô tả */}
+          <Form.Item name="projectTypeId" label="Loại dự án">
+            <Select
+              placeholder="Chọn loại dự án" allowClear showSearch optionFilterProp="label"
+              options={projectTypes
+                .filter((t) => t.active !== false)
+                .map((t) => ({ value: t.id, label: t.name }))}
+            />
+          </Form.Item>
+          <Form.Item name="description" label="Mô tả dự án" rules={[{ max: 4000, message: 'Mô tả tối đa 4000 ký tự' }]}>
+            <Input.TextArea rows={3} placeholder="Mô tả phạm vi, mục tiêu, bối cảnh dự án (tuỳ chọn)" />
           </Form.Item>
           <Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}>
             <Select options={STATUS_OPTIONS} />

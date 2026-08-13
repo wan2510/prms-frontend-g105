@@ -20,9 +20,9 @@ export const decideHiringRequirement = (id, payload) =>
 export const updateHiringRequirementHrStatus = (id, payload) =>
   axiosClient.patch(`/hiring-requirements/${id}/hr-status`, payload);
 
-// RM thu hồi yêu cầu — cùng entity hiring_request, endpoint recall có sẵn của RM flow.
+// RM thu hồi yêu cầu (chỉ khi còn PENDING) — cùng controller hiring-requirements.
 export const cancelHiringRequirement = (id) =>
-  axiosClient.post(`/resource-requests/${id}/recall`);
+  axiosClient.post(`/hiring-requirements/${id}/recall`);
 
 // Backend trả status CHỮ HOA, đúng bằng chk_hrq_status:
 // PENDING | APPROVED | REJECTED | CANCELLED | FULFILLED

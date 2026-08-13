@@ -10,6 +10,8 @@ import {
   getTasks, getMyProjects, createTask, updateTask, getAzureStatus,
 } from '../services/pmService';
 import { listMilestones, listScopeItems } from '../../shared/services/planningService';
+// BF-03: kỹ năng & cấp bậc yêu cầu — dùng lại danh mục PM đọc được ở form yêu cầu nguồn lực.
+import { getSkillsets, getJobLevels } from '../../shared/services/allocationRequestService';
 
 const { TextArea } = Input;
 const LIST_PATH = '/pm/tasks';
@@ -53,6 +55,8 @@ export default function TaskFormPage() {
   const [projectName, setProjectName] = useState('');
   const [milestones, setMilestones] = useState([]);
   const [scopeItems, setScopeItems] = useState([]);
+  const [skills, setSkills] = useState([]);   // BF-03: danh mục kỹ năng
+  const [levels, setLevels] = useState([]);   // BF-03: danh mục cấp bậc
   const [azureConfigured, setAzureConfigured] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -86,6 +90,8 @@ export default function TaskFormPage() {
           startDate: task.startDate ? dayjs(task.startDate) : undefined,
           dueDate: task.dueDate ? dayjs(task.dueDate) : undefined,
           plannedHours: task.plannedHours != null ? Number(task.plannedHours) : undefined,
+          requiredSkillId: task.requiredSkillId ?? undefined,
+          jobLevelId: task.jobLevelId ?? undefined,
           milestoneId: task.milestoneId ?? undefined,
           scopeId: task.scopeId ?? undefined,
           syncToAzure: false,
@@ -132,6 +138,9 @@ export default function TaskFormPage() {
     getAzureStatus()
       .then((res) => { if (mounted) setAzureConfigured(!!res?.configured); })
       .catch(() => {});
+    // BF-03: nạp danh mục kỹ năng & cấp bậc để chọn khi tạo/sửa task.
+    getSkillsets().then((r) => { if (mounted) setSkills(Array.isArray(r) ? r : (r?.content ?? [])); }).catch(() => {});
+    getJobLevels().then((r) => { if (mounted) setLevels(Array.isArray(r) ? r : (r?.content ?? [])); }).catch(() => {});
     return () => { mounted = false; };
   }, []);
 
@@ -289,6 +298,29 @@ export default function TaskFormPage() {
                   value: s.scopeId,
                   label: `${s.inScope ? 'In-Scope' : 'Out-of-Scope'} · ${s.description}`,
                 }))}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        {/* BF-03 (step 9): kỹ năng & cấp bậc yêu cầu để làm task. */}
+        <Divider orientation="left" orientationMargin={0}>Yêu cầu năng lực (tuỳ chọn)</Divider>
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <Form.Item name="requiredSkillId" label="Kỹ năng yêu cầu">
+              <Select
+                allowClear showSearch placeholder="Chọn kỹ năng chính cần cho task"
+                optionFilterProp="label"
+                options={skills.filter((s) => s.active !== false).map((s) => ({ value: s.id, label: s.name }))}
+              />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
+            <Form.Item name="jobLevelId" label="Cấp bậc yêu cầu">
+              <Select
+                allowClear showSearch placeholder="Chọn cấp bậc phù hợp"
+                optionFilterProp="label"
+                options={levels.filter((l) => l.active !== false).map((l) => ({ value: l.id, label: l.name }))}
               />
             </Form.Item>
           </Col>

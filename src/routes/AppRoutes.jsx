@@ -49,13 +49,16 @@ import RMAllocationRequestsPage   from '../features/ResourceManager/pages/RMAllo
 import RMAllocationRequestDetailPage from '../features/ResourceManager/pages/RMAllocationRequestDetailPage';
 import ReportsPage                from '../features/ResourceManager/pages/ReportsPage';
 import HiringRequestsPage         from '../features/ResourceManager/pages/HiringRequestsPage';
+import HiringRequestDetailPage    from '../features/ResourceManager/pages/HiringRequestDetailPage';
 import HiringRequestFormPage      from '../features/ResourceManager/pages/HiringRequestFormPage';
 import ResourceRequestsPage       from '../features/ResourceManager/pages/ResourceRequestsPage';
+import ResourceRequestDetailPage  from '../features/ResourceManager/pages/ResourceRequestDetailPage';
 import ResourceRequestFormPage    from '../features/ResourceManager/pages/ResourceRequestFormPage';
 import LeaveRequestsPage          from '../features/ResourceManager/pages/LeaveRequestsPage';
 
 // Project Manager
 import ProjectManagerDashboard from '../features/projectManager/pages/ProjectManagerDashboard';
+import PMProjectDetailPage     from '../features/projectManager/pages/PMProjectDetailPage';
 import PMTasksPage             from '../features/projectManager/pages/PMTasksPage';
 import TaskFormPage            from '../features/projectManager/pages/TaskFormPage';
 import PMTaskApprovalPage      from '../features/projectManager/pages/PMTaskApprovalPage';
@@ -88,6 +91,7 @@ import ResolveWaysPage from '../features/shared/pages/ResolveWaysPage';
 import TimesheetWorkloadPage from '../features/shared/pages/TimesheetWorkloadPage';
 import ConflictListPage from '../features/shared/pages/ConflictListPage';
 import ConflictDetailPage from '../features/shared/pages/ConflictDetailPage';
+import TimesheetApprovalPage from '../features/shared/pages/TimesheetApprovalPage';
 
 function AppRoutes() {
   return (
@@ -152,16 +156,22 @@ function AppRoutes() {
         <Route path="/rm/hiring-requests"    element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><HiringRequestsPage /></RoleRoute>} />
         {/* Form lập phiếu xin tuyển tách khỏi pop-up (9 trường). */}
         <Route path="/rm/hiring-requests/new" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><HiringRequestFormPage /></RoleRoute>} />
+        {/* Phase 5 — trang chi tiết một yêu cầu tuyển dụng (thay Modal "Lịch sử"); bấm dòng ở danh sách để mở. */}
+        <Route path="/rm/hiring-requests/:id" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><HiringRequestDetailPage /></RoleRoute>} />
         {/* Resource Request: trước đây KHÔNG có route lẫn menu — màn không truy cập
             được. Nối route để cặp list/form dùng được, chưa thêm vào menu vì màn này
             trùng nghiệp vụ với Hiring Requests (cùng ghi bảng hiring_request). */}
         <Route path="/rm/resource-requests"     element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequestsPage /></RoleRoute>} />
         <Route path="/rm/resource-requests/new" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequestFormPage /></RoleRoute>} />
+        {/* Phase 5 — trang chi tiết một yêu cầu nguồn lực (thay Modal "Xem"); bấm dòng ở danh sách để mở. */}
+        <Route path="/rm/resource-requests/:id" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequestDetailPage /></RoleRoute>} />
         <Route path="/rm/timesheet"          element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><TimesheetWorkloadPage /></RoleRoute>} />
 
         {/* PROJECT MANAGER */}
         <Route path="/pm/dashboard"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ProjectManagerDashboard /></RoleRoute>} />
         <Route path="/pm/projects"   element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMProjectsPage /></RoleRoute>} />
+        {/* Phase 6 — chi tiết một dự án (bấm dòng ở "Projects của tôi" để mở). */}
+        <Route path="/pm/projects/:id" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMProjectDetailPage /></RoleRoute>} />
         <Route path="/pm/tasks"      element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMTasksPage /></RoleRoute>} />
         {/* Form Tạo/Sửa công việc tách khỏi pop-up (8 trường). */}
         <Route path="/pm/tasks/new"       element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><TaskFormPage /></RoleRoute>} />
@@ -180,6 +190,8 @@ function AppRoutes() {
         <Route path="/pm/timesheet"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><TimesheetWorkloadPage /></RoleRoute>} />
         {/* PM duyệt task Staff nộp về — chuyển từ /tl/timesheets sang PM */}
         <Route path="/pm/task-approval" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMTaskApprovalPage /></RoleRoute>} />
+        {/* BF-07: PM duyệt timesheet giờ công của Staff (theo dự án PM quản lý). */}
+        <Route path="/pm/timesheet-approval" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><TimesheetApprovalPage /></RoleRoute>} />
 
         {/* TEAM LEAD */}
         <Route path="/tl/dashboard"  element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TeamLeadDashboard /></RoleRoute>} />
@@ -194,6 +206,8 @@ function AppRoutes() {
         <Route path="/tl/conflicts/:caseId" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><ConflictDetailPage /></RoleRoute>} />
         <Route path="/tl/resolve-ways" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><ResolveWaysPage /></RoleRoute>} />
         <Route path="/tl/reports"    element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TLReportsPage /></RoleRoute>} />
+        {/* BF-07: TL duyệt timesheet giờ công của Staff trong team. */}
+        <Route path="/tl/timesheet-approval" element={<RoleRoute allowedRoles={['TEAM_LEAD']}><TimesheetApprovalPage /></RoleRoute>} />
 
         {/* STAFF */}
         <Route path="/staff/dashboard" element={<RoleRoute allowedRoles={['STAFF']}><StaffDashboard /></RoleRoute>} />

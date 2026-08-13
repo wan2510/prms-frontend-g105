@@ -8,11 +8,11 @@ const { TextArea } = Input;
 const { Paragraph } = Typography;
 
 const CONFLICT_TYPE_OPTIONS = [
-  { value: 'OverAllocation', label: 'Quá tải công việc (Over-allocation)' },
-  { value: 'ScheduleOverlap', label: 'Trùng lịch giữa các dự án' },
-  { value: 'SkillMismatch', label: 'Không phù hợp kỹ năng được giao' },
-  { value: 'LeaveConflict', label: 'Xung đột với lịch nghỉ phép' },
-  { value: 'Other', label: 'Khác' },
+  { value: 'OVER_ALLOCATION', label: 'Quá tải công việc (Over-allocation)' },
+  { value: 'SCHEDULE_OVERLAP', label: 'Trùng lịch giữa các dự án' },
+  { value: 'SKILL_MISMATCH', label: 'Không phù hợp kỹ năng được giao' },
+  { value: 'LEAVE_CONFLICT', label: 'Xung đột với lịch nghỉ phép' },
+  { value: 'OTHER', label: 'Khác' },
 ];
 
 /**

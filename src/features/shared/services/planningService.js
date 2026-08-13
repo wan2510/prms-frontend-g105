@@ -28,11 +28,19 @@ export const updateScopeItem = (id, payload) =>
   axiosClient.put(`/pm/planning/scope-items/${id}`, payload);
 // payload: { description, inScope, notes? }
 
-// Config hiển thị dùng chung (PM + Director)
+// Config hiển thị dùng chung (PM + Director).
+// Vòng đời rút gọn còn 3 trạng thái: Chuẩn bị → Đang triển khai → Hoàn thành
+// (xem MILESTONE_SELECTABLE_STATUSES ở ProjectPlanningPage — đây là các trạng thái
+// PM chọn được). DELAYED/CANCELLED vẫn giữ trong config để HIỂN THỊ đúng nếu có
+// dữ liệu cũ, nhưng không còn là lựa chọn khi tạo/sửa.
 export const MILESTONE_STATUS_CONFIG = {
-  PENDING:     { color: 'default',    label: 'Chờ' },
-  IN_PROGRESS: { color: 'processing', label: 'Đang làm' },
+  PENDING:     { color: 'default',    label: 'Chuẩn bị' },
+  IN_PROGRESS: { color: 'processing', label: 'Đang triển khai' },
   COMPLETED:   { color: 'success',    label: 'Hoàn thành' },
   DELAYED:     { color: 'warning',    label: 'Trễ hạn' },
   CANCELLED:   { color: 'error',      label: 'Đã huỷ' },
 };
+
+// 3 trạng thái PM được phép chọn (rút gọn từ 5). Giữ danh sách tách riêng để chỗ
+// hiển thị (CONFIG) vẫn map được nhãn cho dữ liệu cũ DELAYED/CANCELLED.
+export const MILESTONE_SELECTABLE_STATUSES = ['PENDING', 'IN_PROGRESS', 'COMPLETED'];
