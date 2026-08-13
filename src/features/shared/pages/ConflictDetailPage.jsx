@@ -68,6 +68,11 @@ export default function ConflictDetailPage() {
   const isRm = role === 'RESOURCE_MANAGER';
   const isPm = role === 'PROJECT_MANAGER';
   const isTl = role === 'TEAM_LEAD';
+  const isDirector = role === 'DIRECTOR';
+  // BF-05 (step 3-4): TL/PM/RM đều được khởi động phân tích & đề xuất phương án
+  // (Director cũng đề xuất/vote được — khớp quyền backend).
+  const canAnalyse = isRm || isPm || isTl;
+  const canPropose = isRm || isPm || isTl || isDirector;
   const canRespond = role === 'PROJECT_MANAGER' || role === 'TEAM_LEAD';
   const canVote = ['RESOURCE_MANAGER', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DIRECTOR'].includes(role);
   // BF-05 (step 6): PM được chia/điều chỉnh phân bổ; TL được đề xuất thay người; RM cả hai.
@@ -385,11 +390,22 @@ export default function ConflictDetailPage() {
           <Card
             size="small"
             title="Phương án giải quyết & kết quả bỏ phiếu"
-            extra={isRm && status === 'ANALYSING' && (
-              <Button
-                type="primary" size="small" icon={<CheckCircleOutlined />}
-                onClick={() => { proposeForm.resetFields(); setProposeOpen(true); }}
-              >Thêm phương án</Button>
+            extra={!locked && (
+              <Space size="small">
+                {/* BF-05: TL/PM/RM khởi động phân tích để mở cổng đề xuất phương án. */}
+                {status === 'DETECTED' && canAnalyse && (
+                  <Button
+                    type="primary" size="small" icon={<ThunderboltOutlined />} loading={busy}
+                    onClick={doAnalyse}
+                  >Bắt đầu phân tích</Button>
+                )}
+                {status === 'ANALYSING' && canPropose && (
+                  <Button
+                    type="primary" size="small" icon={<CheckCircleOutlined />}
+                    onClick={() => { proposeForm.resetFields(); setProposeOpen(true); }}
+                  >Thêm phương án</Button>
+                )}
+              </Space>
             )}
           >
             {Array.isArray(detail.proposals) && detail.proposals.length ? (
@@ -434,11 +450,7 @@ export default function ConflictDetailPage() {
           {isRm && !locked && (
             <Card size="small" title="Hành động của Resource Manager" style={{ marginTop: 16 }}>
               <Space wrap>
-                {status === 'DETECTED' && (
-                  <Button type="primary" icon={<ThunderboltOutlined />} loading={busy} onClick={doAnalyse}>
-                    Bắt đầu phân tích
-                  </Button>
-                )}
+                {/* 'Bắt đầu phân tích' đã chuyển sang thẻ Phương án (mở cho TL/PM/RM). */}
                 {status === 'ANALYSING' && (
                   <>
                     <Button icon={<CheckCircleOutlined />} style={{ color: '#52c41a', borderColor: '#52c41a' }}

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Table, Tag, Button, Card, Modal, Form, Input,
+  Table, Tag, Button, Card, Modal, Form, Input, Radio,
   Alert, Spin, Space, message, Descriptions, Divider,
   Typography, Badge, Steps
 } from 'antd';
@@ -77,8 +77,11 @@ export default function DirectorEscalationPage() {
   const submitDecision = async (vals) => {
     setDecideLoad(true);
     try {
+      // BF-06: bỏ phiếu đồng ý phương án khuyến nghị của RM, hoặc ra phán quyết mới.
+      const approveRecommended = vals.mode === 'APPROVE';
       await recordDirectorDecision(detail.escalationId ?? detail.id, {
-        decisionText: vals.decisionText,
+        approveRecommended,
+        decisionText: approveRecommended ? undefined : vals.decisionText,
       });
       message.success('Đã ghi nhận quyết định ràng buộc vĩnh viễn (GBR-05).');
       setDecideOpen(false);
@@ -153,9 +156,25 @@ export default function DirectorEscalationPage() {
 
       <Modal open={decideOpen} title="Ghi nhận Quyết định Phán Quyết Ràng Buộc" onCancel={() => setDecideOpen(false)} onOk={() => decideForm.submit()} confirmLoading={decideLoad} okText="Xác nhận & Khóa vĩnh viễn" okButtonProps={{ danger: true }}>
         <Alert type="error" message="Chú ý Quy tắc GBR-05: Quyết định sau khi lưu sẽ được khóa cứng vĩnh viễn để thực thi." showIcon style={{ marginBottom: 14 }} />
-        <Form form={decideForm} layout="vertical" onFinish={submitDecision}>
-          <Form.Item name="decisionText" label="Nội dung chỉ thị điều phối chi tiết" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập quyết định điều phối' }]}>
-            <TextArea rows={4} placeholder="Ghi rõ phương án phân bổ được chọn, điều dãn tiến độ dự án nào, chỉ thị cho PM/TL thực hiện..." />
+        <Form form={decideForm} layout="vertical" onFinish={submitDecision} initialValues={{ mode: 'APPROVE' }}>
+          {/* BF-06 (step 7.1 vs 7.2): bỏ phiếu đồng ý phương án khuyến nghị, hoặc ra phán quyết mới. */}
+          <Form.Item name="mode" label="Hình thức phán quyết" rules={[{ required: true }]}>
+            <Radio.Group>
+              <Space direction="vertical">
+                <Radio value="APPROVE">Đồng ý phương án khuyến nghị của RM{detail?.recommendedOption ? `: ${detail.recommendedOption}` : ''}</Radio>
+                <Radio value="NEW">Ra phán quyết mới</Radio>
+              </Space>
+            </Radio.Group>
+          </Form.Item>
+          <Form.Item
+            noStyle
+            shouldUpdate={(prev, cur) => prev.mode !== cur.mode}
+          >
+            {({ getFieldValue }) => getFieldValue('mode') === 'NEW' && (
+              <Form.Item name="decisionText" label="Nội dung chỉ thị điều phối chi tiết" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập quyết định điều phối' }]}>
+                <TextArea rows={4} placeholder="Ghi rõ phương án phân bổ được chọn, điều dãn tiến độ dự án nào, chỉ thị cho PM/TL thực hiện..." />
+              </Form.Item>
+            )}
           </Form.Item>
         </Form>
       </Modal>

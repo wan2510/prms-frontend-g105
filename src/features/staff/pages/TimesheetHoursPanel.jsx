@@ -3,10 +3,11 @@ import {
   Card, Table, Tag, Button, Form, Select, InputNumber, DatePicker, Input,
   message, Popconfirm, Typography, Row, Col, Statistic, Tooltip,
 } from 'antd';
-import { PlusOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, ReloadOutlined, EditOutlined } from '@ant-design/icons';
+import { Modal } from 'antd';
 import dayjs from 'dayjs';
 import {
-  getMyTimesheets, getMyTimesheetProjects, createTimesheet, deleteTimesheet,
+  getMyTimesheets, getMyTimesheetProjects, createTimesheet, deleteTimesheet, resubmitTimesheet,
 } from '../../shared/services/timesheetService';
 import { TIMESHEET_STATUS } from '../../../utils/enums';
 
@@ -24,6 +25,10 @@ export default function TimesheetHoursPanel() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm();
+  // BF-07: sửa & nộp lại bản bị từ chối
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm] = Form.useForm();
+  const [resubmitting, setResubmitting] = useState(false);
 
   const fetchAll = useCallback(() => {
     setLoading(true);
@@ -73,6 +78,36 @@ export default function TimesheetHoursPanel() {
     }
   };
 
+  // BF-07 (step 14): mở form sửa & nộp lại bản bị từ chối.
+  const openResubmit = (record) => {
+    setEditTarget(record);
+    editForm.setFieldsValue({
+      loggedHours: record.loggedHours != null ? Number(record.loggedHours) : undefined,
+      note: record.note ?? '',
+    });
+  };
+
+  const submitResubmit = () => {
+    editForm.validateFields().then(async (vals) => {
+      setResubmitting(true);
+      try {
+        await resubmitTimesheet(editTarget.timesheetId, {
+          projectId: editTarget.projectId,
+          workDate: dayjs(editTarget.workDate).format('YYYY-MM-DD'),
+          loggedHours: vals.loggedHours,
+          note: vals.note ?? null,
+        });
+        message.success('Đã nộp lại timesheet — chờ TL/PM duyệt.');
+        setEditTarget(null);
+        fetchAll();
+      } catch (err) {
+        message.error(err?.response?.data?.message || 'Nộp lại thất bại.');
+      } finally {
+        setResubmitting(false);
+      }
+    }).catch(() => { /* lỗi validate hiển thị dưới ô */ });
+  };
+
   const columns = [
     { title: 'Ngày', dataIndex: 'workDate', key: 'workDate', width: 110,
       render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
@@ -88,12 +123,25 @@ export default function TimesheetHoursPanel() {
           : <Tag color={c.color}>{c.label}</Tag>;
       } },
     { title: 'Người duyệt', dataIndex: 'reviewedByName', key: 'reviewedByName', width: 130, render: (v) => v || '—' },
-    { title: '', key: 'action', width: 60,
-      render: (_, r) => r.status === 'SUBMITTED' ? (
-        <Popconfirm title="Xoá bản ghi này?" okText="Xoá" cancelText="Hủy" onConfirm={() => doDelete(r.timesheetId)}>
-          <Button type="text" size="small" danger icon={<DeleteOutlined />} />
-        </Popconfirm>
-      ) : null },
+    { title: '', key: 'action', width: 130,
+      render: (_, r) => {
+        if (r.status === 'SUBMITTED') {
+          return (
+            <Popconfirm title="Xoá bản ghi này?" okText="Xoá" cancelText="Hủy" onConfirm={() => doDelete(r.timesheetId)}>
+              <Button type="text" size="small" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
+          );
+        }
+        // BF-07: bản bị từ chối -> cho sửa & nộp lại.
+        if (r.status === 'REJECTED') {
+          return (
+            <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openResubmit(r)}>
+              Sửa & nộp lại
+            </Button>
+          );
+        }
+        return null;
+      } },
   ];
 
   return (
@@ -130,12 +178,42 @@ export default function TimesheetHoursPanel() {
           </Form.Item>
         </Form>
         <Text type="secondary" style={{ fontSize: 12 }}>
-          Chỉ ghi được cho dự án bạn đã được phân công; mỗi dự án 1 bản ghi/ngày. Bản đã duyệt/từ chối không xoá được.
+          Chỉ ghi được cho dự án bạn đã được phân công; mỗi dự án 1 bản ghi/ngày. Bản đã duyệt không sửa được; bản bị từ chối có thể sửa & nộp lại.
         </Text>
       </Card>
 
       <Table rowKey="timesheetId" columns={columns} dataSource={rows} loading={loading} size="small"
         pagination={{ pageSize: 10 }} scroll={{ x: 800 }} />
+
+      {/* BF-07 (step 14): sửa & nộp lại bản bị từ chối */}
+      <Modal
+        title="Sửa & nộp lại timesheet"
+        open={!!editTarget}
+        onOk={submitResubmit}
+        confirmLoading={resubmitting}
+        onCancel={() => setEditTarget(null)}
+        okText="Nộp lại" cancelText="Hủy"
+        destroyOnClose
+      >
+        {editTarget && (
+          <>
+            <p style={{ marginTop: 0 }}>
+              <b>{editTarget.projectName}</b> — {editTarget.workDate ? dayjs(editTarget.workDate).format('DD/MM/YYYY') : '—'}
+            </p>
+            {editTarget.rejectReason && (
+              <p style={{ color: '#cf1322', marginTop: 0 }}>Lý do bị từ chối: {editTarget.rejectReason}</p>
+            )}
+            <Form form={editForm} layout="vertical">
+              <Form.Item name="loggedHours" label="Số giờ" rules={[{ required: true, message: 'Nhập số giờ' }]}>
+                <InputNumber min={0.5} max={24} step={0.5} addonAfter="h" style={{ width: 160 }} />
+              </Form.Item>
+              <Form.Item name="note" label="Ghi chú" rules={[{ max: 500, message: 'Tối đa 500 ký tự' }]}>
+                <TextArea rows={2} placeholder="Điều chỉnh theo góp ý của người duyệt..." />
+              </Form.Item>
+            </Form>
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -11,6 +11,8 @@ export const getMyTimesheetProjects = () => axiosClient.get('/timesheets/my-proj
 export const createTimesheet = (payload) => axiosClient.post('/timesheets', payload);
 // payload: { projectId, workDate (YYYY-MM-DD), loggedHours, note? }
 export const deleteTimesheet = (id) => axiosClient.delete(`/timesheets/${id}`);
+// BF-07: sửa & nộp lại bản bị từ chối (REJECTED -> SUBMITTED). payload: { projectId, workDate, loggedHours, note? }
+export const resubmitTimesheet = (id, payload) => axiosClient.patch(`/timesheets/${id}/resubmit`, payload);
 
 // ── Reviewer (TL/PM) ──
 export const getReviewTimesheets = (status) =>

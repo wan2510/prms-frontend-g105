@@ -55,6 +55,8 @@ export default function TLAllocationRequestDetailPage() {
   // Xác nhận có ý thức khi ứng viên đang chọn vượt trần công suất: nút Gửi bị xám
   // cho tới khi TL tick "Chấp nhận xung đột". Thay cho Modal.confirm cũ.
   const [acceptConflict, setAcceptConflict] = useState(false);
+  // BF-04: khi không có ứng viên phù hợp, TL có thể ĐỀ XUẤT tuyển thêm để RM lập hiring.
+  const [recommendHiring, setRecommendHiring] = useState(false);
 
   // Backend chưa có GET một yêu cầu theo id cho TL — lấy từ danh sách rồi lọc ra,
   // đúng cách mà trang tạo/sửa yêu cầu của PM đang làm. Tránh thêm endpoint mới
@@ -180,8 +182,12 @@ export default function TLAllocationRequestDetailPage() {
     }
     setActing(true);
     try {
-      await tlRaiseConflict(target.id, { note });
-      message.success('Đã báo xung đột cho yêu cầu này.');
+      // BF-04: đính kèm đề xuất tuyển thêm để RM thấy và có thể lập yêu cầu tuyển dụng.
+      const finalNote = recommendHiring ? `[ĐỀ XUẤT TUYỂN THÊM] ${note}` : note;
+      await tlRaiseConflict(target.id, { note: finalNote });
+      message.success(recommendHiring
+        ? 'Đã báo xung đột kèm đề xuất tuyển thêm cho RM.'
+        : 'Đã báo xung đột cho yêu cầu này.');
       navigate(LIST_PATH);
     } catch (err) {
       Modal.error({ title: 'Không báo được xung đột', content: errMsg(err, 'Báo xung đột thất bại.') });
@@ -383,6 +389,16 @@ export default function TLAllocationRequestDetailPage() {
               </Checkbox>
             )}
           </div>
+          {/* BF-04: đề xuất tuyển thêm khi không có ứng viên phù hợp. */}
+          {canSend && (
+            <Checkbox
+              checked={recommendHiring}
+              onChange={(e) => setRecommendHiring(e.target.checked)}
+              style={{ marginBottom: 8 }}
+            >
+              <Text style={{ fontSize: 13 }}>Đề xuất tuyển thêm nhân sự (RM sẽ lập yêu cầu tuyển dụng)</Text>
+            </Checkbox>
+          )}
           {/* Phải: các nút hành động. */}
           <Space>
             {canSend && (
