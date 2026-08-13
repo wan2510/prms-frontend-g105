@@ -21,6 +21,12 @@ import {
   EditOutlined,
   LockOutlined,
   TeamOutlined,
+  PhoneOutlined,
+  SolutionOutlined,
+  ApartmentOutlined,
+  TrophyOutlined,
+  FileProtectOutlined,
+  SafetyCertificateOutlined,
 } from '@ant-design/icons';
 
 import {
@@ -31,8 +37,12 @@ import {
 
 import {
   ROLE_COLORS,
-  ROLE_LABELS,
 } from '../../../utils/constants';
+
+import {
+  formatContractType,
+  formatRole,
+} from '../../../utils/labels';
 
 const { Title, Text } = Typography;
 
@@ -213,8 +223,7 @@ function MyProfilePage() {
                     ROLE_COLORS?.[profile.systemRole] || 'blue'
                   }
                 >
-                  {ROLE_LABELS?.[profile.systemRole] ||
-                    profile.systemRole}
+                  {formatRole(profile.systemRole)}
                 </Tag>
               </Space>
 
@@ -243,44 +252,121 @@ function MyProfilePage() {
           </Space>
         </div>
 
+        {/* B.35 — Danh sách thông tin dạng dọc (mỗi dòng một mục) cho dễ đọc,
+            thay cho lưới 2 cột trước đây. Nhãn enum thô (FULL_TIME, PROJECT_MANAGER)
+            được chuẩn hóa qua utils/labels. */}
         <Descriptions
           title="Thông tin chi tiết"
           bordered
-          column={{
-            xxl: 2,
-            xl: 2,
-            lg: 2,
-            md: 1,
-            sm: 1,
-            xs: 1,
-          }}
+          column={1}
+          size="middle"
+          labelStyle={{ width: 200, fontWeight: 500 }}
         >
           <Descriptions.Item
             label={
               <>
-                <IdcardOutlined /> Tên đăng nhập
+                <IdcardOutlined /> Mã nhân viên
               </>
             }
           >
-            {profile.username}
+            {profile.employeeCode ? (
+              <Text style={{ fontFamily: 'monospace' }}>
+                {profile.employeeCode}
+              </Text>
+            ) : (
+              <Text type="secondary">—</Text>
+            )}
           </Descriptions.Item>
 
           <Descriptions.Item
             label={
               <>
-                <TeamOutlined /> Nhóm
+                <UserOutlined /> Tên đăng nhập
+              </>
+            }
+          >
+            {profile.username || <Text type="secondary">—</Text>}
+          </Descriptions.Item>
+
+          <Descriptions.Item
+            label={
+              <>
+                <PhoneOutlined /> Số điện thoại
+              </>
+            }
+          >
+            {profile.phone || <Text type="secondary">—</Text>}
+          </Descriptions.Item>
+
+          <Descriptions.Item
+            label={
+              <>
+                <SafetyCertificateOutlined /> Vai trò
+              </>
+            }
+          >
+            {formatRole(profile.systemRole)}
+          </Descriptions.Item>
+
+          <Descriptions.Item
+            label={
+              <>
+                <TeamOutlined /> Nhóm / Phòng ban
               </>
             }
           >
             {profile.team || (
-              <Text type="secondary">
-                Chưa gán
-              </Text>
+              <Text type="secondary">Chưa gán</Text>
             )}
           </Descriptions.Item>
 
-          <Descriptions.Item label="Loại hợp đồng">
-            {profile.contractType || '—'}
+          <Descriptions.Item
+            label={
+              <>
+                <SolutionOutlined /> Vị trí
+              </>
+            }
+          >
+            {profile.jobPositionName || <Text type="secondary">—</Text>}
+          </Descriptions.Item>
+
+          <Descriptions.Item
+            label={
+              <>
+                <TrophyOutlined /> Cấp bậc
+              </>
+            }
+          >
+            {profile.jobLevelName || <Text type="secondary">—</Text>}
+          </Descriptions.Item>
+
+          <Descriptions.Item
+            label={
+              <>
+                <ApartmentOutlined /> Kỹ năng
+              </>
+            }
+          >
+            {Array.isArray(profile.skillNames) &&
+            profile.skillNames.length ? (
+              <Space size={[4, 4]} wrap>
+                {profile.skillNames.map((s) => (
+                  <Tag key={s}>{s}</Tag>
+                ))}
+              </Space>
+            ) : (
+              <Text type="secondary">—</Text>
+            )}
+          </Descriptions.Item>
+
+          <Descriptions.Item
+            label={
+              <>
+                <FileProtectOutlined /> Loại hợp đồng
+              </>
+            }
+          >
+            {formatContractType(profile.contractType)}
           </Descriptions.Item>
 
           <Descriptions.Item
