@@ -74,6 +74,18 @@ export const getConflictTimeline = (caseId, params = {}) =>
 export const getStaffEffortTimeline = (staffId, params = {}) =>
   axiosClient.get(`/conflicts/timeline/staff/${staffId}`, { params });
 
+/**
+ * ALLOCATION EFFORT theo NGÀY (dạng lịch T2–T6 xanh/đỏ) của nhân sự bị ảnh hưởng
+ * trong một vụ việc xung đột — thay biểu đồ dải tải cũ.
+ * -> { staffId, fullName, fromDate, toDate, overThreshold, projects:[...], days:[{ date, dayOfWeek, totalPercent, conflict, cells:[{ projectId, projectName, percent }] }] }
+ */
+export const getConflictAllocationCalendar = (caseId, params = {}) =>
+  axiosClient.get(`/conflicts/${caseId}/allocation-calendar`, { params });
+
+/** Lịch phân bổ theo ngày của một nhân sự bất kỳ (dùng chung component lịch). */
+export const getStaffAllocationCalendar = (staffId, params = {}) =>
+  axiosClient.get(`/conflicts/calendar/staff/${staffId}`, { params });
+
 // ────────────────────────────────────────────────
 // ESCALATION CASES (RM + Director)
 // ────────────────────────────────────────────────

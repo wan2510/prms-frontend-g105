@@ -62,7 +62,7 @@ export default function TimesheetWorkloadPage() {
       <Card size="small" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Title level={4} style={{ margin: 0 }}>
-            <ClockCircleOutlined style={{ color: '#185FA5', marginRight: 8 }} />Timesheet &amp; Workload
+            <ClockCircleOutlined style={{ color: '#185FA5', marginRight: 8 }} />Tải việc / Daily Effort
           </Title>
           <Button icon={<ReloadOutlined />} onClick={fetchAll} loading={loading}>Làm mới</Button>
         </div>

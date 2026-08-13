@@ -111,15 +111,17 @@ export default function StaffFormPage() {
           message.success('Cập nhật thông tin nhân viên thành công!');
           navigate(LIST_PATH);
         } else {
-          const created = await createStaff({ ...payload, username: values.username });
-          // Mật khẩu tạm CHỈ trả về một lần trong response tạo mới → phải hiển thị
-          // chặn lại để HR kịp copy, không dùng toast tự tắt.
+          // Mã nhân viên + tên đăng nhập do BACKEND tự sinh (theo vai trò/họ tên +
+          // id) — không gửi từ form. Kết quả (mã, username, mật khẩu tạm) lấy từ
+          // response và hiển thị chặn lại để HR kịp ghi.
+          const created = await createStaff(payload);
           Modal.success({
             title: `Đã tạo nhân viên "${payload.fullName}"`,
             okText: 'Đã ghi lại, về danh sách',
             content: (
               <div>
-                <p>Tài khoản: <b style={{ fontFamily: 'monospace' }}>{values.username}</b></p>
+                <p>Mã nhân viên: <b style={{ fontFamily: 'monospace' }}>{created?.employeeCode || '(hệ thống sinh)'}</b></p>
+                <p>Tài khoản: <b style={{ fontFamily: 'monospace' }}>{created?.username || '(hệ thống sinh)'}</b></p>
                 <p>
                   Mật khẩu tạm thời:{' '}
                   <b style={{ fontFamily: 'monospace', fontSize: 16 }}>
@@ -160,16 +162,17 @@ export default function StaffFormPage() {
         </Divider>
         <Row gutter={16}>
           <Col xs={24} md={8}>
-            <Form.Item
-              name="employeeCode" label="Mã nhân viên"
-              rules={[
-                { required: true, whitespace: true, message: 'Vui lòng nhập mã nhân viên' },
-                { max: 20, message: 'Tối đa 20 ký tự' },
-                { pattern: /^[A-Za-z0-9._-]+$/, message: 'Mã nhân viên chỉ gồm chữ, số và . _ -' },
-              ]}
-            >
-              <Input placeholder="EMP-001" />
-            </Form.Item>
+            {isEdit ? (
+              <Form.Item name="employeeCode" label="Mã nhân viên"
+                extra="Mã nhân viên không đổi được sau khi tạo">
+                <Input disabled />
+              </Form.Item>
+            ) : (
+              <Form.Item label="Mã nhân viên"
+                extra="Hệ thống tự sinh theo vai trò + số thứ tự (vd PM-031)">
+                <Input disabled placeholder="Tự sinh sau khi tạo" />
+              </Form.Item>
+            )}
           </Col>
           <Col xs={24} md={8}>
             <Form.Item
@@ -212,18 +215,16 @@ export default function StaffFormPage() {
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
-            <Form.Item
-              name="username" label="Tên đăng nhập"
-              extra={isEdit ? 'Không đổi được sau khi tạo' : undefined}
-              rules={[
-                { required: true, whitespace: true, message: 'Vui lòng nhập username' },
-                // Chỉ ràng buộc ở màn TẠO nhân viên. KHÔNG áp cùng luật này cho ô
-                // đăng nhập vì tài khoản cũ có thể không khớp định dạng mới.
-                { pattern: /^[A-Za-z0-9._-]{3,100}$/, message: 'Username 3–100 ký tự, chỉ gồm chữ, số và . _ -' },
-              ]}
-            >
-              <Input placeholder="username" disabled={isEdit} />
-            </Form.Item>
+            {isEdit ? (
+              <Form.Item name="username" label="Tên đăng nhập" extra="Không đổi được sau khi tạo">
+                <Input disabled />
+              </Form.Item>
+            ) : (
+              <Form.Item label="Tên đăng nhập"
+                extra="Hệ thống tự sinh theo họ tên + số thứ tự (vd quanna31)">
+                <Input disabled placeholder="Tự sinh sau khi tạo" />
+              </Form.Item>
+            )}
           </Col>
           <Col xs={24} md={8}>
             <Form.Item

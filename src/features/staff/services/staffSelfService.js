@@ -12,3 +12,9 @@ export const getStaffDashboard = () => axiosClient.get('/staff/dashboard');
 // lại được EffortTimelineChart). Không truyền staffId: BE lấy từ phiên đăng nhập.
 export const getMyEffortTimeline = (params) =>
   axiosClient.get('/staff/my-effort-timeline', { params });
+
+// ALLOCATION EFFORT theo NGÀY (dạng LỊCH T2–T6 xanh/đỏ) của CHÍNH mình — cho màn
+// "Công việc của tôi" (chỉ xem). BE: GET /api/staff/my-allocation-calendar
+// -> StaffAllocationCalendarDto { fromDate, toDate, overThreshold, projects, days }
+export const getMyAllocationCalendar = (params) =>
+  axiosClient.get('/staff/my-allocation-calendar', { params });

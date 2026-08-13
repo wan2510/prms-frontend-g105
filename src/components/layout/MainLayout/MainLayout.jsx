@@ -34,7 +34,7 @@ const MENU_BY_ROLE = {
         { key: '/director/escalations',   icon: <AuditOutlined />,      label: 'Vụ việc trình lên' },
         { key: '/director/hr-requests',   icon: <SolutionOutlined />,   label: 'Yêu cầu tuyển dụng' },
         { key: '/director/reports',       icon: <FileTextOutlined />,   label: 'Duyệt báo cáo' },
-        { key: '/director/timesheet',     icon: <ClockCircleOutlined />, label: 'Chấm công & tải việc' },
+        { key: '/director/timesheet',     icon: <ClockCircleOutlined />, label: 'Tải việc / Daily Effort' },
     ],
 
     HR: [
@@ -44,7 +44,7 @@ const MENU_BY_ROLE = {
         { key: '/hr/hiring-requirements', icon: <SolutionOutlined />,   label: 'Yêu cầu tuyển dụng' },
         { key: '/hr/report-list',         icon: <FileTextOutlined />,   label: 'Danh sách báo cáo' },
         { key: '/hr/reports',             icon: <FileTextOutlined />,   label: 'Báo cáo nhân sự' },
-        { key: '/hr/timesheet',           icon: <ClockCircleOutlined />, label: 'Chấm công & tải việc' },
+        { key: '/hr/timesheet',           icon: <ClockCircleOutlined />, label: 'Tải việc / Daily Effort' },
     ],
 
     // RM (SCR-13/17/34/35/36/43/45/03/05/39-42): đã bỏ 2 mục THỪA khỏi sidebar —
@@ -59,7 +59,7 @@ const MENU_BY_ROLE = {
         { key: '/rm/hiring-requests',      icon: <SolutionOutlined />,  label: 'Yêu cầu tuyển dụng' },
         { key: '/rm/leave-requests',       icon: <CalendarOutlined />,  label: 'Đơn nghỉ phép' },
         { key: '/rm/reports',              icon: <FileTextOutlined />,  label: 'Báo cáo' },
-        { key: '/rm/timesheet',            icon: <ClockCircleOutlined />, label: 'Chấm công & tải việc' },
+        { key: '/rm/timesheet',            icon: <ClockCircleOutlined />, label: 'Tải việc / Daily Effort' },
     ],
 
     PROJECT_MANAGER: [
@@ -71,7 +71,7 @@ const MENU_BY_ROLE = {
         { key: '/pm/task-approval', icon: <CheckCircleOutlined />, label: 'Duyệt công việc nộp về' },
         { key: '/pm/conflicts',  icon: <WarningOutlined />,   label: 'Xung đột phân bổ' },
         { key: '/pm/reports',    icon: <FileTextOutlined />,  label: 'Báo cáo' },
-        { key: '/pm/timesheet',  icon: <ClockCircleOutlined />, label: 'Chấm công & tải việc' },
+        { key: '/pm/timesheet',  icon: <ClockCircleOutlined />, label: 'Tải việc / Daily Effort' },
     ],
 
     TEAM_LEAD: [
@@ -93,7 +93,6 @@ const MENU_BY_ROLE = {
         { key: '/staff/skill-requests', icon: <BookOutlined />, label: 'Yêu cầu kỹ năng' },
         { key: '/staff/timesheet', icon: <ClockCircleOutlined />, label: 'Công việc của tôi' },
         { key: '/staff/leave-requests', icon: <CalendarOutlined />, label: 'Đơn nghỉ phép' },
-        { key: '/staff/raise-conflict', icon: <WarningOutlined />, label: 'Báo cáo vấn đề phân bổ' },
     ],
 };
 

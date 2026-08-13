@@ -6,7 +6,8 @@ import {
 } from 'antd';
 import {
   PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined,
-  CloudSyncOutlined, CloudDownloadOutlined, ProjectOutlined, UserAddOutlined
+  CloudSyncOutlined, CloudDownloadOutlined, ProjectOutlined, UserAddOutlined,
+  SolutionOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
@@ -216,6 +217,10 @@ export default function PMTasksPage() {
       title: 'Hành động', key: 'action', width: 150, fixed: 'right',
       render: (_, r) => (
         <Space size="small">
+          <Tooltip title="Yêu cầu nguồn lực cho task này">
+            <Button type="text" size="small" icon={<SolutionOutlined />}
+              onClick={() => navigate(`/pm/allocation-requests/new?projectId=${r.projectId ?? projectId}&taskId=${r.taskId}`)} />
+          </Tooltip>
           <Tooltip title="Sửa"><Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} /></Tooltip>
           <Tooltip title={azureConfigured ? 'Đồng bộ Azure' : 'Azure chưa cấu hình'}>
             <Button type="text" size="small" icon={<CloudSyncOutlined />} disabled={!azureConfigured} onClick={() => doSync(r)} />

@@ -13,9 +13,10 @@ import {
 import dayjs from 'dayjs';
 import ImportExcelModal from '../components/ImportExcelModal';
 import { VALID_SYSTEM_ROLES } from '../../../utils/constants';
+import { formatRole } from '../../../utils/labels';
 import {
   getStaffList, toggleStaffStatus,
-  toFeContractType, exportNewStaff, saveBlob,
+  exportNewStaff, saveBlob,
 } from '../services/hrStaffService';
 
 const { Option } = Select;
@@ -43,7 +44,7 @@ function fromDto(dto) {
     phone: dto.phone || '',
     team: dto.team,
     teamId: dto.teamId,
-    contractType: toFeContractType(dto.contractType),
+    contractType: dto.contractType,
     startDate: dto.startDate ? dayjs(dto.startDate, API_DATE_FORMAT).format(DATE_FORMAT) : '',
     endDate: dto.endDate ? dayjs(dto.endDate, API_DATE_FORMAT).format(DATE_FORMAT) : '',
     systemRole: dto.systemRole,
@@ -105,6 +106,7 @@ function HREmployeesPage() {
   // còn nhồi trong pop-up phải cuộn. Ở đây chỉ điều hướng.
   const openAdd = () => navigate('/hr/employees/new');
   const openEdit = (record) => navigate(`/hr/employees/${record.id}/edit`);
+  const openDetail = (record) => navigate(`/hr/employees/${record.id}`);
 
   const handleToggleStatus = async (record) => {
     try {
@@ -151,36 +153,26 @@ function HREmployeesPage() {
   };
 
   // ── Columns ───────────────────────────────────────────────────
+  // B.23 — bảng rút gọn: Mã NV | Họ tên | Team | Vị trí | Vai trò | Trạng thái | Thao tác.
+  // Bấm vào dòng để mở trang chi tiết nhân viên (các trường còn lại xem ở đó).
   const columns = [
-    { title: 'STT', width: 50, render: (_, __, i) => i + 1 },
     {
-      title: 'Mã NV', dataIndex: 'employeeCode', key: 'employeeCode', width: 100,
+      title: 'Mã NV', dataIndex: 'employeeCode', key: 'employeeCode', width: 110,
       render: (v) => v ? <span style={{ fontFamily: 'monospace' }}>{v}</span> : <span style={{ color: '#ccc' }}>—</span>,
     },
-    { title: 'Họ và tên', dataIndex: 'fullName', key: 'fullName', width: 160 },
+    { title: 'Họ và tên', dataIndex: 'fullName', key: 'fullName', ellipsis: true },
+    { title: 'Team', dataIndex: 'team', key: 'team', width: 150, ellipsis: true,
+      render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
+    { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', width: 150, ellipsis: true,
+      render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
     {
-      title: 'Tên đăng nhập', dataIndex: 'username', key: 'username', width: 110,
-      render: (v) => <span style={{ fontFamily: 'monospace' }}>{v}</span>,
-    },
-    {
-      title: 'Email', dataIndex: 'email', key: 'email', width: 190,
-      render: (v) => <span style={{ color: '#888', fontSize: 13 }}>{v}</span>,
-    },
-    { title: 'Nhóm', dataIndex: 'team', key: 'team', width: 130, render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
-    { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', width: 120, render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
-    { title: 'Cấp bậc', dataIndex: 'jobLevelName', key: 'jobLevelName', width: 90, render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
-    { title: 'Hợp đồng', dataIndex: 'contractType', key: 'contractType', width: 100 },
-    {
-      title: 'Vai trò hệ thống', dataIndex: 'systemRole', key: 'systemRole', width: 150,
+      title: 'Vai trò', dataIndex: 'systemRole', key: 'systemRole', width: 160,
       render: (role) => (
-        <Tag color={ROLE_COLORS[role]} style={{ fontWeight: 500 }}>
-          {role?.replace('_', ' ')}
-        </Tag>
+        <Tag color={ROLE_COLORS[role]} style={{ fontWeight: 500 }}>{formatRole(role)}</Tag>
       ),
     },
-    { title: 'Bắt đầu', dataIndex: 'startDate', key: 'startDate', width: 100 },
     {
-      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 100,
+      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 140,
       render: (status) =>
         status === 'active'
           ? <Badge status="success" text="Đang hoạt động" />
@@ -189,7 +181,7 @@ function HREmployeesPage() {
     {
       title: 'Thao tác', key: 'action', width: 90, fixed: 'right',
       render: (_, record) => (
-        <Space>
+        <Space onClick={(e) => e.stopPropagation()}>
           <Tooltip title="Chỉnh sửa">
             <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} style={{ color: '#1677ff' }} />
           </Tooltip>
@@ -256,7 +248,7 @@ function HREmployeesPage() {
             <Select value={filterRole} onChange={setFilterRole} style={{ width: 170 }}>
               <Option value="all">Tất cả vai trò</Option>
               {VALID_SYSTEM_ROLES.map((r) => (
-                <Option key={r} value={r}>{r.replace('_', ' ')}</Option>
+                <Option key={r} value={r}>{formatRole(r)}</Option>
               ))}
             </Select>
             <Select value={filterStatus} onChange={setFilterStatus} style={{ width: 130 }}>
@@ -286,7 +278,8 @@ function HREmployeesPage() {
           rowKey="id"
           size="middle"
           loading={loading}
-          scroll={{ x: 1300 }}
+          scroll={{ x: 820 }}
+          onRow={(r) => ({ onClick: () => openDetail(r), style: { cursor: 'pointer' } })}
           pagination={{ pageSize: 8, showTotal: (t) => `Tổng ${t} nhân viên` }}
           rowClassName={(r) => r.status === 'inactive' ? 'row-inactive' : ''}
         />

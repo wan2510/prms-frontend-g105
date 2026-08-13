@@ -22,17 +22,13 @@ export const pmListRequests = () => axiosClient.get('/pm/allocation-requests');
 export const pmCreateRequest = (payload) =>
   axiosClient.post('/pm/allocation-requests', payload);
 // payload: { projectId, taskId?, plannedHours, startDate, endDate, requestNote?,
-//            assignedTlStaffId?,                       // TL phụ trách chung
-//            lines: [{ jobPositionId?, jobLevelId?, quantity, plannedHours?,
-//                      skillIds?, assignedTlStaffId? }] }
+//            lines: [{ jobPositionId?, jobLevelId?, quantity, plannedHours?, skillIds? }] }
 // KHÔNG gửi effortPercent nữa: %effort là kết quả của công thức
 // giờ / (ngày công × 8) nên do BE tự sinh từ plannedHours + khoảng ngày.
+// KHÔNG còn assignedTlStaffId: hệ thống TỰ ĐỊNH TUYẾN yêu cầu tới Team Lead của
+// phòng ban phụ trách Vị trí (jobPosition) — PM không chỉ định TL nữa.
 // Tương thích ngược: nếu không gửi `lines` thì BE dựng 1 dòng từ
 // jobPositionId/jobLevelId/quantity ở cấp cao.
-
-/** GET /api/pm/allocation-requests/team-leads — danh sách TL để PM chỉ định phụ trách. */
-export const pmGetTeamLeads = () =>
-  axiosClient.get('/pm/allocation-requests/team-leads');
 
 /** GET /api/pm/allocation-requests/{id}/candidates — PM xem trước tải ứng viên TL gửi (chỉ để tham khảo). */
 export const pmGetCandidateWorkload = (id) =>
@@ -41,10 +37,10 @@ export const pmGetCandidateWorkload = (id) =>
 /** PUT /api/pm/allocation-requests/{id} — sửa yêu cầu khi RM/TL chưa xử lý xong. */
 export const pmUpdateRequest = (id, payload) =>
   axiosClient.put(`/pm/allocation-requests/${id}`, payload);
-// payload: { taskId?, assignedTlStaffId?, jobPositionId?, jobLevelId?, skillIds?,
+// payload: { taskId?, jobPositionId?, jobLevelId?, skillIds?,
 //            plannedHours, startDate, endDate, requestNote? }
 // Khác pmCreateRequest: KHÔNG có `lines`/`quantity` — mỗi lần sửa đúng 1 yêu cầu
-// (1 người), và không đổi được projectId.
+// (1 người), và không đổi được projectId. TL được định tuyến lại theo vị trí mới.
 
 /** POST /api/pm/allocation-requests/{id}/cancel — huỷ yêu cầu đang mở. */
 export const pmCancelRequest = (id) =>
@@ -70,6 +66,24 @@ export const rmRejectRequest = (id, reason) =>
  */
 export const rmGetCandidateWorkload = (id) =>
   axiosClient.get(`/rm/allocation-requests/${id}/candidates`);
+
+/**
+ * GET /api/rm/allocation-requests/{id}/group — cả NHÓM yêu cầu (các yêu cầu con
+ * cùng một lần PM tạo): giỏ thẻ ứng viên đang chờ + bảng đếm số lượng tuyển
+ * (requested/approved/inReview/rejected/remaining) theo từng Vị trí.
+ * -> { groupId, projectName, requestedByName, createdAt, positions:[...], candidates:[...] }
+ */
+export const rmGetGroup = (id) =>
+  axiosClient.get(`/rm/allocation-requests/${id}/group`);
+
+/**
+ * GET /api/rm/allocation-requests/{id}/matching-team — phòng ban phù hợp Vị trí của
+ * yêu cầu + tải nhân sự trong đó, để RM đánh giá trước khi duyệt/từ chối.
+ * -> { jobPositionName, jobLevelName, teams: [{ teamName, teamLeadName, memberCount,
+ *      availableCount, members: [{ fullName, employeeCode, jobLevelName, usedPercent, available }] }] }
+ */
+export const rmGetMatchingTeam = (id) =>
+  axiosClient.get(`/rm/allocation-requests/${id}/matching-team`);
 
 /**
  * POST /api/rm/allocation-requests/{id}/accept — RM NHẬN ứng viên (REVIEWED →

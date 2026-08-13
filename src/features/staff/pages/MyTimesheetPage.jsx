@@ -10,8 +10,8 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { getMyTasks, acceptTask, confirmTaskDone } from '../../shared/services/timesheetService';
-import { getMyEffortTimeline } from '../services/staffSelfService';
-import EffortTimelineChart from '../../shared/components/EffortTimelineChart.jsx';
+import { getMyAllocationCalendar } from '../services/staffSelfService';
+import AllocationCalendar from '../../shared/components/AllocationCalendar.jsx';
 import { TASK_STATUS } from '../../../utils/enums';
 
 const { Title, Text, Paragraph } = Typography;
@@ -42,7 +42,7 @@ export default function MyTimesheetPage() {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('ALL');
   const [detail, setDetail] = useState(null);
-  const [timeline, setTimeline] = useState(null);
+  const [calendar, setCalendar] = useState(null);
 
   const fetchRows = useCallback(() => {
     setLoading(true);
@@ -50,10 +50,10 @@ export default function MyTimesheetPage() {
       .then((res) => setRows(Array.isArray(res) ? res : (res?.content ?? [])))
       .catch(() => message.error('Không tải được danh sách task.'))
       .finally(() => setLoading(false));
-    // Biểu đồ tải lấy riêng: hỏng biểu đồ thì bảng task vẫn phải dùng được.
-    getMyEffortTimeline()
-      .then(setTimeline)
-      .catch(() => setTimeline(null));
+    // Lịch phân bổ lấy riêng: hỏng lịch thì bảng task vẫn phải dùng được.
+    getMyAllocationCalendar()
+      .then(setCalendar)
+      .catch(() => setCalendar(null));
   }, []);
 
   // Hoãn sang microtask thay vì gọi setState ngay trong thân effect: gọi thẳng sẽ
@@ -254,11 +254,11 @@ export default function MyTimesheetPage() {
 
       <Card
         size="small" style={{ marginBottom: 16 }}
-        title={<span><ThunderboltOutlined style={{ color: '#185FA5', marginRight: 8 }} />Tải của tôi theo thời gian</span>}
+        title={<span><ThunderboltOutlined style={{ color: '#185FA5', marginRight: 8 }} />Lịch phân bổ của tôi (Allocation Effort)</span>}
       >
-        {timeline
-          ? <EffortTimelineChart timeline={timeline} />
-          : <Empty description="Chưa có dữ liệu tải trong khoảng thời gian này" />}
+        {calendar
+          ? <AllocationCalendar data={calendar} />
+          : <Empty description="Chưa có dữ liệu phân bổ trong khoảng thời gian này" />}
       </Card>
 
       <Alert

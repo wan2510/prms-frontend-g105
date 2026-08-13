@@ -11,11 +11,11 @@ import {
   ThunderboltOutlined, UserSwitchOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import EffortTimelineChart from '../components/EffortTimelineChart';
+import AllocationCalendar from '../components/AllocationCalendar';
 import PlannedHoursField from '../components/PlannedHoursField';
 import {
   analyseConflictCase, castVote, closeConflictCase, createEscalationCase,
-  getConflictCase, getConflictTimeline, getStaffAllocationAnalysis,
+  getConflictCase, getConflictAllocationCalendar, getStaffAllocationAnalysis,
   proposeResolution, respondToProposal, substituteAssignment, updateAssignment,
 } from '../../ResourceManager/services/conflictService';
 import { CONFLICT_STATUS, CONFLICT_TYPE, RESOLUTION_TYPE } from '../../../utils/enums';
@@ -70,7 +70,7 @@ export default function ConflictDetailPage() {
   const canVote = ['RESOURCE_MANAGER', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DIRECTOR'].includes(role);
 
   const [detail, setDetail] = useState(null);
-  const [timeline, setTimeline] = useState(null);
+  const [calendar, setCalendar] = useState(null);
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tlLoading, setTlLoading] = useState(false);
@@ -96,11 +96,11 @@ export default function ConflictDetailPage() {
       const params = r && r[0] && r[1]
         ? { from: r[0].format('YYYY-MM-DD'), to: r[1].format('YYYY-MM-DD') }
         : {};
-      setTimeline(await getConflictTimeline(caseId, params));
+      setCalendar(await getConflictAllocationCalendar(caseId, params));
     } catch {
-      // Timeline hỏng không được che mất phần còn lại của hồ sơ.
-      setTimeline(null);
-      message.warning('Không tải được dải tải theo thời gian.');
+      // Lịch hỏng không được che mất phần còn lại của hồ sơ.
+      setCalendar(null);
+      message.warning('Không tải được lịch phân bổ.');
     } finally {
       setTlLoading(false);
     }
@@ -239,8 +239,7 @@ export default function ConflictDetailPage() {
   const st = CONFLICT_STATUS[status] || {};
   const ct = CONFLICT_TYPE[detail.conflictType] || {};
   const overCap = Number(detail.currentAllocationPercent) > 100;
-  const hasConflictSegments =
-    (timeline?.reservationConflicts?.length || 0) + (timeline?.workloadConflicts?.length || 0) > 0;
+  const hasConflictDays = (calendar?.days || []).some((d) => d.conflict);
 
   return (
     <div style={{ maxWidth: 1240, margin: '0 auto' }}>
@@ -282,7 +281,7 @@ export default function ConflictDetailPage() {
       {/* ── Dải lịch: phần chính của màn ── */}
       <Card
         size="small"
-        title={<span>Dải tải theo thời gian</span>}
+        title={<span>Lịch phân bổ theo ngày (Allocation Effort)</span>}
         style={{ marginBottom: 16 }}
         extra={
           <Space>
@@ -298,9 +297,9 @@ export default function ConflictDetailPage() {
         }
       >
         <Spin spinning={tlLoading}>
-          {timeline ? <EffortTimelineChart timeline={timeline} /> : <Empty description="Chưa có dữ liệu dải tải" />}
+          {calendar ? <AllocationCalendar data={calendar} /> : <Empty description="Chưa có dữ liệu phân bổ" />}
         </Spin>
-        {!tlLoading && timeline && !hasConflictSegments && (
+        {!tlLoading && calendar && !hasConflictDays && (
           <Alert
             type="success" showIcon style={{ marginTop: 8 }}
             message="Trong khoảng đang xem không còn đoạn nào vượt trần. Nếu vụ việc vẫn mở, hãy kiểm tra khoảng thời gian khác trước khi đóng."

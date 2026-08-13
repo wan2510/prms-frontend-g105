@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Row, Col, Card, Table, Tag, Badge, Button, Progress, Spin, message } from 'antd';
+import { Row, Col, Card, Table, Tag, Badge, Button, Spin, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import {
   TeamOutlined, WarningOutlined, FileTextOutlined,
@@ -177,15 +177,6 @@ function ResourceManagerDashboard() {
                 </Button>
               }
             >
-              <div style={{ marginBottom: 12 }}>
-                <span style={{ marginRight: 16, fontSize: 12, color: '#888' }}>Utilization tổng thể:</span>
-                <Progress
-                  percent={stats.totalUtilization}
-                  size="small"
-                  status={stats.totalUtilization > 85 ? 'exception' : 'normal'}
-                  style={{ width: 200, display: 'inline-block' }}
-                />
-              </div>
               <Table
                 dataSource={resourcePool}
                 columns={resourceColumns}

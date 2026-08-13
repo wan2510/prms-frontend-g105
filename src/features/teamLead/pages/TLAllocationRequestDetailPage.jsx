@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Card, Form, Input, Select, Space, Alert, Button, Row, Col, Tag, Badge,
-  Descriptions, Typography, Spin, Modal, message, Result,
+  Descriptions, Typography, Spin, Modal, message, Result, Checkbox,
 } from 'antd';
 import {
   ArrowLeftOutlined, CheckCircleOutlined, WarningOutlined, SwapOutlined,
@@ -36,8 +36,8 @@ const fmtRange = (a, b) => `${fmtDate(a)} → ${fmtDate(b)}`;
  * URL: /tl/allocation-requests/:id
  *
  * Ba chế độ theo trạng thái yêu cầu:
- *   - Chọn ứng viên  (SUBMITTED/PENDING) — gửi người cho PM, hoặc báo xung đột
- *   - Đổi ứng viên   (REVIEWED)          — PM chưa duyệt thì vẫn đổi được người
+ *   - Chọn ứng viên  (SUBMITTED)         — gửi người cho RM, hoặc báo xung đột
+ *   - Đổi ứng viên   (REVIEWED)          — RM chưa quyết định thì vẫn đổi được người
  *   - Chỉ xem        (còn lại)           — hiển thị kết quả đã xử lý
  */
 export default function TLAllocationRequestDetailPage() {
@@ -52,6 +52,9 @@ export default function TLAllocationRequestDetailPage() {
 
   const [cands, setCands] = useState([]);
   const [candsLoad, setCandsLoad] = useState(false);
+  // Xác nhận có ý thức khi ứng viên đang chọn vượt trần công suất: nút Gửi bị xám
+  // cho tới khi TL tick "Chấp nhận xung đột". Thay cho Modal.confirm cũ.
+  const [acceptConflict, setAcceptConflict] = useState(false);
 
   // Backend chưa có GET một yêu cầu theo id cho TL — lấy từ danh sách rồi lọc ra,
   // đúng cách mà trang tạo/sửa yêu cầu của PM đang làm. Tránh thêm endpoint mới
@@ -108,33 +111,13 @@ export default function TLAllocationRequestDetailPage() {
   const changeMode = target && canTlChangeCandidate(target.status);
   const readOnly = target && !canSend && !changeMode;
 
-  /**
-   * Ứng viên vượt 100% vẫn gửi được, nhưng phải xác nhận có ý thức: gửi xong sẽ
-   * sinh xung đột phân bổ cho RM/Director xử lý.
-   */
-  const confirmIfOverCapacity = (candidateId, onOk) => {
-    const c = cands.find((x) => x.staffId === candidateId);
-    if (!c || c.available || c.hardBlocked) {
-      onOk();
-      return;
-    }
-    Modal.confirm({
-      title: 'Nhân sự này đã vượt công suất',
-      okText: 'Vẫn gửi và chấp nhận xung đột',
-      cancelText: 'Chọn người khác',
-      okButtonProps: { danger: true },
-      content: (
-        <div>
-          <Paragraph style={{ marginBottom: 8 }}>{c.blockReason}</Paragraph>
-          <Text type="secondary">
-            Gửi tiếp vẫn được, nhưng khi PM duyệt hệ thống sẽ tạo một xung đột
-            over-allocation để RM/Director xử lý.
-          </Text>
-        </div>
-      ),
-      onOk,
-    });
-  };
+  // Vượt trần công suất (mềm): vẫn gửi được nhưng phải tick "Chấp nhận xung đột".
+  // hardBlocked (trùng phân bổ cùng dự án) thì khoá cứng, không cho gửi.
+  const pickedOver = !!(picked && !picked.available && !picked.hardBlocked);
+  const pickedHardBlocked = !!(picked && picked.hardBlocked);
+  // Nút Gửi/Đổi bị xám khi: chưa chọn ai, người bị khoá cứng, hoặc vượt trần mà
+  // chưa tick chấp nhận xung đột.
+  const sendDisabled = acting || !picked || pickedHardBlocked || (pickedOver && !acceptConflict);
 
   const doConfirm = async () => {
     let vals;
@@ -143,7 +126,7 @@ export default function TLAllocationRequestDetailPage() {
     } catch {
       return; // thiếu ứng viên
     }
-    confirmIfOverCapacity(vals.candidateStaffId, () => sendCandidate(vals.candidateStaffId));
+    sendCandidate(vals.candidateStaffId);
   };
 
   const sendCandidate = async (candidateStaffId) => {
@@ -153,7 +136,7 @@ export default function TLAllocationRequestDetailPage() {
         candidateStaffId,
         note: form.getFieldValue('note') ?? null,
       });
-      message.success('Đã gửi ứng viên cho PM duyệt.');
+      message.success('Đã gửi ứng viên cho RM.');
       navigate(LIST_PATH);
     } catch (err) {
       // Lỗi nghiệp vụ (trùng phân bổ trong dự án, vượt trần công suất) hiện đầy đủ.
@@ -170,7 +153,7 @@ export default function TLAllocationRequestDetailPage() {
     } catch {
       return;
     }
-    confirmIfOverCapacity(vals.candidateStaffId, () => swapCandidate(vals.candidateStaffId));
+    swapCandidate(vals.candidateStaffId);
   };
 
   const swapCandidate = async (candidateStaffId) => {
@@ -180,7 +163,7 @@ export default function TLAllocationRequestDetailPage() {
         candidateStaffId,
         note: form.getFieldValue('note') ?? null,
       });
-      message.success('Đã đổi ứng viên, yêu cầu vẫn đang chờ PM duyệt.');
+      message.success('Đã đổi ứng viên — yêu cầu vẫn đang chờ RM quyết định.');
       navigate(LIST_PATH);
     } catch (err) {
       Modal.error({ title: 'Không đổi được ứng viên', content: errMsg(err, 'Đổi ứng viên thất bại.') });
@@ -290,14 +273,14 @@ export default function TLAllocationRequestDetailPage() {
             {/* Cột phải: việc TL phải làm. Đặt cạnh cột trái để so tải ứng viên với
                 khoảng thời gian yêu cầu mà không phải cuộn qua lại. */}
             <Col xs={24} lg={14}>
-              {(target.reviewNote || '').startsWith('PM từ chối') && (
+              {(target.reviewNote || '').startsWith('RM từ chối') && (
                 <Alert type="warning" showIcon style={{ marginBottom: 12 }}
-                  message="PM đã từ chối ứng viên trước đó" description={target.reviewNote} />
+                  message="RM đã từ chối ứng viên trước đó" description={target.reviewNote} />
               )}
               {changeMode && (
                 <Alert type="info" showIcon style={{ marginBottom: 12 }}
-                  message={`Đang chờ PM duyệt ${target.requestedStaffName || 'ứng viên đã gửi'}`}
-                  description="Bạn vẫn đổi được sang người khác cho tới khi PM bấm duyệt hoặc từ chối." />
+                  message={`Đang chờ RM quyết định ${target.requestedStaffName || 'ứng viên đã gửi'}`}
+                  description="Bạn vẫn đổi được sang người khác cho tới khi RM nhận hoặc từ chối. Đổi người sẽ gửi lại cho RM xét." />
               )}
 
               {readOnly ? (
@@ -328,6 +311,7 @@ export default function TLAllocationRequestDetailPage() {
                     >
                       <Select showSearch loading={candsLoad}
                         placeholder="Chọn nhân viên (STAFF) trong team" optionFilterProp="label"
+                        onChange={() => setAcceptConflict(false)}
                         options={cands.map((c) => ({
                           value: c.staffId,
                           // Chỉ khoá khi CHẶN CỨNG (trùng phân bổ trong cùng dự án).
@@ -364,7 +348,7 @@ export default function TLAllocationRequestDetailPage() {
 
                   {canSend && (
                     <Alert type="info" showIcon
-                      message="Gửi nhân sự → yêu cầu chuyển sang “Chờ PM duyệt”, CHƯA tạo phân bổ. PM duyệt mới thành “Đã phân bổ”. Báo xung đột → yêu cầu chuyển sang “Xung đột” để RM/Director xử lý." />
+                      message="Gửi nhân sự → yêu cầu chuyển sang “Chờ RM quyết định”, CHƯA tạo phân bổ. RM nhận mới thành “Đã phân bổ”. Báo xung đột → yêu cầu chuyển sang “Xung đột” để RM/Director xử lý." />
                   )}
                 </Form>
               )}
@@ -381,24 +365,44 @@ export default function TLAllocationRequestDetailPage() {
             position: 'fixed', bottom: 0, left: 0, right: 0,
             background: '#fff', borderTop: '1px solid #f0f0f0',
             padding: '12px 24px', display: 'flex',
-            justifyContent: 'flex-end', alignItems: 'center', gap: 12, zIndex: 10,
+            justifyContent: 'space-between', alignItems: 'center', gap: 12, zIndex: 10,
           }}
         >
-          {canSend && (
-            <Button danger icon={<WarningOutlined />} loading={acting} onClick={doRaiseConflict}>
-              Báo xung đột
-            </Button>
-          )}
-          <Button onClick={() => navigate(LIST_PATH)} disabled={acting}>Hủy</Button>
-          {canSend ? (
-            <Button type="primary" icon={<CheckCircleOutlined />} loading={acting} onClick={doConfirm}>
-              Gửi nhân sự cho PM
-            </Button>
-          ) : (
-            <Button type="primary" icon={<SwapOutlined />} loading={acting} onClick={doChangeCandidate}>
-              Đổi ứng viên
-            </Button>
-          )}
+          {/* Trái: cảnh báo/khoá theo tình trạng công suất của ứng viên đang chọn. */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+            {pickedHardBlocked && (
+              <Text type="danger" style={{ fontSize: 12 }}>
+                Không gửi được: {picked.blockReason}
+              </Text>
+            )}
+            {pickedOver && (
+              <Checkbox checked={acceptConflict} onChange={(e) => setAcceptConflict(e.target.checked)}>
+                <Text type="danger" style={{ fontSize: 13 }}>
+                  Chấp nhận xung đột — {picked.fullName} sẽ vượt trần công suất
+                </Text>
+              </Checkbox>
+            )}
+          </div>
+          {/* Phải: các nút hành động. */}
+          <Space>
+            {canSend && (
+              <Button danger icon={<WarningOutlined />} loading={acting} onClick={doRaiseConflict}>
+                Báo xung đột
+              </Button>
+            )}
+            <Button onClick={() => navigate(LIST_PATH)} disabled={acting}>Hủy</Button>
+            {canSend ? (
+              <Button type="primary" icon={<CheckCircleOutlined />} loading={acting}
+                disabled={sendDisabled} onClick={doConfirm}>
+                Gửi nhân sự cho RM
+              </Button>
+            ) : (
+              <Button type="primary" icon={<SwapOutlined />} loading={acting}
+                disabled={sendDisabled} onClick={doChangeCandidate}>
+                Đổi ứng viên
+              </Button>
+            )}
+          </Space>
         </div>
       )}
     </div>
