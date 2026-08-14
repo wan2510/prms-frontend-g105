@@ -126,7 +126,6 @@ function AppRoutes() {
         <Route path="/director/projects"    element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorProjectsPage /></RoleRoute>} />
         <Route path="/director/tasks"       element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorTasksPage /></RoleRoute>} />
         <Route path="/director/planning"    element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorPlanningPage /></RoleRoute>} />
-        <Route path="/director/timesheet"   element={<RoleRoute allowedRoles={['DIRECTOR']}><TimesheetWorkloadPage /></RoleRoute>} />
 
         {/* HR */}
         <Route path="/hr/dashboard"  element={<RoleRoute allowedRoles={['HR']}><HRDashboard /></RoleRoute>} />
@@ -140,7 +139,6 @@ function AppRoutes() {
         <Route path="/hr/hiring-requirements" element={<RoleRoute allowedRoles={['HR']}><HRHiringRequirementsPage /></RoleRoute>} />
         <Route path="/hr/reports" element={<RoleRoute allowedRoles={['HR']}><HRReportsPage /></RoleRoute>} />
         <Route path="/hr/report-list" element={<RoleRoute allowedRoles={['HR']}><HRReportListPage /></RoleRoute>} />
-        <Route path="/hr/timesheet" element={<RoleRoute allowedRoles={['HR']}><TimesheetWorkloadPage /></RoleRoute>} />
 
         {/* RESOURCE MANAGER */}
         <Route path="/rm/dashboard"          element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceManagerDashboard /></RoleRoute>} />
@@ -165,7 +163,6 @@ function AppRoutes() {
         <Route path="/rm/resource-requests/new" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequestFormPage /></RoleRoute>} />
         {/* Phase 5 — trang chi tiết một yêu cầu nguồn lực (thay Modal "Xem"); bấm dòng ở danh sách để mở. */}
         <Route path="/rm/resource-requests/:id" element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><ResourceRequestDetailPage /></RoleRoute>} />
-        <Route path="/rm/timesheet"          element={<RoleRoute allowedRoles={['RESOURCE_MANAGER']}><TimesheetWorkloadPage /></RoleRoute>} />
 
         {/* PROJECT MANAGER */}
         <Route path="/pm/dashboard"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ProjectManagerDashboard /></RoleRoute>} />
@@ -215,6 +212,9 @@ function AppRoutes() {
         <Route path="/staff/my-tasks" element={<RoleRoute allowedRoles={['STAFF']}><MyAssignmentsPage /></RoleRoute>} />
         <Route path="/staff/skill-requests" element={<RoleRoute allowedRoles={['STAFF']}><MySkillRequestsPage /></RoleRoute>} />
         <Route path="/staff/timesheet" element={<RoleRoute allowedRoles={['STAFF']}><MyTimesheetPage /></RoleRoute>} />
+        {/* BF-07: Staff xem "Tải việc / Daily Effort" (task được giao + workload) —
+            màn đã gỡ khỏi RM/HR/Director vì các role đó không nhận task. */}
+        <Route path="/staff/workload" element={<RoleRoute allowedRoles={['STAFF']}><TimesheetWorkloadPage /></RoleRoute>} />
         <Route path="/staff/leave-requests" element={<RoleRoute allowedRoles={['STAFF']}><MyLeaveRequestsPage /></RoleRoute>} />
 
         {/* PROFILE — dùng chung cho MỌI role đã đăng nhập */}

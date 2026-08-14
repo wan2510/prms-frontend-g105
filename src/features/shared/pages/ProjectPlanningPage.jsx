@@ -180,14 +180,14 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
   };
 
   const milestoneColumns = [
-    { title: 'Cột mốc', dataIndex: 'name', key: 'name', render: (v) => <Text strong>{v}</Text> },
+    { title: 'Cột mốc', dataIndex: 'name', key: 'name', width: 200, ellipsis: true, render: (v) => <Text strong>{v}</Text> },
     {
-      title: 'Thời gian', key: 'period', width: 200,
+      title: 'Thời gian', key: 'period', width: 210,
       render: (_, r) => (r.startDate && r.endDate
         ? `${dayjs(r.startDate, API_DATE).format('DD/MM/YYYY')} → ${dayjs(r.endDate, API_DATE).format('DD/MM/YYYY')}`
         : '—'),
     },
-    { title: 'Mô tả', dataIndex: 'description', key: 'description', render: (v) => v || '—' },
+    { title: 'Mô tả', dataIndex: 'description', key: 'description', ellipsis: true, render: (v) => v || '—' },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 120,
       render: (s) => {
@@ -245,6 +245,24 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
     }]),
   ];
 
+  // Dự án đang chọn — dùng để giới hạn ngày milestone không vượt lịch dự án.
+  const selectedProject = projects.find((p) => (p.projectId ?? p.id) === projectId) || null;
+  const projStart = selectedProject?.startDate ? dayjs(selectedProject.startDate, API_DATE) : null;
+  const projEnd = selectedProject?.endDate ? dayjs(selectedProject.endDate, API_DATE) : null;
+
+  // UC-21: không cho chọn ngày quá khứ, và milestone phải nằm trong lịch dự án —
+  // chặn ngay trên lịch chọn ngày (BE cũng kiểm tra lại khi lưu).
+  const msDisabledDate = (current) => {
+    if (!current) return false;
+    if (current.isBefore(dayjs().startOf('day'), 'day')) return true;
+    if (projStart && current.isBefore(projStart, 'day')) return true;
+    if (projEnd && current.isAfter(projEnd, 'day')) return true;
+    return false;
+  };
+  const projRangeHint = (projStart || projEnd)
+    ? `Milestone phải nằm trong lịch dự án: ${projStart ? projStart.format('DD/MM/YYYY') : '—'} → ${projEnd ? projEnd.format('DD/MM/YYYY') : '—'}, và không được ở quá khứ.`
+    : 'Không được chọn ngày trong quá khứ.';
+
   return (
     <div>
       <DashboardHeader role={role} description={description} />
@@ -268,9 +286,12 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
         />
       )}
 
+      {/* Milestone và Scope xếp DỌC, mỗi bảng chiếm trọn chiều ngang để các cột
+          (Cột mốc · Thời gian · Mô tả · Trạng thái · thao tác) nằm gọn trên một
+          hàng, không bị bó hẹp gây xuống dòng như layout 2 cột cũ. */}
       <Row gutter={[16, 16]}>
         {/* Milestones (UC-21) */}
-        <Col xs={24} xl={13}>
+        <Col xs={24}>
           <Card
             size="small"
             title={<Space><FlagOutlined />Cột mốc</Space>}
@@ -283,13 +304,14 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
             <Table
               rowKey="milestoneId" columns={milestoneColumns} dataSource={milestones}
               size="small" loading={loading} pagination={{ pageSize: 8 }}
+              scroll={{ x: 900 }}
               locale={{ emptyText: 'Chưa có milestone nào' }}
             />
           </Card>
         </Col>
 
         {/* Scope (UC-22) */}
-        <Col xs={24} xl={11}>
+        <Col xs={24}>
           <Card
             size="small"
             title={<Space><ProfileOutlined />Phạm vi</Space>}
@@ -302,6 +324,7 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
             <Table
               rowKey="scopeId" columns={scopeColumns} dataSource={scopeItems}
               size="small" loading={loading} pagination={{ pageSize: 8 }}
+              scroll={{ x: 720 }}
               locale={{ emptyText: 'Chưa có scope item nào' }}
             />
           </Card>
@@ -323,8 +346,12 @@ export default function ProjectPlanningPage({ role, description, readOnly = fals
           <Form.Item name="name" label="Tên milestone" rules={[{ required: true, whitespace: true, message: 'Nhập tên milestone' }, { max: 150 }]}>
             <Input placeholder="VD: UAT Sign-off" />
           </Form.Item>
-          <Form.Item name="dateRange" label="Thời gian (Từ - Đến)" rules={[{ required: true, message: 'Chọn khoảng thời gian bắt đầu - kết thúc' }]}>
-            <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+          <Form.Item
+            name="dateRange" label="Thời gian (Từ - Đến)"
+            extra={projRangeHint}
+            rules={[{ required: true, message: 'Chọn khoảng thời gian bắt đầu - kết thúc' }]}
+          >
+            <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} disabledDate={msDisabledDate} />
           </Form.Item>
           <Form.Item name="description" label="Mô tả" rules={[{ max: 500 }]}>
             <TextArea rows={3} placeholder="Mô tả milestone (tuỳ chọn)" />

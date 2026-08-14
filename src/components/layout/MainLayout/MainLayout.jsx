@@ -34,7 +34,6 @@ const MENU_BY_ROLE = {
         { key: '/director/escalations',   icon: <AuditOutlined />,      label: 'Vụ việc trình lên' },
         { key: '/director/hr-requests',   icon: <SolutionOutlined />,   label: 'Yêu cầu tuyển dụng' },
         { key: '/director/reports',       icon: <FileTextOutlined />,   label: 'Duyệt báo cáo' },
-        { key: '/director/timesheet',     icon: <ClockCircleOutlined />, label: 'Tải việc / Daily Effort' },
     ],
 
     HR: [
@@ -44,7 +43,6 @@ const MENU_BY_ROLE = {
         { key: '/hr/hiring-requirements', icon: <SolutionOutlined />,   label: 'Yêu cầu tuyển dụng' },
         { key: '/hr/report-list',         icon: <FileTextOutlined />,   label: 'Danh sách báo cáo' },
         { key: '/hr/reports',             icon: <FileTextOutlined />,   label: 'Báo cáo nhân sự' },
-        { key: '/hr/timesheet',           icon: <ClockCircleOutlined />, label: 'Tải việc / Daily Effort' },
     ],
 
     // RM (SCR-13/17/34/35/36/43/45/03/05/39-42): đã bỏ 2 mục THỪA khỏi sidebar —
@@ -59,7 +57,6 @@ const MENU_BY_ROLE = {
         { key: '/rm/hiring-requests',      icon: <SolutionOutlined />,  label: 'Yêu cầu tuyển dụng' },
         { key: '/rm/leave-requests',       icon: <CalendarOutlined />,  label: 'Đơn nghỉ phép' },
         { key: '/rm/reports',              icon: <FileTextOutlined />,  label: 'Báo cáo' },
-        { key: '/rm/timesheet',            icon: <ClockCircleOutlined />, label: 'Tải việc / Daily Effort' },
     ],
 
     PROJECT_MANAGER: [
@@ -94,6 +91,9 @@ const MENU_BY_ROLE = {
         { key: '/staff/my-tasks',  icon: <ScheduleOutlined />,  label: 'Phân bổ vào dự án' },
         { key: '/staff/skill-requests', icon: <BookOutlined />, label: 'Yêu cầu kỹ năng' },
         { key: '/staff/timesheet', icon: <ClockCircleOutlined />, label: 'Công việc của tôi' },
+        // BF-07: màn "Tải việc / Daily Effort" (task được giao cho chính mình +
+        // tổng workload) — thuộc về Staff, đã gỡ khỏi các role quản lý không nhận task.
+        { key: '/staff/workload', icon: <ClockCircleOutlined />, label: 'Tải việc / Daily Effort' },
         { key: '/staff/leave-requests', icon: <CalendarOutlined />, label: 'Đơn nghỉ phép' },
     ],
 };

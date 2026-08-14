@@ -38,6 +38,7 @@ export default function PMTaskApprovalPage() {
       .finally(() => setLoading(false));
   }, [activeTab]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchRows(); }, [fetchRows]);
 
   const doApprove = async (record) => {

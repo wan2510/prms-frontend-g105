@@ -43,7 +43,8 @@ function ImportExcelModal({ open, onClose, onImported }) {
   const handleDownloadTemplate = async () => {
     try {
       const blob = await downloadImportTemplate();
-      saveBlob(blob, 'staff-import-template.csv');
+      // File mẫu do Backend sinh là .xlsx thật (có dropdown) — lưu đúng đuôi .xlsx.
+      saveBlob(blob, 'PRMS_Mau_Import_Nhan_Vien.xlsx');
     } catch {
       message.error('Không tải được file mẫu từ hệ thống.');
     }
@@ -82,7 +83,7 @@ function ImportExcelModal({ open, onClose, onImported }) {
 
   const errorColumns = [
     { title: 'Dòng', dataIndex: 'row', width: 70 },
-    { title: 'Mã NV', dataIndex: 'employeeCode', width: 110, render: (v) => v || '—' },
+    { title: 'Email', dataIndex: 'employeeCode', width: 180, ellipsis: true, render: (v) => v || '—' },
     {
       title: 'Lỗi (Backend trả về)', dataIndex: 'error',
       render: (v) => <span style={{ color: '#ff4d4f', fontSize: 12 }}>{v}</span>,
@@ -160,7 +161,24 @@ function ImportExcelModal({ open, onClose, onImported }) {
             type="info"
             showIcon
             message="Quy trình import"
-            description="Tải file mẫu → điền thông tin nhân viên → upload lại. Hệ thống (Backend) sẽ kiểm tra toàn bộ dữ liệu và hiển thị kết quả trước khi bạn xác nhận."
+            description={
+              <div style={{ fontSize: 13 }}>
+                Tải file mẫu → điền thông tin nhân viên → upload lại. Hệ thống sẽ kiểm tra toàn bộ dữ liệu và hiển thị kết quả trước khi bạn xác nhận.
+                <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+                  <li>Không cần nhập Mã nhân viên hay Tài khoản — hệ thống tự sinh.</li>
+                  <li>Các cột Vị trí, Cấp bậc, Team, Kỹ năng, Loại hợp đồng, Vai trò chọn từ dropdown có sẵn trong file.</li>
+                  <li>Kỹ năng: nhiều kỹ năng trong 1 ô, cách nhau bằng dấu <b>;</b> (ví dụ Java;SQL).</li>
+                  <li>Ngày bắt đầu định dạng <b>dd/mm/yyyy</b>. Nhớ xoá dòng ví dụ mẫu trước khi import.</li>
+                  <li>Mật khẩu mặc định của tài khoản mới là <b>123456</b>.</li>
+                </ul>
+              </div>
+            }
+          />
+          <Alert
+            type="warning"
+            showIcon
+            message="Đặt tên file khi tải lên"
+            description="Tên file KHÔNG quan trọng — bạn có thể giữ nguyên tên lúc tải về (kể cả chữ 'template'). Hệ thống chỉ cần đuôi .xlsx (hoặc .csv) và đọc theo nội dung file, không đọc theo tên."
           />
           <Button icon={<DownloadOutlined />} onClick={handleDownloadTemplate} block>
             Tải mẫu import (từ hệ thống)
@@ -200,7 +218,7 @@ function ImportExcelModal({ open, onClose, onImported }) {
             type={result.failedCount === 0 ? 'success' : 'warning'}
             showIcon
             message={`Import hoàn tất: ${result.createdCount} tạo mới, ${result.updatedCount} cập nhật${result.failedCount ? `, ${result.failedCount} dòng bị bỏ qua` : ''}.`}
-            description="Tài khoản mới được tạo với mật khẩu tạm sinh ngẫu nhiên — dùng chức năng “Xuất tài khoản nhân viên mới” để bàn giao danh sách."
+            description="Tài khoản mới được tạo với mật khẩu mặc định 123456 (nhắc nhân viên đổi lại sau lần đăng nhập đầu) — dùng chức năng “Xuất tài khoản nhân viên mới” để bàn giao danh sách."
           />
           {renderStats(result, false)}
         </>

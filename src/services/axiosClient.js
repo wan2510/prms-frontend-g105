@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { Modal } from 'antd';
 
 const axiosClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api',
@@ -25,15 +26,38 @@ axiosClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// Chặn hiện nhiều hộp thoại "hết phiên" khi nhiều request cùng nhận 401 một lúc.
+let sessionExpiredShown = false;
+
 // Xử lý response lỗi chung
 axiosClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
     const status = error.response?.status;
     if (status === 401) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      window.location.href = '/login';
+      // Chỉ coi là "HẾT PHIÊN" khi người dùng ĐANG đăng nhập (có token) — token
+      // hết hạn sau 30 phút. 401 khi CHƯA có token (vd sai mật khẩu lúc đăng nhập)
+      // để màn Login tự báo lỗi, không hiện hộp thoại hết phiên.
+      const wasLoggedIn = !!localStorage.getItem('token');
+      if (wasLoggedIn && !sessionExpiredShown) {
+        sessionExpiredShown = true;
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        // Hộp thoại nhỏ: bấm bất cứ thao tác nào sau khi hết phiên đều hiện cảnh
+        // báo này (mọi thao tác đều gọi API → nhận 401 → vào đây).
+        Modal.warning({
+          title: 'Phiên đăng nhập đã hết hạn',
+          content: 'Phiên làm việc của bạn đã hết hạn sau 30 phút. Vui lòng đăng nhập lại để tiếp tục.',
+          okText: 'Đăng nhập lại',
+          centered: true,
+          maskClosable: false,
+          keyboard: false,
+          onOk: () => {
+            sessionExpiredShown = false;
+            window.location.href = '/login';
+          },
+        });
+      }
     }
     return Promise.reject(error);
   }

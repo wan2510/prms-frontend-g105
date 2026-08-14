@@ -1,13 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Card, Select, Button, Table, Tag, Badge, Space, Modal, Form,
+  Card, Select, Button, Table, Tag, Space, Modal, Form,
   Alert, message, Popconfirm, Typography, Tooltip
 } from 'antd';
 import {
   PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined,
   CloudSyncOutlined, CloudDownloadOutlined, ProjectOutlined, UserAddOutlined,
-  SolutionOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
@@ -81,10 +80,12 @@ export default function PMTasksPage() {
       .finally(() => setLoading(false));
   }, [projectId, milestoneFilter]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchTasks(); }, [fetchTasks]);
 
   // Tải milestone của dự án đang chọn (cho bộ lọc)
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (projectId == null) { setMilestones([]); setMilestoneFilter(null); return; }
     setMilestoneFilter(null);
     listMilestones(projectId)
@@ -97,7 +98,7 @@ export default function PMTasksPage() {
   const openCreate = () => navigate(`/pm/tasks/new?projectId=${projectId}`);
   const openEdit = (record) => navigate(`/pm/tasks/${record.taskId}/edit`);
 
-  // ── Gán / đổi người được giao (SCR-30) ────────────────────────────
+  // ── Gán / đổi người được giao ────────────────────────────
   const openAssign = async (record) => {
     setAssignTarget(record);
     assignForm.setFieldsValue({ assignedStaffId: record.assignedStaffId ?? undefined });
@@ -217,10 +218,9 @@ export default function PMTasksPage() {
       title: 'Hành động', key: 'action', width: 150, fixed: 'right',
       render: (_, r) => (
         <Space size="small">
-          <Tooltip title="Yêu cầu nguồn lực cho task này">
-            <Button type="text" size="small" icon={<SolutionOutlined />}
-              onClick={() => navigate(`/pm/allocation-requests/new?projectId=${r.projectId ?? projectId}&taskId=${r.taskId}`)} />
-          </Tooltip>
+          {/* Đã bỏ "Yêu cầu nguồn lực cho task": yêu cầu nguồn lực nay là xin người
+              VÀO DỰ ÁN (theo cột mốc/phạm vi). Việc gán nhân sự cho từng task nằm ở
+              chức năng gán nhân sự của màn Quản lý công việc này. */}
           <Tooltip title="Sửa"><Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} /></Tooltip>
           <Tooltip title={azureConfigured ? 'Đồng bộ Azure' : 'Azure chưa cấu hình'}>
             <Button type="text" size="small" icon={<CloudSyncOutlined />} disabled={!azureConfigured} onClick={() => doSync(r)} />

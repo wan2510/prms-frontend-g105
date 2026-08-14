@@ -41,6 +41,7 @@ export default function PMProjectsPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchProjects();
     getProjectTypes()
       .then((list) => setProjectTypes(Array.isArray(list) ? list : []))

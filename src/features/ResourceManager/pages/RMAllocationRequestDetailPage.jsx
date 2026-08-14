@@ -233,8 +233,8 @@ export default function RMAllocationRequestDetailPage() {
                   {matchTeam.jobPositionName && <Tag color="blue">{matchTeam.jobPositionName}</Tag>}</Space>}>
                 {(!matchTeam.teams || matchTeam.teams.length === 0) ? (
                   <Alert type="warning" showIcon
-                    message="Chưa có phòng ban nào phụ trách Vị trí này"
-                    description="Cần gán Vị trí cho phòng ban (department.job_position_id) thì yêu cầu mới định tuyến tới đúng Team Lead." />
+                    message="Chưa có phòng ban nào phụ trách vị trí công việc này"
+                    description="Yêu cầu chỉ tự định tuyến tới đúng Team Lead khi vị trí công việc đã được gán cho một phòng ban. Vui lòng liên hệ Admin/HR để gán phòng ban phụ trách cho vị trí này." />
                 ) : (
                   <Row gutter={[12, 12]}>
                     {matchTeam.teams.map((t) => (

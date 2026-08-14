@@ -1,9 +1,38 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Card, Table, Tag, Button, Modal, Form, Input, Select, DatePicker, message, Descriptions, Radio,
+  Card, Table, Tag, Button, Modal, Form, Input, Select, message, Descriptions, Radio,
 } from 'antd';
 import dayjs from 'dayjs';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
+
+// Mốc đánh giá kỹ năng CỐ ĐỊNH trong năm: 2 tuần trước khi hết mỗi quý
+// (cuối Q1 31/03, Q2 30/06, Q3 30/09, Q4 31/12 → trừ 14 ngày). TL không còn
+// nhập ngày/giờ tự do mà chọn một mốc cố định sắp tới. Chỉ lấy các mốc trong
+// tương lai của năm nay và năm sau.
+function buildEvaluationMilestones() {
+  const now = dayjs();
+  const quarters = [
+    { m: 3, d: 31, q: 1 },
+    { m: 6, d: 30, q: 2 },
+    { m: 9, d: 30, q: 3 },
+    { m: 12, d: 31, q: 4 },
+  ];
+  const out = [];
+  [now.year(), now.year() + 1].forEach((y) => {
+    quarters.forEach(({ m, d, q }) => {
+      const end = dayjs(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+      const evalDate = end.subtract(14, 'day');
+      if (evalDate.isAfter(now, 'day')) {
+        out.push({
+          // Gửi lên BE lúc 09:00 để tránh lệch ngày do múi giờ.
+          value: evalDate.hour(9).minute(0).second(0).millisecond(0).toISOString(),
+          label: `${evalDate.format('DD/MM/YYYY')} — 2 tuần trước cuối Quý ${q}/${y}`,
+        });
+      }
+    });
+  });
+  return out.sort((a, b) => new Date(a.value) - new Date(b.value)).slice(0, 8);
+}
 import { getJobLevels } from '../../humanResource/services/hrStaffService';
 import {
   listSkillRequests, listEvaluationSchedules, createEvaluationSchedule,
@@ -25,6 +54,8 @@ function SkillRequestReviewPage() {
   const [evalTarget, setEvalTarget] = useState(null);         // EvaluationScheduleDto
   const [scheduleForm] = Form.useForm();
   const [evalForm] = Form.useForm();
+  // Danh sách mốc đánh giá cố định sắp tới (tính 1 lần khi mở trang).
+  const evalMilestones = useMemo(buildEvaluationMilestones, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -54,7 +85,8 @@ function SkillRequestReviewPage() {
         await createEvaluationSchedule({
           staffId: scheduleTarget.staffId,
           skillRequestId: scheduleTarget.id,
-          proposedTime: values.proposedTime.toISOString(),
+          // Giá trị đã là chuỗi ISO của mốc cố định được chọn từ dropdown.
+          proposedTime: values.proposedTime,
           scope: values.scope,
         });
         message.success('Đã gửi lịch đánh giá cho nhân viên.');
@@ -156,8 +188,16 @@ function SkillRequestReviewPage() {
               <Descriptions.Item label="Kỹ năng">{scheduleTarget.skillName}</Descriptions.Item>
             </Descriptions>
             <Form form={scheduleForm} layout="vertical">
-              <Form.Item name="proposedTime" label="Thời gian đánh giá" rules={[{ required: true, message: 'Chọn thời gian' }]}>
-                <DatePicker showTime format="DD/MM/YYYY HH:mm" style={{ width: '100%' }} />
+              <Form.Item
+                name="proposedTime" label="Mốc đánh giá"
+                rules={[{ required: true, message: 'Chọn mốc đánh giá' }]}
+                extra="Đánh giá kỹ năng diễn ra theo các mốc cố định: 2 tuần trước khi kết thúc mỗi quý."
+              >
+                <Select
+                  placeholder="Chọn mốc đánh giá cố định"
+                  options={evalMilestones}
+                  notFoundContent="Không còn mốc đánh giá nào trong năm nay/năm sau"
+                />
               </Form.Item>
               <Form.Item
                 name="scope" label="Phạm vi / hình thức đánh giá"

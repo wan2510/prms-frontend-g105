@@ -123,13 +123,13 @@ export default function StaffFormPage() {
                 <p>Mã nhân viên: <b style={{ fontFamily: 'monospace' }}>{created?.employeeCode || '(hệ thống sinh)'}</b></p>
                 <p>Tài khoản: <b style={{ fontFamily: 'monospace' }}>{created?.username || '(hệ thống sinh)'}</b></p>
                 <p>
-                  Mật khẩu tạm thời:{' '}
+                  Mật khẩu mặc định:{' '}
                   <b style={{ fontFamily: 'monospace', fontSize: 16 }}>
-                    {created?.temporaryPassword || '(không nhận được — dùng chức năng reset mật khẩu)'}
+                    {created?.temporaryPassword || '123456'}
                   </b>
                 </p>
                 <p style={{ color: '#888', fontSize: 12 }}>
-                  Mật khẩu chỉ hiển thị một lần — hãy bàn giao cho nhân viên qua kênh nội bộ ngay.
+                  Tài khoản mới dùng mật khẩu mặc định <b>123456</b> — hãy nhắc nhân viên đổi lại sau lần đăng nhập đầu.
                 </p>
               </div>
             ),
@@ -340,12 +340,11 @@ export default function StaffFormPage() {
             showIcon
             icon={<InfoCircleOutlined />}
             style={{ marginTop: 8 }}
-            message="Mật khẩu tạm thời chỉ hiển thị một lần"
+            message="Mật khẩu mặc định của tài khoản mới"
             description={
               <Text style={{ fontSize: 13 }}>
-                Hệ thống tự sinh mật khẩu ngẫu nhiên cho tài khoản mới và hiển thị
-                DUY NHẤT MỘT LẦN ngay sau khi tạo — hãy bàn giao cho nhân viên qua
-                kênh nội bộ ngay.
+                Tài khoản mới được cấp mật khẩu mặc định <b>123456</b>. Hãy nhắc
+                nhân viên đổi mật khẩu ngay sau lần đăng nhập đầu tiên.
               </Text>
             }
           />

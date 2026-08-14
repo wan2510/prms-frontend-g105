@@ -1,7 +1,7 @@
 import RoleReportsPage from '../../shared/pages/RoleReportsPage';
 import { getMyProjects } from '../services/pmService';
 
-// SCR-39/42 — Report cho Project Manager. BE lọc scope: report thuộc dự án
+//  Report cho Project Manager. BE lọc scope: report thuộc dự án
 // mình sở hữu (+ report do chính mình gửi). Ô chọn dự án dùng /api/pm/projects.
 export default function PMReportsPage() {
   return (
