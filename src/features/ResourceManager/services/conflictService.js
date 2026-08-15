@@ -41,7 +41,15 @@ export const castVote = (proposalId, payload) =>
 /** RM closes the conflict case (resolve or escalate) */
 export const closeConflictCase = (caseId, payload) =>
   axiosClient.post(`/conflicts/${caseId}/close`, payload);
-// payload: { action: 'RESOLVE' | 'ESCALATE', force? }
+// payload: { action: 'RESOLVE' | 'ESCALATE' }  — (force/cưỡng chế đã bỏ)
+
+/**
+ * CASE A — RM CHỐT Final Decision (Resolution Type đã thống nhất) cho luồng thường.
+ * Sau khi chốt, chỉ hành động khớp loại này được bật (khoá ở cả BE lẫn FE).
+ */
+export const confirmFinalDecision = (caseId, payload) =>
+  axiosClient.post(`/conflicts/${caseId}/final-decision`, payload);
+// payload: { resolutionType: 'REBALANCE_ALLOCATION' | 'ADJUST_TIMELINE' | 'SUBSTITUTE_STAFF' | 'INITIATE_TRAINING' }
 
 /** Get allocation analysis data for a staff member (used in UC-16 visual timeline) */
 export const getStaffAllocationAnalysis = (staffId) =>

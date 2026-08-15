@@ -91,6 +91,8 @@ const MENU_BY_ROLE = {
         { key: '/staff/my-tasks',  icon: <ScheduleOutlined />,  label: 'Phân bổ vào dự án' },
         { key: '/staff/skill-requests', icon: <BookOutlined />, label: 'Yêu cầu kỹ năng' },
         { key: '/staff/timesheet', icon: <ClockCircleOutlined />, label: 'Công việc của tôi' },
+        // BF-07: "Chấm công" — Staff ghi giờ công thực tế theo dự án/ngày, gửi TL/PM duyệt.
+        { key: '/staff/attendance', icon: <CheckCircleOutlined />, label: 'Chấm công' },
         // BF-07: màn "Tải việc / Daily Effort" (task được giao cho chính mình +
         // tổng workload) — thuộc về Staff, đã gỡ khỏi các role quản lý không nhận task.
         { key: '/staff/workload', icon: <ClockCircleOutlined />, label: 'Tải việc / Daily Effort' },

@@ -152,6 +152,54 @@ export default function TaskFormPage() {
   const rangeFrom = watchStart ? watchStart.format('YYYY-MM-DD') : null;
   const rangeTo = watchDue ? watchDue.format('YYYY-MM-DD') : null;
 
+  // Khi task được gắn vào một milestone, ngày bắt đầu / hạn hoàn thành phải nằm
+  // TRỌN trong khoảng của milestone đó — cùng luật với requireWithinMilestone bên
+  // backend. Khoá luôn những ngày ngoài khoảng trên lịch chọn thay vì để người
+  // dùng chọn rồi mới bị 400.
+  const watchMilestoneId = Form.useWatch('milestoneId', form);
+  const selectedMilestone = milestones.find((m) => m.milestoneId === watchMilestoneId) || null;
+  const msStart = selectedMilestone?.startDate ? dayjs(selectedMilestone.startDate) : null;
+  const msEnd = selectedMilestone?.endDate ? dayjs(selectedMilestone.endDate) : null;
+
+  // Ngày bị khoá: cuối tuần, HOẶC nằm ngoài khoảng milestone (khi đã chọn milestone).
+  const isDateDisabled = (date) => {
+    if (isWeekend(date)) return true;
+    if (msStart && date && date.isBefore(msStart, 'day')) return true;
+    if (msEnd && date && date.isAfter(msEnd, 'day')) return true;
+    return false;
+  };
+
+  // Validator dùng chung cho cả hai ô: ngày phải nằm trong milestone đang chọn.
+  const withinMilestoneValidator = (_, value) => {
+    if (!value || !msStart || !msEnd) return Promise.resolve();
+    if (value.isBefore(msStart, 'day') || value.isAfter(msEnd, 'day')) {
+      return Promise.reject(new Error(
+        `Ngày phải nằm trong milestone (${msStart.format('DD/MM/YYYY')} – ${msEnd.format('DD/MM/YYYY')})`,
+      ));
+    }
+    return Promise.resolve();
+  };
+
+  // Đổi milestone: nếu ngày đang chọn rơi ra ngoài khoảng của milestone mới thì bỏ
+  // chọn để người dùng chọn lại trong khoảng hợp lệ, rồi validate lại cả hai ô.
+  const handleMilestoneChange = (value) => {
+    const m = milestones.find((x) => x.milestoneId === value);
+    if (m && m.startDate && m.endDate) {
+      const s = dayjs(m.startDate);
+      const e = dayjs(m.endDate);
+      const cur = form.getFieldsValue(['startDate', 'dueDate']);
+      const patch = {};
+      if (cur.startDate && (cur.startDate.isBefore(s, 'day') || cur.startDate.isAfter(e, 'day'))) {
+        patch.startDate = null;
+      }
+      if (cur.dueDate && (cur.dueDate.isBefore(s, 'day') || cur.dueDate.isAfter(e, 'day'))) {
+        patch.dueDate = null;
+      }
+      if (Object.keys(patch).length) form.setFieldsValue(patch);
+    }
+    form.validateFields(['startDate', 'dueDate']).catch(() => {});
+  };
+
   const handleSubmit = () => {
     form.validateFields().then(async (values) => {
       setSaving(true);
@@ -212,18 +260,22 @@ export default function TaskFormPage() {
           <Col xs={24} md={8}>
             <Form.Item
               name="startDate" label="Ngày bắt đầu"
-              rules={[{ required: true, message: 'Chọn ngày bắt đầu' }]}
+              dependencies={['milestoneId']}
+              rules={[
+                { required: true, message: 'Chọn ngày bắt đầu' },
+                { validator: withinMilestoneValidator },
+              ]}
             >
               <DatePicker
                 format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn ngày"
-                disabledDate={isWeekend}
+                disabledDate={isDateDisabled}
               />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
             <Form.Item
               name="dueDate" label="Hạn hoàn thành"
-              dependencies={['startDate']}
+              dependencies={['startDate', 'milestoneId']}
               rules={[
                 { required: true, message: 'Chọn hạn hoàn thành' },
                 ({ getFieldValue }) => ({
@@ -233,11 +285,12 @@ export default function TaskFormPage() {
                     return Promise.reject(new Error('Hạn hoàn thành không được sớm hơn ngày bắt đầu'));
                   },
                 }),
+                { validator: withinMilestoneValidator },
               ]}
             >
               <DatePicker
                 format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn ngày"
-                disabledDate={isWeekend}
+                disabledDate={isDateDisabled}
               />
             </Form.Item>
           </Col>
@@ -281,11 +334,23 @@ export default function TaskFormPage() {
         <Divider orientation="left" orientationMargin={0}>Gắn vào kế hoạch (tuỳ chọn)</Divider>
         <Row gutter={16}>
           <Col xs={24} md={12}>
-            <Form.Item name="milestoneId" label="Milestone">
+            <Form.Item
+              name="milestoneId" label="Milestone"
+              tooltip="Khi gắn milestone, ngày bắt đầu và hạn hoàn thành của task chỉ chọn được trong khoảng thời gian của milestone đó."
+              extra={selectedMilestone && msStart && msEnd
+                ? `Ngày task phải nằm trong: ${msStart.format('DD/MM/YYYY')} – ${msEnd.format('DD/MM/YYYY')}`
+                : undefined}
+            >
               <Select
                 allowClear showSearch placeholder="Gắn task vào milestone của dự án"
                 optionFilterProp="label"
-                options={milestones.map((m) => ({ value: m.milestoneId, label: m.name }))}
+                onChange={handleMilestoneChange}
+                options={milestones.map((m) => ({
+                  value: m.milestoneId,
+                  label: m.startDate && m.endDate
+                    ? `${m.name} (${dayjs(m.startDate).format('DD/MM')} – ${dayjs(m.endDate).format('DD/MM/YYYY')})`
+                    : m.name,
+                }))}
               />
             </Form.Item>
           </Col>

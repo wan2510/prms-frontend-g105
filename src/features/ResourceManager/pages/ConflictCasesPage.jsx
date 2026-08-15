@@ -76,12 +76,25 @@ export default function ConflictCasesPage() {
       render: (v) => <Tag color={CONFLICT_TYPE_CONFIG[v]?.color || 'default'}>{CONFLICT_TYPE_CONFIG[v]?.label || v}</Tag>,
     },
     {
-      title: 'Dự án liên quan', dataIndex: 'involvedProjects', key: 'involvedProjects',
-      render: (arr) => (Array.isArray(arr) && arr.length ? arr.map((p) => <Tag key={p} color="blue">{p}</Tag>) : '—'),
+      title: 'Dự án liên quan', dataIndex: 'involvedProjects', key: 'involvedProjects', width: 240,
+      render: (arr) => (Array.isArray(arr) && arr.length
+        ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            {arr.map((p) => (
+              <Tag key={p} color="blue" style={{ margin: 0, whiteSpace: 'normal', maxWidth: '100%' }}>{p}</Tag>
+            ))}
+          </div>
+        )
+        : '—'),
     },
     {
       title: 'Tổng % phân bổ', dataIndex: 'currentAllocationPercent', key: 'currentAllocationPercent', width: 130,
-      render: (v) => <Text strong type={Number(v) > 100 ? 'danger' : undefined}>{v ?? 0}%</Text>,
+      align: 'center',
+      render: (v) => (
+        <Tag color={Number(v) > 100 ? 'red' : Number(v) >= 80 ? 'orange' : 'green'} style={{ margin: 0, fontWeight: 600 }}>
+          {v ?? 0}%
+        </Tag>
+      ),
     },
     {
       title: 'Khuyến nghị', key: 'recommendation', width: 180,
@@ -142,7 +155,7 @@ export default function ConflictCasesPage() {
       {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 12 }} />}
 
       <Table
-        rowKey="caseId" columns={columns} dataSource={cases} loading={loading} scroll={{ x: 1200 }} size="small"
+        rowKey="caseId" columns={columns} dataSource={cases} loading={loading} scroll={{ x: 1400 }} size="small"
         onRow={(r) => ({ onClick: () => openCase(r), style: { cursor: 'pointer' } })}
         pagination={{
           total, current: filters.page, pageSize: filters.size, showSizeChanger: true,

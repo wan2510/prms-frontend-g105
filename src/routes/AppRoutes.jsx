@@ -83,6 +83,7 @@ import StaffDashboard   from '../features/staff/pages/StaffDashboard';
 import MyAssignmentsPage from '../features/staff/pages/MyAssignmentsPage';
 import MySkillRequestsPage from '../features/staff/pages/MySkillRequestsPage';
 import MyTimesheetPage from '../features/staff/pages/MyTimesheetPage';
+import MyTimesheetLogPage from '../features/staff/pages/MyTimesheetLogPage';
 import MyLeaveRequestsPage from '../features/staff/pages/MyLeaveRequestsPage';
 
 // Shared
@@ -212,6 +213,8 @@ function AppRoutes() {
         <Route path="/staff/my-tasks" element={<RoleRoute allowedRoles={['STAFF']}><MyAssignmentsPage /></RoleRoute>} />
         <Route path="/staff/skill-requests" element={<RoleRoute allowedRoles={['STAFF']}><MySkillRequestsPage /></RoleRoute>} />
         <Route path="/staff/timesheet" element={<RoleRoute allowedRoles={['STAFF']}><MyTimesheetPage /></RoleRoute>} />
+        {/* BF-07: màn "Chấm công" riêng — Staff ghi giờ công thực tế theo dự án/ngày. */}
+        <Route path="/staff/attendance" element={<RoleRoute allowedRoles={['STAFF']}><MyTimesheetLogPage /></RoleRoute>} />
         {/* BF-07: Staff xem "Tải việc / Daily Effort" (task được giao + workload) —
             màn đã gỡ khỏi RM/HR/Director vì các role đó không nhận task. */}
         <Route path="/staff/workload" element={<RoleRoute allowedRoles={['STAFF']}><TimesheetWorkloadPage /></RoleRoute>} />

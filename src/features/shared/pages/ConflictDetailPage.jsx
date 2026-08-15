@@ -3,10 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   Alert, Badge, Button, Card, Col, DatePicker, Descriptions, Divider, Empty,
   Form, Input, InputNumber, Modal, Radio, Row, Select, Space, Spin, Steps,
-  Tag, Typography, message,
+  Tag, Tooltip, Typography, message,
 } from 'antd';
 import {
-  ArrowLeftOutlined, ArrowUpOutlined, CheckCircleOutlined, CloseCircleOutlined,
+  ArrowLeftOutlined, ArrowUpOutlined, CheckCircleOutlined,
   EditOutlined, LikeOutlined, DislikeOutlined, MessageOutlined, ReloadOutlined,
   ThunderboltOutlined, UserSwitchOutlined, WarningOutlined, UsergroupAddOutlined,
 } from '@ant-design/icons';
@@ -14,7 +14,7 @@ import dayjs from 'dayjs';
 import AllocationCalendar from '../components/AllocationCalendar';
 import PlannedHoursField from '../components/PlannedHoursField';
 import {
-  analyseConflictCase, castVote, closeConflictCase, createEscalationCase,
+  analyseConflictCase, castVote, closeConflictCase, confirmFinalDecision, createEscalationCase,
   getConflictCase, getConflictAllocationCalendar, getStaffAllocationAnalysis,
   proposeResolution, respondToProposal, substituteAssignment, updateAssignment,
 } from '../../ResourceManager/services/conflictService';
@@ -56,6 +56,9 @@ const RESOLUTION_TYPE_LABELS = Object.fromEntries(
 );
 
 const PROPOSAL_COLOR = { Accepted: 'green', Rejected: 'red', Pending: 'gold' };
+
+// Thông điệp chuẩn khi một hành động không khớp Final Decision đã chốt (khớp backend).
+const LOCK_MSG = 'Action is unavailable because it does not match the confirmed final decision.';
 
 export default function ConflictDetailPage() {
   const { caseId } = useParams();
@@ -99,6 +102,8 @@ export default function ConflictDetailPage() {
   const [respondForm] = Form.useForm();
   const [assignForm] = Form.useForm();
   const [substForm] = Form.useForm();
+  const [finalDecisionOpen, setFinalDecisionOpen] = useState(false);
+  const [fdForm] = Form.useForm();
 
   const loadTimeline = useCallback(async (staffId, r) => {
     setTlLoading(true);
@@ -179,7 +184,7 @@ export default function ConflictDetailPage() {
 
   const submitClose = async (v) => {
     const ok = await run(async () => {
-      await closeConflictCase(caseId, { action: v.action, force: !!v.force });
+      await closeConflictCase(caseId, { action: v.action });
       if (v.action === 'ESCALATE') {
         await createEscalationCase(caseId, {
           recommendedOption: v.recommendedOption || '',
@@ -233,6 +238,15 @@ export default function ConflictDetailPage() {
     if (ok) setSubstOpen(false);
   };
 
+  // CASE A — RM chốt Final Decision (Resolution Type đã thống nhất).
+  const submitFinalDecision = async (v) => {
+    const ok = await run(
+      () => confirmFinalDecision(caseId, { resolutionType: v.resolutionType }),
+      'Đã chốt phương án cuối (Final Decision).',
+    );
+    if (ok) { setFinalDecisionOpen(false); fdForm.resetFields(); }
+  };
+
   // ── hiển thị ────────────────────────────────────────────────────────
 
   if (loading) return <Spin style={{ display: 'block', margin: '80px auto' }} />;
@@ -250,6 +264,19 @@ export default function ConflictDetailPage() {
   const ct = CONFLICT_TYPE[detail.conflictType] || {};
   const overCap = Number(detail.currentAllocationPercent) > 100;
   const hasConflictDays = (calendar?.days || []).some((d) => d.conflict);
+
+  // ── Final Decision locking ──
+  // finalDecisionType != null ⇒ ĐÃ CHỐT: chỉ hành động khớp finalDecisionAction được bật.
+  // Chưa chốt ⇒ giữ hành vi bình thường (giai đoạn phân tích, điều chỉnh tự do).
+  const finalType = detail.finalDecisionType || null;
+  const finalAction = detail.finalDecisionAction || null; // EDIT_ALLOCATION | CHANGE_STAFF | TRAINING | NONE
+  const decisionLocked = !!finalType;
+  const canDoEdit = !decisionLocked || finalAction === 'EDIT_ALLOCATION';
+  const canDoChangeStaff = !decisionLocked || finalAction === 'CHANGE_STAFF';
+  const canDoHiring = !decisionLocked; // Hiring không khớp Resolution Type nào ⇒ khoá sau khi chốt
+  // Loại phương án ĐÃ ĐƯỢC ĐỀ XUẤT (để RM chọn khi chốt Final Decision).
+  const proposedTypes = Array.from(new Set((detail.proposals || []).map((p) => p.optionType).filter(Boolean)));
+  const finalTypeLabel = finalType ? (RESOLUTION_TYPE_LABELS[finalType] || finalType) : null;
 
   return (
     <div style={{ maxWidth: 1240, margin: '0 auto' }}>
@@ -285,6 +312,29 @@ export default function ConflictDetailPage() {
           message={status === 'CLOSED'
             ? 'Vụ việc đã đóng — chỉ còn xem lại, mọi thao tác đề xuất và bỏ phiếu đã khoá.'
             : 'Vụ việc đã trình lên Director — chờ quyết định ở luồng escalation.'}
+        />
+      )}
+
+      {finalType && (
+        <Alert
+          type="success" showIcon style={{ marginBottom: 16 }}
+          message={(
+            <span>
+              Final Decision đã chốt: <b>{finalTypeLabel}</b>
+              {detail.finalDecisionSource
+                ? ` — nguồn: ${detail.finalDecisionSource === 'DIRECTOR' ? 'Director' : 'Thống nhất (PM/RM/TL)'}`
+                : ''}
+              {detail.finalDecisionByName ? ` · ${detail.finalDecisionByName}` : ''}
+            </span>
+          )}
+          description={(
+            <>
+              {detail.finalDecisionSource === 'DIRECTOR'
+                ? 'Director đã ra quyết định — vụ việc đã trở lại để RM/PM thực hiện phương án. '
+                : ''}
+              Chỉ hành động khớp với quyết định này được bật; các hành động khác đã bị khoá. Đây là quyết định về HƯỚNG xử lý — vụ việc chỉ chuyển RESOLVED khi tải thực tế đã ≤ ngưỡng trên mọi ngày làm việc sau khi thực thi.
+            </>
+          )}
         />
       )}
 
@@ -357,26 +407,36 @@ export default function ConflictDetailPage() {
                   </div>
                   {(canSplit || canSubstitute) && !locked && (
                     <Space size="small" style={{ marginTop: 8 }}>
-                      {/* PM (và RM): chia/điều chỉnh phân bổ */}
+                      {/* PM (và RM): chia/điều chỉnh phân bổ — khoá nếu không khớp Final Decision */}
                       {canSplit && (
-                        <Button
-                          size="small" icon={<EditOutlined />}
-                          onClick={() => {
-                            setTarget(a);
-                            assignForm.setFieldsValue({
-                              plannedHours: a.plannedHours != null ? Number(a.plannedHours) : undefined,
-                              dateRange: [dayjs(a.startDate), dayjs(a.endDate)],
-                            });
-                            setAssignOpen(true);
-                          }}
-                        >Sửa phân bổ</Button>
+                        <Tooltip title={canDoEdit ? '' : LOCK_MSG}>
+                          <span>
+                            <Button
+                              size="small" icon={<EditOutlined />}
+                              disabled={!canDoEdit}
+                              onClick={() => {
+                                setTarget(a);
+                                assignForm.setFieldsValue({
+                                  plannedHours: a.plannedHours != null ? Number(a.plannedHours) : undefined,
+                                  dateRange: [dayjs(a.startDate), dayjs(a.endDate)],
+                                });
+                                setAssignOpen(true);
+                              }}
+                            >Sửa phân bổ</Button>
+                          </span>
+                        </Tooltip>
                       )}
-                      {/* TL (và RM): đề xuất thay nhân sự khác */}
+                      {/* TL (và RM): đề xuất thay nhân sự khác — khoá nếu không khớp Final Decision */}
                       {canSubstitute && (
-                        <Button
-                          size="small" danger icon={<UserSwitchOutlined />}
-                          onClick={() => { setTarget(a); substForm.resetFields(); setSubstOpen(true); }}
-                        >Thay người</Button>
+                        <Tooltip title={canDoChangeStaff ? '' : LOCK_MSG}>
+                          <span>
+                            <Button
+                              size="small" danger icon={<UserSwitchOutlined />}
+                              disabled={!canDoChangeStaff}
+                              onClick={() => { setTarget(a); substForm.resetFields(); setSubstOpen(true); }}
+                            >Thay người</Button>
+                          </span>
+                        </Tooltip>
                       )}
                     </Space>
                   )}
@@ -450,6 +510,17 @@ export default function ConflictDetailPage() {
           {isRm && !locked && (
             <Card size="small" title="Hành động của Resource Manager" style={{ marginTop: 16 }}>
               <Space wrap>
+                {/* CASE A — chốt Final Decision khi đã thống nhất một phương án đã đề xuất. */}
+                {status === 'ANALYSING' && !finalType && (
+                  <Tooltip title={proposedTypes.length ? '' : 'Cần có ít nhất một phương án được đề xuất trước khi chốt.'}>
+                    <span>
+                      <Button
+                        type="primary" icon={<CheckCircleOutlined />} disabled={!proposedTypes.length}
+                        onClick={() => { fdForm.resetFields(); setFinalDecisionOpen(true); }}
+                      >Chốt phương án cuối (Final Decision)</Button>
+                    </span>
+                  </Tooltip>
+                )}
                 {/* 'Bắt đầu phân tích' đã chuyển sang thẻ Phương án (mở cho TL/PM/RM). */}
                 {status === 'ANALYSING' && (
                   <>
@@ -459,15 +530,18 @@ export default function ConflictDetailPage() {
                     <Button danger icon={<ArrowUpOutlined />}
                       onClick={() => { closeForm.setFieldsValue({ action: 'ESCALATE' }); setCloseOpen(true); }}
                     >Trình lên Director</Button>
-                    <Button icon={<CloseCircleOutlined />}
-                      onClick={() => { closeForm.setFieldsValue({ action: 'RESOLVE', force: true }); setCloseOpen(true); }}
-                    >Đóng cưỡng chế</Button>
+                    {/* (Đã bỏ "Đóng cưỡng chế" theo yêu cầu BA.) */}
                   </>
                 )}
-                {/* BF-05 (step 6): RM có thể lập yêu cầu tuyển dụng ngay từ màn xung đột. */}
-                <Button icon={<UsergroupAddOutlined />} onClick={() => navigate('/rm/hiring-requests/new')}>
-                  Tạo yêu cầu tuyển dụng
-                </Button>
+                {/* BF-05 (step 6): RM lập yêu cầu tuyển dụng — khoá sau khi đã chốt Final Decision (Hiring không khớp type nào). */}
+                <Tooltip title={canDoHiring ? '' : LOCK_MSG}>
+                  <span>
+                    <Button icon={<UsergroupAddOutlined />} disabled={!canDoHiring}
+                      onClick={() => navigate('/rm/hiring-requests/new')}>
+                      Tạo yêu cầu tuyển dụng
+                    </Button>
+                  </span>
+                </Tooltip>
               </Space>
             </Card>
           )}
@@ -493,7 +567,6 @@ export default function ConflictDetailPage() {
         title={closeForm.getFieldValue('action') === 'ESCALATE' ? 'Trình vụ việc lên Director' : 'Đóng vụ việc'}>
         <Form form={closeForm} layout="vertical" onFinish={submitClose}>
           <Form.Item name="action" hidden><Input /></Form.Item>
-          <Form.Item name="force" hidden><Input /></Form.Item>
           {closeForm.getFieldValue('action') === 'ESCALATE' ? (
             <>
               <Form.Item name="recommendedOption" label="Phương án khuyến nghị" rules={[{ required: true, message: 'Nhập phương án khuyến nghị' }]}>
@@ -506,9 +579,7 @@ export default function ConflictDetailPage() {
           ) : (
             <Alert
               type="warning" showIcon
-              message={closeForm.getFieldValue('force')
-                ? 'Đóng cưỡng chế: bỏ qua các phương án chưa được phản hồi. Thao tác này được ghi vào nhật ký hệ thống.'
-                : 'Vụ việc chỉ đóng được khi mọi phương án đã có phản hồi.'}
+              message="Vụ việc chỉ đóng được khi mọi phương án đã có phản hồi, và — với xung đột quá tải — tải thực tế đã về ≤ ngưỡng trên mọi ngày làm việc (hệ thống tự kiểm tra lại)."
             />
           )}
         </Form>
@@ -558,6 +629,25 @@ export default function ConflictDetailPage() {
           </Form.Item>
           <Form.Item name="reason" label="Lý do thay thế" rules={[{ required: true, message: 'Nhập lý do' }]}>
             <TextArea rows={3} placeholder="Ghi lý do để lưu vết..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* CASE A — RM chốt Final Decision (Resolution Type đã thống nhất). */}
+      <Modal open={finalDecisionOpen} title="Chốt phương án cuối (Final Decision)"
+        onCancel={() => setFinalDecisionOpen(false)} onOk={() => fdForm.submit()} confirmLoading={busy}
+        okText="Chốt quyết định">
+        <Alert
+          type="info" showIcon style={{ marginBottom: 12 }}
+          message="Sau khi chốt, chỉ hành động khớp với loại phương án này được bật; các hành động khác sẽ bị khoá. Quyết định về hướng xử lý là bất biến — nếu phải trình Director, Director cũng quyết theo cùng mô hình này."
+        />
+        <Form form={fdForm} layout="vertical" onFinish={submitFinalDecision}>
+          <Form.Item name="resolutionType" label="Loại phương án đã thống nhất"
+            rules={[{ required: true, message: 'Chọn loại phương án' }]}>
+            <Select
+              placeholder="Chọn trong các phương án đã được đề xuất"
+              options={proposedTypes.map((t) => ({ value: t, label: RESOLUTION_TYPE_LABELS[t] || t }))}
+            />
           </Form.Item>
         </Form>
       </Modal>

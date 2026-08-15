@@ -52,14 +52,22 @@ export default function PMConflictPage({ actorLabel = 'Project Manager' }) {
 
   const columns = [
     { title: 'Mã vụ việc', dataIndex: 'caseId', key: 'caseId', width: 110, render: (v) => <Text code>#{v}</Text> },
-    { title: 'Nhân viên bị ảnh hưởng', dataIndex: 'affectedStaffName', key: 'affectedStaffName' },
+    { title: 'Nhân viên bị ảnh hưởng', dataIndex: 'affectedStaffName', key: 'affectedStaffName', width: 190, render: (v) => <Text strong>{v}</Text> },
     {
-      title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType',
+      title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType', width: 160,
       render: (v) => <Tag color={CONFLICT_TYPE[v]?.color || 'default'}>{CONFLICT_TYPE[v]?.label || v}</Tag>,
     },
     {
-      title: 'Dự án liên quan', dataIndex: 'involvedProjects', key: 'involvedProjects',
-      render: (arr) => (Array.isArray(arr) && arr.length ? arr.map((p) => <Tag key={p} color="blue">{p}</Tag>) : '—'),
+      title: 'Dự án liên quan', dataIndex: 'involvedProjects', key: 'involvedProjects', width: 240,
+      render: (arr) => (Array.isArray(arr) && arr.length
+        ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            {arr.map((p) => (
+              <Tag key={p} color="blue" style={{ margin: 0, whiteSpace: 'normal', maxWidth: '100%' }}>{p}</Tag>
+            ))}
+          </div>
+        )
+        : '—'),
     },
     {
       title: 'Chờ bạn phản hồi', key: 'pending', width: 150,
@@ -101,7 +109,7 @@ export default function PMConflictPage({ actorLabel = 'Project Manager' }) {
 
       <Table
         rowKey={(r) => r.caseId ?? r.id} columns={columns} dataSource={cases} loading={loading}
-        size="small" scroll={{ x: 1100 }}
+        size="small" scroll={{ x: 1260 }}
         onRow={(r) => ({ onClick: () => openCase(r), style: { cursor: 'pointer' } })}
         locale={{ emptyText: 'Không có vụ việc xung đột nào liên quan tới bạn' }}
       />

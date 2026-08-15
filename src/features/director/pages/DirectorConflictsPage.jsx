@@ -52,20 +52,31 @@ export default function DirectorConflictsPage() {
       title: 'Mã xung đột',
       dataIndex: 'caseId',
       key: 'caseId',
+      width: 110,
       render: (v) => <Text code>#{v}</Text>,
     },
-    { title: 'Nhân sự liên quan', dataIndex: 'affectedStaffName', key: 'affectedStaffName', render: (v) => v || '—' },
-    { title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType', render: (v) => v || '—' },
+    { title: 'Nhân sự liên quan', dataIndex: 'affectedStaffName', key: 'affectedStaffName', width: 190, render: (v) => <Text strong>{v || '—'}</Text> },
+    { title: 'Loại xung đột', dataIndex: 'conflictType', key: 'conflictType', width: 160, render: (v) => (v ? <Tag color="volcano">{v}</Tag> : '—') },
     {
       title: 'Dự án liên quan',
       dataIndex: 'involvedProjects',
       key: 'involvedProjects',
-      render: (v) => (Array.isArray(v) && v.length ? v.join(', ') : '—'),
+      width: 240,
+      render: (v) => (Array.isArray(v) && v.length
+        ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            {v.map((p) => (
+              <Tag key={p} color="blue" style={{ margin: 0, whiteSpace: 'normal', maxWidth: '100%' }}>{p}</Tag>
+            ))}
+          </div>
+        )
+        : '—'),
     },
     {
       title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
+      width: 150,
       render: (v) => {
         const cfg = CONFLICT_STATUS_CONFIG[v] || { color: 'default', label: v };
         return <Tag color={cfg.color}>{cfg.label}</Tag>;
@@ -75,12 +86,14 @@ export default function DirectorConflictsPage() {
       title: 'Ngày phát hiện',
       dataIndex: 'detectedAt',
       key: 'detectedAt',
+      width: 160,
       render: (v) => (v ? dayjs(v).format('DD/MM/YYYY HH:mm') : '—'),
     },
     {
       title: 'Hành động',
       key: 'action',
       width: 260,
+      fixed: 'right',
       render: (_, r) => (
         // Hai lối vào khác nhau: "Xem chi tiết" mở màn xử lý xung đột (có dải tải
         // theo thời gian, thấy được quá tải ở đoạn nào); "Phương án" đi thẳng tới
@@ -127,6 +140,7 @@ export default function DirectorConflictsPage() {
           dataSource={cases}
           loading={loading}
           size="small"
+          scroll={{ x: 1270 }}
           locale={{ emptyText: 'Không có conflict case nào' }}
         />
       </Card>
