@@ -16,15 +16,6 @@ import { getSkillsets, getJobLevels } from '../../shared/services/allocationRequ
 const { TextArea } = Input;
 const LIST_PATH = '/pm/tasks';
 
-// Cùng luật với WorkingDayService bên backend (Thứ Bảy/Chủ Nhật không phải ngày
-// công, cố định, không cấu hình theo công ty): khoá luôn 2 ngày này trên UI thay
-// vì để người dùng chọn rồi mới thấy %effort bị đội lên do mẫu số hụt mất 2 ngày.
-function isWeekend(date) {
-  if (!date) return false;
-  const dow = date.day(); // dayjs: 0 = Chủ Nhật, 6 = Thứ Bảy
-  return dow === 0 || dow === 6;
-}
-
 /**
  * Trang Tạo / Sửa công việc (SCR-28).
  *
@@ -161,9 +152,9 @@ export default function TaskFormPage() {
   const msStart = selectedMilestone?.startDate ? dayjs(selectedMilestone.startDate) : null;
   const msEnd = selectedMilestone?.endDate ? dayjs(selectedMilestone.endDate) : null;
 
-  // Ngày bị khoá: cuối tuần, HOẶC nằm ngoài khoảng milestone (khi đã chọn milestone).
+  // Ngày bị khoá: nằm ngoài khoảng milestone (khi đã chọn milestone). Lịch làm việc
+  // cả tuần nên KHÔNG còn khoá Thứ Bảy/Chủ Nhật.
   const isDateDisabled = (date) => {
-    if (isWeekend(date)) return true;
     if (msStart && date && date.isBefore(msStart, 'day')) return true;
     if (msEnd && date && date.isAfter(msEnd, 'day')) return true;
     return false;

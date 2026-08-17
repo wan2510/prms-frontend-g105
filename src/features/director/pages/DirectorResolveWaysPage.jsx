@@ -52,6 +52,7 @@ export default function DirectorResolveWaysPage() {
   }, [caseId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchDetail();
   }, [fetchDetail]);
 

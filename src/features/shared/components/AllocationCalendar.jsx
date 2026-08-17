@@ -5,7 +5,7 @@ import dayjs from 'dayjs';
 const { Text } = Typography;
 
 /**
- * Lịch ALLOCATION EFFORT theo ngày (thứ 2 → thứ 6).
+ * Lịch ALLOCATION EFFORT theo ngày (thứ 2 → Chủ Nhật — lịch làm việc cả tuần).
  *
  * Thay cho biểu đồ dải tải cũ (EffortTimelineChart). Mỗi tuần là một hàng, mỗi
  * ngày công là một ô: hiển thị tổng % phân bổ trong ngày + phần đóng góp của từng
@@ -18,7 +18,7 @@ const { Text } = Typography;
  *   data = { fromDate, toDate, overThreshold, projects:[], days:[{ date, dayOfWeek,
  *            totalPercent, conflict, cells:[{ projectId, projectName, percent }] }] }
  */
-const COLS = ['T2', 'T3', 'T4', 'T5', 'T6'];
+const COLS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 export default function AllocationCalendar({ data }) {
   const weeks = useMemo(() => {
@@ -27,8 +27,7 @@ export default function AllocationCalendar({ data }) {
     for (const day of days) {
       const dj = dayjs(day.date);
       const dow = dj.day();            // 0=CN..6=T7
-      const col = (dow + 6) % 7;       // 0=T2..4=T6 (T7/CN không có vì BE chỉ trả ngày công)
-      if (col > 4) continue;
+      const col = (dow + 6) % 7;       // 0=T2..6=CN (cả tuần đều là ngày công)
       const monday = dj.subtract(col, 'day').format('YYYY-MM-DD');
       if (!map.has(monday)) map.set(monday, {});
       map.get(monday)[col] = day;
@@ -85,7 +84,7 @@ export default function AllocationCalendar({ data }) {
                           <>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                               <Text type="secondary" style={{ fontSize: 11 }}>{dayjs(day.date).format('DD/MM')}</Text>
-                              <Text strong style={{ color: day.conflict ? '#cf1322' : '#389e0d' }}>
+                              <Text strong style={{ color: day.conflict ? '#cf1322' : '#237804' }}>
                                 {day.totalPercent}%
                               </Text>
                             </div>

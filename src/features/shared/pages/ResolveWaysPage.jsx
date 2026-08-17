@@ -60,7 +60,6 @@ export default function ResolveWaysPage() {
   // escalate modal (SCR-36 raise to director) — RM only
   const [escOpen, setEscOpen] = useState(false);
   const [escLoad, setEscLoad] = useState(false);
-  const [escForm] = Form.useForm();
 
   // ── tải danh sách conflict ─────────────────────────────────────────
   const fetchCases = useCallback(async () => {
@@ -79,6 +78,7 @@ export default function ResolveWaysPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchCases(); }, [fetchCases]);
 
   // ── tải chi tiết conflict đã chọn ──────────────────────────────────
@@ -95,11 +95,16 @@ export default function ResolveWaysPage() {
     }
   }, [caseId]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchDetail(); }, [fetchDetail]);
 
   const status = detail?.status;
-  const isInReview = status === 'ANALYSING';
-  const votingLocked = ['CLOSED', 'RAISING'].includes(status);
+  const isDirector = role === 'DIRECTOR';
+  // TL/PM/RM chỉ đề xuất/bầu được khi case đang ANALYSING. Riêng Director còn được
+  // tham gia đề xuất & bầu chọn cả khi case đã bị trình lên (RAISING) — đây là vòng
+  // bầu chọn của Director trên "Vụ việc trình lên", dùng chung cơ chế vote với TL/PM/RM.
+  const isInReview = status === 'ANALYSING' || (isDirector && status === 'RAISING');
+  const votingLocked = status === 'CLOSED' || (status === 'RAISING' && !isDirector);
   const proposals = detail?.proposals ?? [];
   // "stalled" hint: có phương án + có vote nhưng chưa phương án nào đạt đồng thuận rõ ràng
   const hasConsensus = proposals.some((p) => p.approveCount > p.rejectCount && p.approveCount >= 2);
@@ -143,16 +148,13 @@ export default function ResolveWaysPage() {
   };
 
   // ── SCR-36 raise to director (RM) ──────────────────────────────────
-  const openEscalate = () => { escForm.resetFields(); setEscOpen(true); };
-  const submitEscalate = async (vals) => {
+  // RM chỉ cần TRÌNH vụ việc lên, KHÔNG phải nhập gì thêm — Director sẽ trực tiếp
+  // tham gia bỏ phiếu / tạo phương án và tự chốt quyết định cuối.
+  const openEscalate = () => setEscOpen(true);
+  const submitEscalate = async () => {
     setEscLoad(true);
     try {
-      // Tái dùng luồng escalation có sẵn: recommendedOption + finalAnalysis(rationale)
-      const top = [...proposals].sort((a, b) => b.approveCount - a.approveCount)[0];
-      await createEscalationCase(caseId, {
-        recommendedOption: top ? (RESOLUTION_TYPE_LABELS[top.optionType] || top.optionType) : 'N/A',
-        finalAnalysis: vals.rationale,
-      });
+      await createEscalationCase(caseId, {});
       message.success('Đã chuyển lên Director.');
       setEscOpen(false);
       fetchCases();
@@ -230,7 +232,9 @@ export default function ResolveWaysPage() {
 
             {votingLocked && (
               <Alert type="info" showIcon style={{ marginBottom: 12 }}
-                message="Case đã kết thúc — chức năng bỏ phiếu đã khoá." />
+                message={status === 'RAISING'
+                  ? 'Vụ việc đã trình lên Director — TL/PM/RM tạm khoá bỏ phiếu, chờ Director bầu chọn/quyết định.'
+                  : 'Case đã kết thúc — chức năng bỏ phiếu đã khoá.'} />
             )}
 
             {proposals.length === 0 ? (
@@ -253,7 +257,7 @@ export default function ResolveWaysPage() {
                       <Paragraph style={{ whiteSpace: 'pre-line', marginBottom: 8 }}>{p.description}</Paragraph>
 
                       <Space size="large" style={{ marginBottom: 8 }}>
-                        <Badge count={p.approveCount} showZero color="#52c41a" overflowCount={99}>
+                        <Badge count={p.approveCount} showZero color="#237804" overflowCount={99}>
                           <Tag icon={<CheckCircleOutlined />} color="green">Duyệt</Tag>
                         </Badge>
                         <Badge count={p.rejectCount} showZero color="#ff4d4f" overflowCount={99}>
@@ -328,20 +332,15 @@ export default function ResolveWaysPage() {
         </Form>
       </Modal>
 
-      {/* SCR-36 — Raise to Director (RM) */}
+      {/* SCR-36 — Raise to Director (RM): chỉ xác nhận, không nhập gì thêm */}
       <Modal
         open={escOpen} title={<Space><WarningOutlined style={{ color: '#ff4d4f' }} />Chuyển lên Director</Space>}
-        onCancel={() => setEscOpen(false)} onOk={() => escForm.submit()}
+        onCancel={() => setEscOpen(false)} onOk={submitEscalate}
         confirmLoading={escLoad} okText="Chuyển lên" okButtonProps={{ danger: true }} cancelText="Hủy" destroyOnClose
       >
-        <Alert type="warning" showIcon style={{ marginBottom: 12 }}
-          message="Chuyển xung đột lên Director quyết định khi bỏ phiếu chưa đạt đồng thuận." />
-        <Form form={escForm} layout="vertical" onFinish={submitEscalate}>
-          <Form.Item name="rationale" label="Lý do / phân tích cuối"
-            rules={[{ required: true, whitespace: true, message: 'Nhập lý do' }, { max: 1000 }]}>
-            <TextArea rows={4} placeholder="Vì sao cần Director quyết định..." />
-          </Form.Item>
-        </Form>
+        <Alert type="warning" showIcon
+          message="Chuyển xung đột lên Director quyết định khi bỏ phiếu chưa đạt đồng thuận."
+          description="Không cần nhập thêm thông tin. Director sẽ trực tiếp tham gia bỏ phiếu / tạo phương án và ra quyết định cuối cùng." />
       </Modal>
     </div>
   );

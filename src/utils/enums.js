@@ -83,7 +83,7 @@ export const ASSIGNMENT_STATUS = {
 
 // ── Resource inventory status (ResourceInventoryDto.status) ─────────
 export const RESOURCE_STATUS = {
-  available: { label: 'Khả dụng',       color: 'success',    badge: '#52c41a' },
+  available: { label: 'Khả dụng',       color: 'success',    badge: '#237804' },
   allocated: { label: 'Đang phân bổ',   color: 'processing', badge: '#1677ff' },
   over:      { label: 'Over-allocated', color: 'error',      badge: '#ff4d4f' },
   on_leave:  { label: 'Nghỉ phép',      color: 'warning',    badge: '#faad14' },

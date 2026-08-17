@@ -165,7 +165,8 @@ function Band({
             const p = dayValues[d.iso] || 0;
             const conflict = dayConflicts[d.iso];
             const isToday = d.iso === todayIso;
-            const isWeekend = d.dow === 0 || d.dow === 6;
+            // Lịch làm việc cả tuần — T7/CN cũng là ngày công, không còn tô xám/gạch chéo.
+            const isWeekend = false;
             const inRange = d.inRange;
 
             return (
@@ -217,7 +218,7 @@ function Band({
               key={d.iso}
               style={{
                 flex: 1, textAlign: 'center', fontSize: 11, lineHeight: '15px',
-                color: d.iso === todayIso ? '#1677ff' : (d.dow === 0 || d.dow === 6) ? '#bfbfbf' : '#8c8c8c',
+                color: d.iso === todayIso ? '#1677ff' : '#8c8c8c',
                 fontWeight: d.iso === todayIso ? 600 : 400,
               }}
             >

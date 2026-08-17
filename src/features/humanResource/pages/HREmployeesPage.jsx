@@ -29,7 +29,7 @@ const ROLE_COLORS = {
   DIRECTOR:         '#eb2f96',
   RESOURCE_MANAGER: '#fa8c16',
   PROJECT_MANAGER:  '#185FA5',
-  TEAM_LEAD:        '#52c41a',
+  TEAM_LEAD:        '#237804',
   STAFF:            '#8c8c8c',
 };
 
@@ -45,6 +45,7 @@ function fromDto(dto) {
     team: dto.team,
     teamId: dto.teamId,
     contractType: dto.contractType,
+    coreEmployee: dto.coreEmployee ?? false,
     startDate: dto.startDate ? dayjs(dto.startDate, API_DATE_FORMAT).format(DATE_FORMAT) : '',
     endDate: dto.endDate ? dayjs(dto.endDate, API_DATE_FORMAT).format(DATE_FORMAT) : '',
     systemRole: dto.systemRole,
@@ -160,7 +161,15 @@ function HREmployeesPage() {
       title: 'Mã NV', dataIndex: 'employeeCode', key: 'employeeCode', width: 110,
       render: (v) => v ? <span style={{ fontFamily: 'monospace' }}>{v}</span> : <span style={{ color: '#ccc' }}>—</span>,
     },
-    { title: 'Họ và tên', dataIndex: 'fullName', key: 'fullName', ellipsis: true },
+    {
+      title: 'Họ và tên', dataIndex: 'fullName', key: 'fullName', ellipsis: true,
+      render: (v, r) => (
+        <span>
+          {v}
+          {r.coreEmployee && <Tag color="gold" style={{ marginLeft: 6 }}>Cốt lõi</Tag>}
+        </span>
+      ),
+    },
     { title: 'Team', dataIndex: 'team', key: 'team', width: 150, ellipsis: true,
       render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
     { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', width: 150, ellipsis: true,
@@ -195,7 +204,7 @@ function HREmployeesPage() {
             >
               <Button
                 type="text" size="small"
-                icon={record.status === 'active' ? <StopOutlined style={{ color: '#ff4d4f' }} /> : <CheckCircleOutlined style={{ color: '#52c41a' }} />}
+                icon={record.status === 'active' ? <StopOutlined style={{ color: '#ff4d4f' }} /> : <CheckCircleOutlined style={{ color: '#237804' }} />}
               />
             </Popconfirm>
           </Tooltip>
@@ -224,7 +233,7 @@ function HREmployeesPage() {
         </Col>
         <Col xs={8}>
           <Card size="small">
-            <Statistic title="Đang hoạt động" value={activeCount} prefix={<CheckCircleOutlined />} valueStyle={{ color: '#52c41a' }} />
+            <Statistic title="Đang hoạt động" value={activeCount} prefix={<CheckCircleOutlined />} valueStyle={{ color: '#237804' }} />
           </Card>
         </Col>
         <Col xs={8}>

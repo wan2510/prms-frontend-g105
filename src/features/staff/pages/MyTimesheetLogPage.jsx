@@ -8,8 +8,8 @@ import TimesheetHoursPanel from './TimesheetHoursPanel.jsx';
 const { Title } = Typography;
 
 /**
- * SCR-37 — Chấm công (Timesheet & Workload) cho Staff. Tách thành MÀN RIÊNG theo
- * BF-07: Staff ghi số giờ THỰC TẾ theo dự án/ngày rồi gửi TL/PM duyệt.
+ * Chấm công (Timesheet & Workload) cho Staff. Tách thành MÀN RIÊNG theo
+ * Staff ghi số giờ THỰC TẾ theo dự án/ngày rồi gửi TL/PM duyệt.
  *
  * <p>Trước đây phần ghi giờ nằm lẫn trong màn "Công việc của tôi" (vốn là luồng
  * nhận/nộp TASK) nên hai việc khác bản chất bị trộn vào nhau. Nay chấm công có
@@ -28,6 +28,7 @@ export default function MyTimesheetLogPage() {
       .finally(() => setLoadingCal(false));
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { loadCalendar(); }, [loadCalendar]);
 
   return (
@@ -41,7 +42,7 @@ export default function MyTimesheetLogPage() {
 
       <Alert
         type="info" showIcon style={{ marginBottom: 16 }}
-        message="Cách ghi giờ công (BF-07)"
+        message="Cách ghi giờ công"
         description={(
           <ul style={{ margin: 0, paddingLeft: 18 }}>
             <li>Chỉ ghi được cho dự án bạn đã được phân công, và trong khoảng thời gian của phân bổ.</li>
@@ -63,7 +64,7 @@ export default function MyTimesheetLogPage() {
           : <Empty description="Chưa có dữ liệu phân bổ trong khoảng thời gian này" />}
       </Card>
 
-      {/* BF-07 (step 1–8, 14): ghi giờ thực tế, danh sách, sửa & nộp lại bản bị từ chối. */}
+      {/* ghi giờ thực tế, danh sách, sửa & nộp lại bản bị từ chối. */}
       <TimesheetHoursPanel />
     </div>
   );

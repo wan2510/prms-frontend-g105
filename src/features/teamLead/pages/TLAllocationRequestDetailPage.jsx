@@ -55,8 +55,6 @@ export default function TLAllocationRequestDetailPage() {
   // Xác nhận có ý thức khi ứng viên đang chọn vượt trần công suất: nút Gửi bị xám
   // cho tới khi TL tick "Chấp nhận xung đột". Thay cho Modal.confirm cũ.
   const [acceptConflict, setAcceptConflict] = useState(false);
-  // BF-04: khi không có ứng viên phù hợp, TL có thể ĐỀ XUẤT tuyển thêm để RM lập hiring.
-  const [recommendHiring, setRecommendHiring] = useState(false);
 
   // Backend chưa có GET một yêu cầu theo id cho TL — lấy từ danh sách rồi lọc ra,
   // đúng cách mà trang tạo/sửa yêu cầu của PM đang làm. Tránh thêm endpoint mới
@@ -113,13 +111,11 @@ export default function TLAllocationRequestDetailPage() {
   const changeMode = target && canTlChangeCandidate(target.status);
   const readOnly = target && !canSend && !changeMode;
 
-  // Vượt trần công suất (mềm): vẫn gửi được nhưng phải tick "Chấp nhận xung đột".
-  // hardBlocked (trùng phân bổ cùng dự án) thì khoá cứng, không cho gửi.
-  const pickedOver = !!(picked && !picked.available && !picked.hardBlocked);
-  const pickedHardBlocked = !!(picked && picked.hardBlocked);
-  // Nút Gửi/Đổi bị xám khi: chưa chọn ai, người bị khoá cứng, hoặc vượt trần mà
-  // chưa tick chấp nhận xung đột.
-  const sendDisabled = acting || !picked || pickedHardBlocked || (pickedOver && !acceptConflict);
+  // Vượt trần công suất (kể cả do trùng dự án): vẫn gửi được nhưng phải tick
+  // "Chấp nhận xung đột". Không còn khoá cứng theo hardBlocked ở màn này — TL
+  // luôn được quyền chọn, RM/Director là nơi xử lý xung đột phát sinh.
+  const pickedOver = !!(picked && !picked.available);
+  const sendDisabled = acting || !picked || (pickedOver && !acceptConflict);
 
   const doConfirm = async () => {
     let vals;
@@ -182,12 +178,8 @@ export default function TLAllocationRequestDetailPage() {
     }
     setActing(true);
     try {
-      // BF-04: đính kèm đề xuất tuyển thêm để RM thấy và có thể lập yêu cầu tuyển dụng.
-      const finalNote = recommendHiring ? `[ĐỀ XUẤT TUYỂN THÊM] ${note}` : note;
-      await tlRaiseConflict(target.id, { note: finalNote });
-      message.success(recommendHiring
-        ? 'Đã báo xung đột kèm đề xuất tuyển thêm cho RM.'
-        : 'Đã báo xung đột cho yêu cầu này.');
+      await tlRaiseConflict(target.id, { note });
+      message.success('Đã báo xung đột cho yêu cầu này.');
       navigate(LIST_PATH);
     } catch (err) {
       Modal.error({ title: 'Không báo được xung đột', content: errMsg(err, 'Báo xung đột thất bại.') });
@@ -219,7 +211,7 @@ export default function TLAllocationRequestDetailPage() {
             </Button>
             <div>
               <Title level={4} style={{ margin: 0 }}>
-                <SolutionOutlined style={{ color: '#52c41a', marginRight: 8 }} />
+                <SolutionOutlined style={{ color: '#237804', marginRight: 8 }} />
                 Yêu cầu nguồn lực #{id}
               </Title>
               <Space size={8} style={{ marginTop: 2 }}>
@@ -320,9 +312,9 @@ export default function TLAllocationRequestDetailPage() {
                         onChange={() => setAcceptConflict(false)}
                         options={cands.map((c) => ({
                           value: c.staffId,
-                          // Chỉ khoá khi CHẶN CỨNG (trùng phân bổ trong cùng dự án).
-                          // Vượt công suất chỉ tô đỏ, TL vẫn chọn được.
-                          disabled: c.hardBlocked,
+                          // Không khoá theo hardBlocked nữa — kể cả người đã có
+                          // task/phân bổ trùng dự án vẫn chọn được, chỉ tô đỏ cảnh
+                          // báo. TL vẫn được quyền gửi, xung đột do RM/Director xử lý.
                           // Kèm mã nhân viên vì hai người trùng tên sẽ ra hai dòng
                           // chữ y hệt nhau, không phân biệt được. Kèm luôn mức tải
                           // DỰ KIẾN sau khi thêm yêu cầu này — đó mới là con số quyết
@@ -330,7 +322,7 @@ export default function TLAllocationRequestDetailPage() {
                           label: `${c.fullName}${c.employeeCode ? ` (${c.employeeCode})` : ''}`
                             + ` · đang ${c.usedPercent ?? 0}% → nếu chọn: ${c.projectedPercent ?? 0}%`
                             + (c.available ? '' : ` — ${c.blockReason}`),
-                          style: (!c.available && !c.hardBlocked)
+                          style: !c.available
                             ? { color: '#cf1322', fontWeight: 500 } : undefined,
                         }))} />
                     </Form.Item>
@@ -376,11 +368,6 @@ export default function TLAllocationRequestDetailPage() {
         >
           {/* Trái: cảnh báo/khoá theo tình trạng công suất của ứng viên đang chọn. */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
-            {pickedHardBlocked && (
-              <Text type="danger" style={{ fontSize: 12 }}>
-                Không gửi được: {picked.blockReason}
-              </Text>
-            )}
             {pickedOver && (
               <Checkbox checked={acceptConflict} onChange={(e) => setAcceptConflict(e.target.checked)}>
                 <Text type="danger" style={{ fontSize: 13 }}>
@@ -389,16 +376,6 @@ export default function TLAllocationRequestDetailPage() {
               </Checkbox>
             )}
           </div>
-          {/* BF-04: đề xuất tuyển thêm khi không có ứng viên phù hợp. */}
-          {canSend && (
-            <Checkbox
-              checked={recommendHiring}
-              onChange={(e) => setRecommendHiring(e.target.checked)}
-              style={{ marginBottom: 8 }}
-            >
-              <Text style={{ fontSize: 13 }}>Đề xuất tuyển thêm nhân sự (RM sẽ lập yêu cầu tuyển dụng)</Text>
-            </Checkbox>
-          )}
           {/* Phải: các nút hành động. */}
           <Space>
             {canSend && (

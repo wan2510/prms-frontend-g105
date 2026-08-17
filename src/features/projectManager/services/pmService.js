@@ -12,6 +12,9 @@ export const createProject = (payload) => axiosClient.post('/pm/projects', paylo
 // payload: { projectName, status?, azureDevopsProjectId? }
 export const updateProject = (id, payload) => axiosClient.put(`/pm/projects/${id}`, payload);
 export const deleteProject = (id) => axiosClient.delete(`/pm/projects/${id}`);
+// PM tự đóng dự án (FULFILLED + ghi thời điểm đóng) / kích hoạt lại (ACTIVE, xoá thời điểm đóng).
+export const closeProject = (id) => axiosClient.post(`/pm/projects/${id}/close`);
+export const reactivateProject = (id) => axiosClient.post(`/pm/projects/${id}/reactivate`);
 
 // ── Task management (PRMS, hybrid) — BE: /api/pm/tasks ───────────────
 export const getTasks = (projectId, milestoneId) => {

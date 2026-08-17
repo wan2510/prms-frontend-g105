@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Form, Input, Select, DatePicker, Row, Col, Tag, Divider,
-  Alert, message, Modal, Typography,
+  Alert, message, Modal, Typography, Checkbox,
 } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -68,6 +68,7 @@ export default function StaffFormPage() {
           jobLevelId: dto.jobLevelId ?? undefined,
           systemRole: dto.systemRole,
           contractType: toFeContractType(dto.contractType),
+          coreEmployee: dto.coreEmployee ?? false,
           department: dto.department || '',
           skillIds: dto.skillIds || [],
           startDate: dto.startDate ? dayjs(dto.startDate, API_DATE_FORMAT) : null,
@@ -94,6 +95,7 @@ export default function StaffFormPage() {
         phone: values.phone || null,
         systemRole: values.systemRole,
         contractType: toDbContractType(values.contractType),
+        coreEmployee: !!values.coreEmployee,
         teamId: values.teamId || null,
         startDate: values.startDate ? values.startDate.format(API_DATE_FORMAT) : null,
         endDate: values.endDate ? values.endDate.format(API_DATE_FORMAT) : null,
@@ -333,6 +335,14 @@ export default function StaffFormPage() {
             </Form.Item>
           </Col>
         </Row>
+
+        <Divider orientation="left" orientationMargin={0}>Phân loại</Divider>
+        <Form.Item
+          name="coreEmployee" valuePropName="checked"
+          extra="Nhân viên cốt lõi được phép nhận effort vượt trần (100%); hệ thống vẫn tạo cảnh báo/xung đột quá tải để theo dõi."
+        >
+          <Checkbox>Đánh dấu là nhân viên cốt lõi</Checkbox>
+        </Form.Item>
 
         {!isEdit && (
           <Alert

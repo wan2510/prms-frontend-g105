@@ -18,6 +18,8 @@ import {
   getEscalationCases as _getEscalationCases,
   getEscalationCase as _getEscalationCase,
   recordDirectorDecision as _recordDirectorDecision,
+  createResolveWay as _createResolveWay,
+  castVote as _castVote,
 } from '../../ResourceManager/services/conflictService';
 
 import {
@@ -46,6 +48,13 @@ export const getDashboard = async () => unwrap(await axiosClient.get('/director/
 // chế khác chưa được ConflictService dùng tới).
 export const getConflictCases = async (params) => toList(unwrap(await _getConflictCases(params)));
 export const getConflictCase = async (caseId) => unwrap(await _getConflictCase(caseId));
+
+// SCR-36 — Director cũng đề xuất phương án / bầu chọn được, giống TL/PM/RM, ngay
+// cả khi vụ việc đã ở trạng thái RAISING (đã trình lên) — BE mở riêng cho Director.
+export const createResolveWay = async (caseId, payload) => unwrap(await _createResolveWay(caseId, payload));
+// payload: { optionType, description }
+export const castVote = async (proposalId, payload) => unwrap(await _castVote(proposalId, payload));
+// payload: { decision: 'APPROVE' | 'REJECT', comment? }
 
 // ── Escalation (UC-20 → UC-23, BF-06) ───────────────────────────────────
 // GET /api/escalations giờ trả toàn bộ lịch sử (không chỉ PENDING) — FT-31.

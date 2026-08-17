@@ -6,11 +6,12 @@ import {
 } from 'antd';
 import {
   PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined,
-  ProjectOutlined, CloudOutlined
+  ProjectOutlined, CloudOutlined, CheckCircleOutlined, RedoOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
   getMyProjects, createProject, updateProject, deleteProject,
+  closeProject, reactivateProject,
   getAzureStatus, getAzureProjects, getProjectTypes
 } from '../services/pmService';
 import { PROJECT_STATUS } from '../../../utils/enums';
@@ -113,6 +114,26 @@ export default function PMProjectsPage() {
     }
   };
 
+  const doClose = async (record) => {
+    try {
+      await closeProject(record.projectId);
+      message.success('Đã đóng dự án.');
+      fetchProjects();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Không đóng được dự án.');
+    }
+  };
+
+  const doReactivate = async (record) => {
+    try {
+      await reactivateProject(record.projectId);
+      message.success('Đã kích hoạt lại dự án.');
+      fetchProjects();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Không kích hoạt lại được dự án.');
+    }
+  };
+
   // Gợi ý id project Azure (khi đã cấu hình) cho ô nhập liên kết
   const azureOptions = azureProjects.map((p) => ({ value: p.id, label: `${p.name} (${p.id})` }));
 
@@ -129,16 +150,32 @@ export default function PMProjectsPage() {
     { title: 'Thời gian', key: 'timeline', width: 190, render: (_, r) => r.startDate && r.endDate ? `${dayjs(r.startDate).format('DD/MM/YYYY')} → ${dayjs(r.endDate).format('DD/MM/YYYY')}` : 'Chưa thiết lập' },
     { title: 'Ngày tạo', dataIndex: 'createdAt', key: 'createdAt', width: 120, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
     {
-      title: 'Hành động', key: 'action', width: 120, fixed: 'right',
-      // stopPropagation: bấm Sửa/Xoá không kích hoạt row-click mở trang chi tiết.
-      render: (_, r) => (
-        <Space size="small" onClick={(e) => e.stopPropagation()}>
-          <Tooltip title="Sửa"><Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} /></Tooltip>
-          <Popconfirm title="Xoá dự án này?" onConfirm={() => doDelete(r)} okText="Xoá" cancelText="Hủy">
-            <Button type="text" size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
-        </Space>
-      )
+      title: 'Thời điểm đóng', dataIndex: 'closedAt', key: 'closedAt', width: 150,
+      render: (v) => v ? <Text type="secondary">{dayjs(v).format('DD/MM/YYYY HH:mm')}</Text> : '—'
+    },
+    {
+      title: 'Hành động', key: 'action', width: 190, fixed: 'right',
+      // stopPropagation: bấm nút hành động không kích hoạt row-click mở trang chi tiết.
+      render: (_, r) => {
+        const closed = !!r.closedAt || r.status === 'FULFILLED';
+        return (
+          <Space size="small" onClick={(e) => e.stopPropagation()}>
+            <Tooltip title="Sửa"><Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} /></Tooltip>
+            {closed ? (
+              <Popconfirm title="Kích hoạt lại dự án này?" onConfirm={() => doReactivate(r)} okText="Kích hoạt" cancelText="Hủy">
+                <Tooltip title="Kích hoạt lại"><Button type="text" size="small" icon={<RedoOutlined />} /></Tooltip>
+              </Popconfirm>
+            ) : (
+              <Popconfirm title="Đóng dự án này?" description="Dự án sẽ chuyển sang trạng thái Hoàn thành." onConfirm={() => doClose(r)} okText="Đóng" cancelText="Hủy">
+                <Tooltip title="Đóng dự án"><Button type="text" size="small" icon={<CheckCircleOutlined />} style={{ color: '#237804' }} /></Tooltip>
+              </Popconfirm>
+            )}
+            <Popconfirm title="Xoá dự án này?" onConfirm={() => doDelete(r)} okText="Xoá" cancelText="Hủy">
+              <Button type="text" size="small" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
+          </Space>
+        );
+      }
     }
   ];
 

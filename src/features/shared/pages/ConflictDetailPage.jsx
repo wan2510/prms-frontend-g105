@@ -524,7 +524,7 @@ export default function ConflictDetailPage() {
                 {/* 'Bắt đầu phân tích' đã chuyển sang thẻ Phương án (mở cho TL/PM/RM). */}
                 {status === 'ANALYSING' && (
                   <>
-                    <Button icon={<CheckCircleOutlined />} style={{ color: '#52c41a', borderColor: '#52c41a' }}
+                    <Button icon={<CheckCircleOutlined />} style={{ color: '#237804', borderColor: '#237804' }}
                       onClick={() => { closeForm.setFieldsValue({ action: 'RESOLVE' }); setCloseOpen(true); }}
                     >Đánh dấu đã xử lý</Button>
                     <Button danger icon={<ArrowUpOutlined />}

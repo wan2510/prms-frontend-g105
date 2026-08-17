@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Card, Table, Tag, Button, Modal, Form, Select, Input,
-  message, Descriptions, Radio, Space, Popconfirm,
+  message, Descriptions, Alert, Space, Popconfirm,
 } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -28,7 +28,6 @@ function MySkillRequestsPage() {
   const [editingId, setEditingId] = useState(null); // null = đang tạo mới
   const [respondTarget, setRespondTarget] = useState(null); // EvaluationScheduleDto
   const [form] = Form.useForm();
-  const [respondForm] = Form.useForm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -107,23 +106,16 @@ function MySkillRequestsPage() {
     }
   };
 
-  const handleRespond = () => {
-    respondForm.validateFields().then(async (values) => {
-      try {
-        await respondEvaluationSchedule(respondTarget.id, {
-          decision: values.decision,
-          reason: values.reason,
-        });
-        message.success(values.decision === 'ACCEPT'
-          ? 'Đã xác nhận lịch đánh giá.'
-          : 'Đã từ chối lịch, TL có thể gửi lịch mới.');
-        setRespondTarget(null);
-        respondForm.resetFields();
-        load();
-      } catch (err) {
-        message.error(err?.response?.data?.message || 'Có lỗi xảy ra.');
-      }
-    }).catch(() => { /* lỗi validate đã hiển thị ngay dưới từng ô */ });
+  // Nhân viên BẮT BUỘC tuân thủ lịch đánh giá TL đặt — chỉ còn xác nhận, không từ chối.
+  const handleRespond = async () => {
+    try {
+      await respondEvaluationSchedule(respondTarget.id, { decision: 'ACCEPT' });
+      message.success('Đã xác nhận lịch đánh giá.');
+      setRespondTarget(null);
+      load();
+    } catch (err) {
+      message.error(err?.response?.data?.message || 'Có lỗi xảy ra.');
+    }
   };
 
   const columns = [
@@ -157,7 +149,7 @@ function MySkillRequestsPage() {
           <Space size={4} wrap>
             {s && s.status === 'PENDING' && (
               <Button size="small" type="primary" onClick={() => setRespondTarget(s)}>
-                Phản hồi lịch
+                Xác nhận lịch
               </Button>
             )}
             {editable && (
@@ -224,11 +216,11 @@ function MySkillRequestsPage() {
       </Modal>
 
       <Modal
-        title="Phản hồi lịch đánh giá"
+        title="Xác nhận lịch đánh giá"
         open={!!respondTarget}
         onOk={handleRespond}
-        onCancel={() => { setRespondTarget(null); respondForm.resetFields(); }}
-        okText="Xác nhận"
+        onCancel={() => setRespondTarget(null)}
+        okText="Xác nhận tham gia"
       >
         {respondTarget && (
           <>
@@ -240,17 +232,11 @@ function MySkillRequestsPage() {
               <Descriptions.Item label="Phạm vi đánh giá">{respondTarget.scope || '—'}</Descriptions.Item>
               <Descriptions.Item label="Team Lead">{respondTarget.teamLeadName || '—'}</Descriptions.Item>
             </Descriptions>
-            <Form form={respondForm} layout="vertical" initialValues={{ decision: 'ACCEPT' }}>
-              <Form.Item name="decision" label="Bạn có đồng ý với lịch này không?">
-                <Radio.Group>
-                  <Radio value="ACCEPT">Đồng ý</Radio>
-                  <Radio value="DECLINE">Không đồng ý</Radio>
-                </Radio.Group>
-              </Form.Item>
-              <Form.Item name="reason" label="Lý do (nếu không đồng ý)" rules={[{ max: 300, message: 'Tối đa 300 ký tự' }]}>
-                <Input.TextArea rows={2} />
-              </Form.Item>
-            </Form>
+            <Alert
+              type="info"
+              showIcon
+              message="Lịch đánh giá do Team Lead đặt là bắt buộc. Bạn cần xác nhận tham gia; nếu vướng thời gian, hãy trao đổi để Team Lead cập nhật lại lịch."
+            />
           </>
         )}
       </Modal>
