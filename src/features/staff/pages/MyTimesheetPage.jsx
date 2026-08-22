@@ -32,7 +32,7 @@ function readLoad(peak) {
   if (v > OVER_AT) return { color: '#cf1322', status: 'exception', label: 'Quá tải', hint: 'Có ngày bạn được giao nhiều hơn 100% một ngày công. Hãy báo Team Lead hoặc PM để giãn hạn.' };
   if (v >= WARN_AT) return { color: '#d46b08', status: 'normal', label: 'Gần đầy', hint: 'Lịch của bạn gần kín. Nhận thêm việc mới sẽ dễ trễ hạn.' };
   if (v > 0) return { color: '#237804', status: 'normal', label: 'Bình thường', hint: 'Khối lượng hiện tại trong khả năng.' };
-  return { color: '#8c8c8c', status: 'normal', label: 'Chưa có việc', hint: 'Chưa có task nào đang hiệu lực có đủ giờ kế hoạch và ngày.' };
+  return { color: 'var(--prms-text-secondary)', status: 'normal', label: 'Chưa có việc', hint: 'Chưa có task nào đang hiệu lực có đủ giờ kế hoạch và ngày.' };
 }
 
 const fmtPct = (v) => (v == null ? '—' : `${Number(v)}%`);

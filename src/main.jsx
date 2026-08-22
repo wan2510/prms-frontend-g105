@@ -7,8 +7,10 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import App from './App';
+import { antdTheme } from './utils/theme';
 import 'antd/dist/reset.css';
 import './assets/styles/global.css';
+import './assets/styles/theme.css';
 
 // Lịch làm việc + hiển thị thời gian theo giờ Hà Nội (Asia/Ho_Chi_Minh).
 dayjs.extend(utc);
@@ -24,21 +26,13 @@ const queryClient = new QueryClient({
   },
 });
 
-// Theme: tăng tương phản cho nội dung quan trọng trên nền sáng. Ant Design mặc
-// định dùng xanh lá nhạt (#237804) cho "success"/highlight, khó đọc trên nền
-// trắng — nâng sang tông xanh lá ĐẬM để chữ %/tag/thông tin nổi bật dễ nhìn.
-const theme = {
-  token: {
-    colorSuccess: '#237804',
-    colorSuccessText: '#135200',
-    colorSuccessBorder: '#237804',
-  },
-};
-
+// Theme: bộ token màu ngữ nghĩa tập trung (utils/theme.js) — nâng tương phản cho
+// success/error/warning để chữ %/tag/thông tin quan trọng nổi bật trên nền trắng,
+// đồng thời mọi component antd dùng CHUNG một bảng màu thay vì hex rải rác.
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <ConfigProvider theme={theme}>
+      <ConfigProvider theme={antdTheme}>
         <BrowserRouter>
           <App />
         </BrowserRouter>

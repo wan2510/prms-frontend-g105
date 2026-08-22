@@ -27,7 +27,7 @@ const StaffProfilePage = () => {
         <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
           <UserOutlined /> Thông tin tài khoản
         </h2>
-        <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
+        <p style={{ margin: '4px 0 0', color: 'var(--prms-text-secondary)', fontSize: 13 }}>
           Xem và quản lý thông tin hồ sơ nhân sự của nhân viên trên hệ thống.
         </p>
       </div>

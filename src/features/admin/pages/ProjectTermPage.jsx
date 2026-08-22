@@ -137,7 +137,7 @@ function ProjectTermPage() {
       render: (_, r) => (
         <Space direction="vertical" size={0}>
           <span style={{ fontWeight: 600 }}>{r.name}</span>
-          <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#888' }}>{r.code}</span>
+          <span style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--prms-text-secondary)' }}>{r.code}</span>
         </Space>
       ),
     },
@@ -145,14 +145,14 @@ function ProjectTermPage() {
       title: 'Thời gian', key: 'duration',
       render: (_, r) => (
         <Space>
-          <CalendarOutlined style={{ color: '#888' }} />
+          <CalendarOutlined style={{ color: 'var(--prms-text-secondary)' }} />
           <span style={{ fontSize: 13 }}>{r.startDate} → {r.endDate}</span>
         </Space>
       ),
     },
     {
       title: 'Dự án', dataIndex: 'projects', key: 'projects', width: 100,
-      render: (n) => <Badge count={n} showZero color={n > 0 ? '#185FA5' : '#d9d9d9'} />,
+      render: (n) => <Badge count={n} showZero color={n > 0 ? '#185FA5' : 'var(--prms-border)'} />,
     },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 140,
@@ -162,7 +162,7 @@ function ProjectTermPage() {
       },
     },
     { title: 'Ngày tạo', dataIndex: 'createdAt', key: 'createdAt', width: 110,
-      render: (d) => <span style={{ fontSize: 13, color: '#888' }}>{d}</span>,
+      render: (d) => <span style={{ fontSize: 13, color: 'var(--prms-text-secondary)' }}>{d}</span>,
     },
     {
       title: 'Thao tác', key: 'action', width: 110,
@@ -201,7 +201,7 @@ function ProjectTermPage() {
           <ProjectOutlined style={{ marginRight: 8, color: '#722ed1' }} />
           Danh mục kỳ dự án
         </h2>
-        <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
+        <p style={{ margin: '4px 0 0', color: 'var(--prms-text-secondary)', fontSize: 13 }}>
           Quản lý kỳ dự án — tạo, cập nhật và đóng term
         </p>
       </div>
@@ -257,7 +257,7 @@ function ProjectTermPage() {
                   children: (
                     <div>
                       <div style={{ fontWeight: 600 }}>{t.name}</div>
-                      <div style={{ fontSize: 12, color: '#888' }}>
+                      <div style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>
                         {t.startDate} → {t.endDate}
                       </div>
                       <Tag

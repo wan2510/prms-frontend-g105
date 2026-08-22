@@ -213,7 +213,7 @@ export default function SystemConfigPage() {
           <CloudOutlined style={{ marginRight: 8, color: '#0078d4' }} />
           Cấu hình hệ thống
         </h2>
-        <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
+        <p style={{ margin: '4px 0 0', color: 'var(--prms-text-secondary)', fontSize: 13 }}>
           Tham số của mô hình tính effort và cấu hình tích hợp Azure DevOps.
         </p>
       </div>

@@ -26,6 +26,8 @@ import SystemConfigPage   from '../features/admin/pages/SystemConfigPage';
 import DirectorDashboard          from '../features/director/pages/DirectorDashboard.jsx';
 import DirectorResolveWaysPage    from '../features/director/pages/DirectorResolveWaysPage.jsx';
 import DirectorEscalationPage     from '../features/director/pages/DirectorEscalationPage.jsx';
+import DirectorEscalationDetailPage from '../features/director/pages/DirectorEscalationDetailPage.jsx';
+import DirectorReportApprovalPage from '../features/director/pages/DirectorReportApprovalPage.jsx';
 import DirectorHiringRequestsPage from '../features/director/pages/DirectorHiringRequestsPage.jsx';
 import DirectorReportsPage        from '../features/director/pages/DirectorReportsPage.jsx';
 import DirectorProjectsPage       from '../features/director/pages/DirectorProjectsPage.jsx';
@@ -63,6 +65,7 @@ import PMTasksPage             from '../features/projectManager/pages/PMTasksPag
 import TaskFormPage            from '../features/projectManager/pages/TaskFormPage';
 import PMTaskApprovalPage      from '../features/projectManager/pages/PMTaskApprovalPage';
 import PMProjectsPage          from '../features/projectManager/pages/PMProjectsPage';
+import PMProjectStaffPage      from '../features/projectManager/pages/PMProjectStaffPage';
 import PMReportsPage           from '../features/projectManager/pages/PMReportsPage';
 import PMPlanningPage          from '../features/projectManager/pages/PMPlanningPage';
 import PMAllocationRequestsPage from '../features/projectManager/pages/PMAllocationRequestsPage';
@@ -92,6 +95,7 @@ import ResolveWaysPage from '../features/shared/pages/ResolveWaysPage';
 import TimesheetWorkloadPage from '../features/shared/pages/TimesheetWorkloadPage';
 import ConflictListPage from '../features/shared/pages/ConflictListPage';
 import ConflictDetailPage from '../features/shared/pages/ConflictDetailPage';
+import ReportComposePage from '../features/shared/pages/ReportComposePage.jsx';
 import TimesheetApprovalPage from '../features/shared/pages/TimesheetApprovalPage';
 
 function AppRoutes() {
@@ -121,8 +125,11 @@ function AppRoutes() {
         <Route path="/director/conflicts/:caseId" element={<RoleRoute allowedRoles={['DIRECTOR']}><ConflictDetailPage /></RoleRoute>} />
         <Route path="/director/conflicts/:caseId/resolve-ways" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorResolveWaysPage /></RoleRoute>} />
         <Route path="/director/escalations" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorEscalationPage /></RoleRoute>} />
+        <Route path="/director/escalations/:escalationId" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorEscalationDetailPage /></RoleRoute>} />
         <Route path="/director/hr-requests" element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorHiringRequestsPage /></RoleRoute>} />
-        <Route path="/director/reports"     element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorReportsPage /></RoleRoute>} />
+        <Route path="/director/reports"     element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorReportApprovalPage /></RoleRoute>} />
+        {/* Luồng báo cáo DOCX mới — người gửi PM/RM/TL/HR soạn & gửi */}
+        <Route path="/reports" element={<RoleRoute allowedRoles={['PROJECT_MANAGER','RESOURCE_MANAGER','TEAM_LEAD','HR']}><ReportComposePage /></RoleRoute>} />
         <Route path="/director/resolve-ways" element={<RoleRoute allowedRoles={['DIRECTOR']}><ResolveWaysPage /></RoleRoute>} />
         <Route path="/director/projects"    element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorProjectsPage /></RoleRoute>} />
         <Route path="/director/tasks"       element={<RoleRoute allowedRoles={['DIRECTOR']}><DirectorTasksPage /></RoleRoute>} />
@@ -168,6 +175,7 @@ function AppRoutes() {
         {/* PROJECT MANAGER */}
         <Route path="/pm/dashboard"  element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><ProjectManagerDashboard /></RoleRoute>} />
         <Route path="/pm/projects"   element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMProjectsPage /></RoleRoute>} />
+        <Route path="/pm/project-staff" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMProjectStaffPage /></RoleRoute>} />
         {/* Phase 6 — chi tiết một dự án (bấm dòng ở "Projects của tôi" để mở). */}
         <Route path="/pm/projects/:id" element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMProjectDetailPage /></RoleRoute>} />
         <Route path="/pm/tasks"      element={<RoleRoute allowedRoles={['PROJECT_MANAGER']}><PMTasksPage /></RoleRoute>} />

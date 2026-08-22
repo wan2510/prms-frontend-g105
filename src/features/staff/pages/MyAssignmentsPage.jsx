@@ -4,26 +4,14 @@ import { ScheduleOutlined, ProjectOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { getMyAssignments, getMySchedule, getStaffDashboard } from '../services/staffSelfService';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
+// Trạng thái PERSISTED của dòng allocation (row status) — dùng CHUNG từ enums,
+// không khai lại cục bộ (FE-DUP-003). ĐỪNG nhầm với ASSIGNMENT_TIMELINE_STATUS.
+import { ASSIGNMENT_STATUS, colorOf, labelOf } from '../../../utils/enums';
 
 // Backend ghi status bằng CHỮ HOA ('CONFIRMED', 'COMPLETED'...) theo chk_alloc_status,
 // nên mọi so sánh ở đây phải chuẩn hoá về chữ hoa — trước đây so khớp đúng-chữ với
 // 'Confirmed'/'Active' nên tổng % luôn ra 0 và Tag hiển thị trạng thái thô.
 const norm = (s) => (s || '').trim().toUpperCase();
-
-const STATUS_COLORS = {
-  PROPOSED:  'default',
-  CONFIRMED: 'blue',
-  ACTIVE:    'green',
-  COMPLETED: 'purple',
-  CANCELLED: 'red',
-};
-const STATUS_LABELS = {
-  PROPOSED:  'Chờ xác nhận',
-  CONFIRMED: 'Đã xác nhận',
-  ACTIVE:    'Đang thực hiện',
-  COMPLETED: 'Đã hoàn thành',
-  CANCELLED: 'Đã hủy',
-};
 
 /**
  * Hoàn thiện chức năng role Staff — thay cho 2 mục menu trước đây trỏ vào trang chưa tồn tại
@@ -78,11 +66,11 @@ function MyAssignmentsPage() {
     },
     {
       title: 'PM phụ trách', dataIndex: 'projectManagerName', key: 'projectManagerName', width: 150,
-      render: (v) => v || <span style={{ color: '#ccc' }}>—</span>,
+      render: (v) => v || <span style={{ color: 'var(--prms-disabled)' }}>—</span>,
     },
     {
       title: 'Nhóm', dataIndex: 'teamName', key: 'teamName', width: 130,
-      render: (v) => v || <span style={{ color: '#ccc' }}>—</span>,
+      render: (v) => v || <span style={{ color: 'var(--prms-disabled)' }}>—</span>,
     },
     {
       title: '% Phân bổ', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 140,
@@ -94,11 +82,11 @@ function MyAssignmentsPage() {
     },
     {
       title: 'Kết thúc', dataIndex: 'endDate', key: 'endDate', width: 110,
-      render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : <span style={{ color: '#ccc' }}>Không xác định</span>,
+      render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : <span style={{ color: 'var(--prms-disabled)' }}>Không xác định</span>,
     },
     {
       title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 140,
-      render: (s) => <Tag color={STATUS_COLORS[norm(s)] || 'default'}>{STATUS_LABELS[norm(s)] || s}</Tag>,
+      render: (s) => <Tag color={colorOf(ASSIGNMENT_STATUS, norm(s))}>{labelOf(ASSIGNMENT_STATUS, norm(s))}</Tag>,
     },
   ];
 
@@ -120,7 +108,7 @@ function MyAssignmentsPage() {
         }
       >
         {mode === 'upcoming' && (
-          <p style={{ color: '#888', fontSize: 13, marginTop: -8, marginBottom: 16 }}>
+          <p style={{ color: 'var(--prms-text-secondary)', fontSize: 13, marginTop: -8, marginBottom: 16 }}>
             Tổng % phân bổ hiện tại: <b style={{ color: totalActiveAllocation > 100 ? '#ff4d4f' : '#185FA5' }}>
               {totalActiveAllocation == null ? '—' : `${totalActiveAllocation}%`}
             </b>

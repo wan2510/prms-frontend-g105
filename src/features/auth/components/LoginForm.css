@@ -1,5 +1,5 @@
 .input-icon {
-  color: #bbb;
+  color: var(--prms-text-secondary);
 }
 
 .login-form-forgot {

@@ -162,10 +162,10 @@ export default function LeaveApprovalPage({ mode }) {
         {target && (
           <Form form={form} layout="vertical" initialValues={{ decision: 'APPROVE' }}>
             <p><b>{target.staffName}</b></p>
-            <p style={{ color: '#888' }}>
+            <p style={{ color: 'var(--prms-text-secondary)' }}>
               {dayjs(target.startDate).format('DD/MM/YYYY')} → {dayjs(target.endDate).format('DD/MM/YYYY')}
             </p>
-            <p style={{ color: '#888' }}>{target.reason}</p>
+            <p style={{ color: 'var(--prms-text-secondary)' }}>{target.reason}</p>
 
             {/* Đơn từng bị RM yêu cầu xem xét lại thì phải cho TL thấy lý do. */}
             {(target.decisionReason || '').startsWith('[RM yêu cầu xem xét lại]') && (

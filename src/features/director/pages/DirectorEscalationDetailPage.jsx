@@ -188,7 +188,7 @@ export default function DirectorEscalationDetailPage() {
             {detail.finalAnalysis ? (
               <>
                 <Divider orientation="left">Báo cáo phân tích kỹ thuật từ RM</Divider>
-                <Paragraph style={{ background: '#fafafa', padding: 12, borderRadius: 4 }}>{detail.finalAnalysis}</Paragraph>
+                <Paragraph style={{ background: 'var(--prms-surface-alt)', padding: 12, borderRadius: 4 }}>{detail.finalAnalysis}</Paragraph>
               </>
             ) : (
               <Alert type="info" showIcon style={{ marginTop: 8 }}

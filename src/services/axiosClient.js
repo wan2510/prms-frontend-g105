@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { Modal } from 'antd';
+import { Modal, message } from 'antd';
 
 const axiosClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080/api',
@@ -29,36 +29,56 @@ axiosClient.interceptors.request.use(
 // Chặn hiện nhiều hộp thoại "hết phiên" khi nhiều request cùng nhận 401 một lúc.
 let sessionExpiredShown = false;
 
+// Một Promise KHÔNG BAO GIỜ resolve/reject. Trả về nó cho những request bị "hết
+// phiên": nhờ đó khối .catch() ở từng trang KHÔNG chạy, nên người dùng sẽ KHÔNG
+// thấy toast mơ hồ kiểu "Không tải được danh sách dự án" đè lên. Chỉ còn đúng MỘT
+// thông báo rõ ràng "Phiên đăng nhập đã hết hạn". App dù sao cũng sắp chuyển sang
+// /login nên việc "treo" các request dở dang này là vô hại.
+const NEVER = new Promise(() => {});
+
+function handleSessionExpired() {
+  if (sessionExpiredShown) return;
+  sessionExpiredShown = true;
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  // Dọn mọi toast lỗi đang hiển thị (nếu một request khác đã kịp báo trước đó) để
+  // màn hình chỉ còn lại thông báo hết phiên rõ ràng.
+  message.destroy();
+  Modal.warning({
+    title: 'Phiên đăng nhập đã hết hạn',
+    content:
+      'Phiên làm việc của bạn đã hết hạn (sau 30 phút không thao tác). ' +
+      'Đây KHÔNG phải lỗi hệ thống — vui lòng đăng nhập lại để tiếp tục.',
+    okText: 'Đăng nhập lại',
+    centered: true,
+    maskClosable: false,
+    keyboard: false,
+    onOk: () => {
+      sessionExpiredShown = false;
+      window.location.href = '/login';
+    },
+  });
+}
+
 // Xử lý response lỗi chung
 axiosClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
     const status = error.response?.status;
+
+    // ── HẾT PHIÊN (401) ──────────────────────────────────────────────────────
+    // Chỉ coi là "HẾT PHIÊN" khi người dùng ĐANG đăng nhập (có token) — token hết
+    // hạn sau 30 phút. 401 khi CHƯA có token (vd sai mật khẩu lúc đăng nhập) thì
+    // để màn Login tự báo lỗi, KHÔNG hiện hộp thoại hết phiên.
     if (status === 401) {
-      // Chỉ coi là "HẾT PHIÊN" khi người dùng ĐANG đăng nhập (có token) — token
-      // hết hạn sau 30 phút. 401 khi CHƯA có token (vd sai mật khẩu lúc đăng nhập)
-      // để màn Login tự báo lỗi, không hiện hộp thoại hết phiên.
       const wasLoggedIn = !!localStorage.getItem('token');
-      if (wasLoggedIn && !sessionExpiredShown) {
-        sessionExpiredShown = true;
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        // Hộp thoại nhỏ: bấm bất cứ thao tác nào sau khi hết phiên đều hiện cảnh
-        // báo này (mọi thao tác đều gọi API → nhận 401 → vào đây).
-        Modal.warning({
-          title: 'Phiên đăng nhập đã hết hạn',
-          content: 'Phiên làm việc của bạn đã hết hạn sau 30 phút. Vui lòng đăng nhập lại để tiếp tục.',
-          okText: 'Đăng nhập lại',
-          centered: true,
-          maskClosable: false,
-          keyboard: false,
-          onOk: () => {
-            sessionExpiredShown = false;
-            window.location.href = '/login';
-          },
-        });
+      if (wasLoggedIn) {
+        handleSessionExpired();
+        // Nuốt lỗi: .catch() ở trang sẽ không chạy → không còn toast mơ hồ nào khác.
+        return NEVER;
       }
     }
+
     return Promise.reject(error);
   }
 );

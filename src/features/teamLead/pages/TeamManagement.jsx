@@ -13,18 +13,15 @@ import {
   assignMember, removeAssignment
 } from '../services/tlService';
 import PlannedHoursField from '../../shared/components/PlannedHoursField';
+// Row status của allocation — dùng CHUNG từ enums (FE-DUP-003). Trước đây khai
+// cục bộ bằng key Title-case ('Proposed'...) nhưng backend ghi CHỮ HOA, nên nhãn
+// luôn rơi về giá trị thô — nay chuẩn hoá qua norm() + map dùng chung.
+import { ASSIGNMENT_STATUS } from '../../../utils/enums';
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
 
-// Trạng thái Assignment (giá trị entity Backend)
-const ASSIGN_STATUS = {
-  Proposed:  { color: 'default', label: 'Chờ xác nhận' },
-  Confirmed: { color: 'blue',    label: 'Đã xác nhận' },
-  Active:    { color: 'green',   label: 'Đang thực hiện' },
-  Completed: { color: 'purple',  label: 'Hoàn thành' },
-  Cancelled: { color: 'red',     label: 'Đã hủy' },
-};
+const norm = (s) => (s || '').trim().toUpperCase();
 
 export default function TeamManagement() {
   const [members, setMembers] = useState([]);
@@ -135,7 +132,7 @@ export default function TeamManagement() {
     { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', render: (v) => v || '—' },
     { title: 'Cấp bậc', dataIndex: 'jobLevelName', key: 'jobLevelName', render: (v) => v || '—' },
     {
-      title: '% Phân bổ', dataIndex: 'totalAllocationPercent', key: 'alloc', width: 150,
+      title: '% Phân bổ', dataIndex: 'totalAllocationPercent', key: 'alloc', width: 150, align: 'center',
       render: (v) => <Progress percent={v} size="small" status={v > 100 ? 'exception' : 'normal'} />
     },
     {
@@ -145,7 +142,7 @@ export default function TeamManagement() {
         : <Text type="secondary">Chưa có</Text>
     },
     {
-      title: 'Hành động', key: 'action', width: 200, fixed: 'right',
+      title: 'Hành động', key: 'action', width: 200, fixed: 'right', align: 'center',
       render: (_, r) => (
         <Space size="small">
           <Button size="small" icon={<UsergroupAddOutlined />} onClick={() => openAssign(r)}>Gán dự án</Button>
@@ -157,12 +154,12 @@ export default function TeamManagement() {
 
   const detailColumns = [
     { title: 'Dự án', dataIndex: 'projectName', key: 'projectName' },
-    { title: '% Phân bổ', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 100, render: (v) => <Tag color="blue">{v}%</Tag> },
-    { title: 'Bắt đầu', dataIndex: 'startDate', key: 'startDate', width: 110, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
-    { title: 'Kết thúc', dataIndex: 'endDate', key: 'endDate', width: 110, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
-    { title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 130, render: (s) => { const c = ASSIGN_STATUS[s]; return <Tag color={c?.color ?? 'default'}>{c?.label ?? s}</Tag>; } },
+    { title: '% Phân bổ', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 100, align: 'center', render: (v) => <Tag color="blue">{v}%</Tag> },
+    { title: 'Bắt đầu', dataIndex: 'startDate', key: 'startDate', width: 110, align: 'center', render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
+    { title: 'Kết thúc', dataIndex: 'endDate', key: 'endDate', width: 110, align: 'center', render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
+    { title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 130, align: 'center', render: (s) => { const c = ASSIGNMENT_STATUS[norm(s)]; return <Tag color={c?.color ?? 'default'}>{c?.label ?? s}</Tag>; } },
     {
-      title: '', key: 'act', width: 60,
+      title: '', key: 'act', width: 60, align: 'center',
       render: (_, r) => r.status !== 'Cancelled' ? (
         <Popconfirm title="Gỡ phân công này?" onConfirm={() => doRemove(r.assignmentId)} okText="Gỡ" cancelText="Hủy">
           <Button type="text" size="small" danger icon={<DeleteOutlined />} />

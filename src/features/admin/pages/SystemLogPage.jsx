@@ -132,7 +132,7 @@ function SystemLogPage() {
       render: (_, r) => (
         <Space direction="vertical" size={0}>
           <Tag bordered={false} color="default">{r.entityType}</Tag>
-          <span style={{ fontSize: 11, color: '#888', fontFamily: 'monospace' }}>
+          <span style={{ fontSize: 11, color: 'var(--prms-text-secondary)', fontFamily: 'monospace' }}>
             {r.entityId ? String(r.entityId).substring(0, 8) + '...' : '—'}
           </span>
         </Space>
@@ -143,7 +143,7 @@ function SystemLogPage() {
       render: (a) => (
         <Space direction="vertical" size={0}>
           <Tag color={ACTION_COLOR[a] || 'default'}>{ACTION_LABELS[a] || a}</Tag>
-          <span style={{ fontSize: 11, color: '#888', fontFamily: 'monospace' }}>{a}</span>
+          <span style={{ fontSize: 11, color: 'var(--prms-text-secondary)', fontFamily: 'monospace' }}>{a}</span>
         </Space>
       ),
     },
@@ -153,12 +153,12 @@ function SystemLogPage() {
         <Space>
           {r.oldValue
             ? <Tag color="default" style={{ fontSize: 10 }}>trước</Tag>
-            : <Tag color="default" style={{ fontSize: 10, color: '#bbb' }}>—</Tag>
+            : <Tag color="default" style={{ fontSize: 10, color: 'var(--prms-disabled)' }}>—</Tag>
           }
-          <span style={{ color: '#888' }}>→</span>
+          <span style={{ color: 'var(--prms-text-secondary)' }}>→</span>
           {r.newValue
             ? <Tag color="processing" style={{ fontSize: 10 }}>sau</Tag>
-            : <Tag color="default" style={{ fontSize: 10, color: '#bbb' }}>—</Tag>
+            : <Tag color="default" style={{ fontSize: 10, color: 'var(--prms-disabled)' }}>—</Tag>
           }
         </Space>
       ),
@@ -166,7 +166,7 @@ function SystemLogPage() {
     {
       title: 'IP', dataIndex: 'ipAddress', key: 'ipAddress', width: 130,
       render: (ip) => (
-        <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#888' }}>{ip || '—'}</span>
+        <span style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--prms-text-secondary)' }}>{ip || '—'}</span>
       ),
     },
   ];
@@ -178,7 +178,7 @@ function SystemLogPage() {
           <AuditOutlined style={{ marginRight: 8, color: '#722ed1' }} />
           System Audit Log
         </h2>
-        <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
+        <p style={{ margin: '4px 0 0', color: 'var(--prms-text-secondary)', fontSize: 13 }}>
           Lịch sử thao tác toàn hệ thống — Read-only, không thể chỉnh sửa hoặc xóa
         </p>
       </div>
@@ -237,7 +237,7 @@ function SystemLogPage() {
             Làm mới
           </Button>
           <Badge count={filtered.length} showZero color="#722ed1">
-            <span style={{ fontSize: 13, color: '#888' }}>kết quả</span>
+            <span style={{ fontSize: 13, color: 'var(--prms-text-secondary)' }}>kết quả</span>
           </Badge>
         </Space>
       </Card>

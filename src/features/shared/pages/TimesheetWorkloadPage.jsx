@@ -71,7 +71,7 @@ export default function TimesheetWorkloadPage() {
       <Row gutter={12} style={{ marginBottom: 12 }}>
         <Col xs={24} sm={10} md={8}>
           <Card size="small">
-            <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>Tổng workload hiện tại</div>
+            <div style={{ fontSize: 12, color: 'var(--prms-text-secondary)', marginBottom: 4 }}>Tổng workload hiện tại</div>
             {totalWorkload == null ? <Text type="secondary">—</Text> : (
               <>
                 <Progress
@@ -86,7 +86,7 @@ export default function TimesheetWorkloadPage() {
         </Col>
         <Col xs={24} sm={14} md={16}>
           <Card size="small">
-            <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>Phân bổ đang hiệu lực</div>
+            <div style={{ fontSize: 12, color: 'var(--prms-text-secondary)', marginBottom: 4 }}>Phân bổ đang hiệu lực</div>
             {assignments.filter((a) => a.status === 'Active' || a.status === 'Confirmed').length === 0
               ? <Text type="secondary">Chưa có phân bổ nào.</Text>
               : assignments
@@ -108,7 +108,7 @@ export default function TimesheetWorkloadPage() {
           const items = rows.filter((r) => col.statuses.includes(r.status));
           return (
             <Col key={col.key} xs={24} sm={12} md={6}>
-              <div style={{ background: '#fafafa', borderRadius: 6, padding: 8, minHeight: 200 }}>
+              <div style={{ background: 'var(--prms-surface-alt)', borderRadius: 6, padding: 8, minHeight: 200 }}>
                 <div style={{ fontWeight: 600, marginBottom: 8, display: 'flex', justifyContent: 'space-between' }}>
                   <span>{col.title}</span><Tag>{items.length}</Tag>
                 </div>
@@ -118,7 +118,7 @@ export default function TimesheetWorkloadPage() {
                     <Card key={t.taskId} size="small" style={{ marginBottom: 8 }} bodyStyle={{ padding: 10 }}
                       hoverable onClick={() => setDetail(t)}>
                       <div style={{ fontWeight: 600, marginBottom: 4 }}>{t.title}</div>
-                      <div style={{ fontSize: 12, color: '#888' }}>
+                      <div style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>
                         <ProjectOutlined style={{ marginRight: 4 }} />{t.projectName || '—'}
                         {t.dueDate ? ` · hạn ${dayjs(t.dueDate).format('DD/MM')}` : ''}
                       </div>

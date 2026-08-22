@@ -170,7 +170,7 @@ function ReportTermPage() {
       render: (_, r) => (
         <Space direction="vertical" size={0}>
           <span style={{ fontWeight: 600 }}>{r.name}</span>
-          <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#888' }}>{r.code}</span>
+          <span style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--prms-text-secondary)' }}>{r.code}</span>
         </Space>
       ),
     },
@@ -185,7 +185,7 @@ function ReportTermPage() {
       title: 'Thời gian', key: 'duration',
       render: (_, r) => (
         <Space>
-          <CalendarOutlined style={{ color: '#888' }} />
+          <CalendarOutlined style={{ color: 'var(--prms-text-secondary)' }} />
           <span style={{ fontSize: 13 }}>{r.startDate} → {r.endDate}</span>
         </Space>
       ),
@@ -197,7 +197,7 @@ function ReportTermPage() {
           <span style={{ fontWeight: 600, color: r.submitted === r.total ? '#52c41a' : '#fa8c16' }}>
             {r.submitted}/{r.total}
           </span>
-          <span style={{ fontSize: 11, color: '#888' }}>báo cáo đã nộp</span>
+          <span style={{ fontSize: 11, color: 'var(--prms-text-secondary)' }}>báo cáo đã nộp</span>
         </Space>
       ),
     },
@@ -210,7 +210,7 @@ function ReportTermPage() {
     },
     {
       title: 'Ngày tạo', dataIndex: 'createdAt', key: 'createdAt', width: 110,
-      render: (d) => <span style={{ fontSize: 13, color: '#888' }}>{d}</span>,
+      render: (d) => <span style={{ fontSize: 13, color: 'var(--prms-text-secondary)' }}>{d}</span>,
     },
     {
       title: 'Thao tác', key: 'action', width: 110,
@@ -249,7 +249,7 @@ function ReportTermPage() {
           <FileTextOutlined style={{ marginRight: 8, color: '#722ed1' }} />
           Danh mục kỳ báo cáo
         </h2>
-        <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
+        <p style={{ margin: '4px 0 0', color: 'var(--prms-text-secondary)', fontSize: 13 }}>
           Quản lý kỳ báo cáo — tạo, cập nhật và đóng term (UC-52)
         </p>
       </div>

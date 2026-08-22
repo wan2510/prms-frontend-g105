@@ -129,7 +129,7 @@ function MySkillRequestsPage() {
       title: 'Lịch đánh giá', key: 'schedule',
       render: (_, r) => {
         const s = scheduleOf(r.id);
-        if (!s) return <span style={{ color: '#ccc' }}>—</span>;
+        if (!s) return <span style={{ color: 'var(--prms-disabled)' }}>—</span>;
         return (
           <span>
             {dayjs(s.proposedTime).format('DD/MM/YYYY HH:mm')}{' '}

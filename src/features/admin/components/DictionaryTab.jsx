@@ -181,14 +181,14 @@ function DictionaryTab({ tabKey, fields }) {
       )}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <span style={{ color: '#888', fontSize: 13 }}>
+        <span style={{ color: 'var(--prms-text-secondary)', fontSize: 13 }}>
           Tổng: <strong>{data.length}</strong> mục
           {!isJobLevel && (
             <>
               &nbsp;|&nbsp;
               Active: <strong style={{ color: '#52c41a' }}>{activeCount}</strong>
               &nbsp;|&nbsp;
-              Inactive: <strong style={{ color: '#aaa' }}>{inactiveCount}</strong>
+              Inactive: <strong style={{ color: 'var(--prms-disabled)' }}>{inactiveCount}</strong>
             </>
           )}
         </span>

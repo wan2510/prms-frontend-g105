@@ -61,7 +61,7 @@ function DictionaryPage() {
     <div>
       <div style={{ marginBottom: 24 }}>
         <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Dictionary Management</h2>
-        <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
+        <p style={{ margin: '4px 0 0', color: 'var(--prms-text-secondary)', fontSize: 13 }}>
           Quản lý danh mục hệ thống — Skillset, Job Level, Job Position, Project Types, Report Types
         </p>
       </div>

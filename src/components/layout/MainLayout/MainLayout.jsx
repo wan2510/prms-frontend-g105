@@ -33,7 +33,7 @@ const MENU_BY_ROLE = {
         { key: '/director/conflicts',     icon: <WarningOutlined />,    label: 'Xung đột phân bổ' },
         { key: '/director/escalations',   icon: <AuditOutlined />,      label: 'Vụ việc trình lên' },
         { key: '/director/hr-requests',   icon: <SolutionOutlined />,   label: 'Yêu cầu tuyển dụng' },
-        { key: '/director/reports',       icon: <FileTextOutlined />,   label: 'Duyệt báo cáo' },
+        { key: '/director/reports',       icon: <FileTextOutlined />,   label: 'Báo cáo' },
     ],
 
     HR: [
@@ -41,7 +41,7 @@ const MENU_BY_ROLE = {
         { key: '/hr/employees',           icon: <UserOutlined />,       label: 'Quản lý nhân viên' },
         { key: '/hr/skill-requests',      icon: <BookOutlined />,       label: 'Yêu cầu kỹ năng' },
         { key: '/hr/hiring-requirements', icon: <SolutionOutlined />,   label: 'Yêu cầu tuyển dụng' },
-        { key: '/hr/report-list',         icon: <FileTextOutlined />,   label: 'Danh sách báo cáo' },
+        { key: '/reports',                icon: <FileTextOutlined />,   label: 'Báo cáo' },
         { key: '/hr/reports',             icon: <FileTextOutlined />,   label: 'Báo cáo nhân sự' },
     ],
 
@@ -56,19 +56,20 @@ const MENU_BY_ROLE = {
         { key: '/rm/conflicts',            icon: <WarningOutlined />,   label: 'Xung đột phân bổ' },
         { key: '/rm/hiring-requests',      icon: <SolutionOutlined />,  label: 'Yêu cầu tuyển dụng' },
         { key: '/rm/leave-requests',       icon: <CalendarOutlined />,  label: 'Đơn nghỉ phép' },
-        { key: '/rm/reports',              icon: <FileTextOutlined />,  label: 'Báo cáo' },
+        { key: '/reports',                 icon: <FileTextOutlined />,  label: 'Báo cáo' },
     ],
 
     PROJECT_MANAGER: [
         { key: '/pm/dashboard',  icon: <DashboardOutlined />, label: 'Tổng quan' },
         { key: '/pm/projects',   icon: <ProjectOutlined />,   label: 'Dự án của tôi' },
+        { key: '/pm/project-staff', icon: <TeamOutlined />,   label: 'Nhân sự dự án' },
         { key: '/pm/planning',   icon: <FlagOutlined />,      label: 'Kế hoạch dự án' },
         { key: '/pm/tasks',      icon: <ScheduleOutlined />,  label: 'Quản lý công việc' },
         { key: '/pm/allocation-requests', icon: <SolutionOutlined />, label: 'Yêu cầu nguồn lực' },
         { key: '/pm/task-approval', icon: <CheckCircleOutlined />, label: 'Duyệt công việc nộp về' },
         { key: '/pm/timesheet-approval', icon: <ClockCircleOutlined />, label: 'Duyệt chấm công' },
         { key: '/pm/conflicts',  icon: <WarningOutlined />,   label: 'Xung đột phân bổ' },
-        { key: '/pm/reports',    icon: <FileTextOutlined />,  label: 'Báo cáo' },
+        { key: '/reports',       icon: <FileTextOutlined />,  label: 'Báo cáo' },
         { key: '/pm/timesheet',  icon: <ClockCircleOutlined />, label: 'Tải việc / Daily Effort' },
     ],
 
@@ -79,7 +80,7 @@ const MENU_BY_ROLE = {
         { key: '/tl/skill-requests', icon: <BookOutlined />,      label: 'Yêu cầu kỹ năng' },
         { key: '/tl/leave-requests', icon: <CalendarOutlined />,  label: 'Đơn nghỉ phép' },
         { key: '/tl/conflicts',      icon: <WarningOutlined />,   label: 'Xung đột phân bổ' },
-        { key: '/tl/reports',        icon: <FileTextOutlined />,  label: 'Báo cáo' },
+        { key: '/reports',           icon: <FileTextOutlined />,  label: 'Báo cáo' },
         { key: '/tl/timesheet-approval', icon: <ClockCircleOutlined />, label: 'Duyệt chấm công' },
     ],
 

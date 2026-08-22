@@ -97,8 +97,8 @@ function WeekPicker({ weeks, idx, onChange }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      marginBottom: 12, padding: '6px 10px', background: '#fafafa',
-      border: '1px solid #f0f0f0', borderRadius: 4,
+      marginBottom: 12, padding: '6px 10px', background: 'var(--prms-surface-alt)',
+      border: '1px solid var(--prms-border-light)', borderRadius: 4,
     }}>
       <Button size="small" icon={<LeftOutlined />} disabled={idx <= 0} onClick={() => onChange(idx - 1)}>
         Tuần trước
@@ -142,14 +142,14 @@ function Band({
     <div style={{ marginBottom: 20 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
         <Tooltip title={hint}>
-          <Text strong style={{ fontSize: 13, borderBottom: '1px dashed #d9d9d9', cursor: 'help' }}>{title}</Text>
+          <Text strong style={{ fontSize: 13, borderBottom: '1px dashed var(--prms-border)', cursor: 'help' }}>{title}</Text>
         </Tooltip>
         <Text type="secondary" style={{ fontSize: 12 }}>
           Đỉnh cả khoảng: <Text strong type={Number(peak) > 100 ? 'danger' : undefined}>{fmt(peak)}%</Text>
         </Text>
       </div>
 
-      <div style={{ border: '1px solid #f0f0f0', borderRadius: 4, background: '#fafafa', padding: '10px 10px 0' }}>
+      <div style={{ border: '1px solid var(--prms-border-light)', borderRadius: 4, background: 'var(--prms-surface-alt)', padding: '10px 10px 0' }}>
         <div style={{ position: 'relative', height, display: 'flex', gap: COL_GAP }}>
           {/* Vạch mốc 100% — trần công suất một ngày công của một người. */}
           <div
@@ -190,7 +190,7 @@ function Band({
                       <div>
                         <div>{DOW_FULL[d.dow]}, {d.date.format('DD/MM/YYYY')}</div>
                         <div><b>{fmt(p)}%</b> ngày công này{p <= 0 ? ' (không có việc)' : ''}</div>
-                        {conflict && <div style={{ color: '#ffccc7' }}>{conflict}</div>}
+                        {conflict && <div style={{ color: 'var(--prms-danger)' }}>{conflict}</div>}
                       </div>
                     )
                   }
@@ -199,7 +199,7 @@ function Band({
                     style={{
                       position: 'absolute', bottom: 0, left: 0, right: 0,
                       height: `${p > 0 ? Math.min(100, (p / scaleMax) * 100) : 0}%`,
-                      background: isWeekend ? '#d9d9d9' : barColor(p),
+                      background: isWeekend ? 'var(--prms-border)' : barColor(p),
                       opacity: inRange ? 1 : 0.3,
                       borderRadius: '3px 3px 0 0',
                       zIndex: 2, cursor: 'pointer',
@@ -212,13 +212,13 @@ function Band({
           })}
         </div>
 
-        <div style={{ display: 'flex', gap: COL_GAP, marginTop: 6, paddingBottom: 8, borderTop: '1px solid #f0f0f0', paddingTop: 6 }}>
+        <div style={{ display: 'flex', gap: COL_GAP, marginTop: 6, paddingBottom: 8, borderTop: '1px solid var(--prms-border-light)', paddingTop: 6 }}>
           {week.days.map((d) => (
             <div
               key={d.iso}
               style={{
                 flex: 1, textAlign: 'center', fontSize: 11, lineHeight: '15px',
-                color: d.iso === todayIso ? '#1677ff' : '#8c8c8c',
+                color: d.iso === todayIso ? '#1677ff' : 'var(--prms-text-secondary)',
                 fontWeight: d.iso === todayIso ? 600 : 400,
               }}
             >
@@ -252,20 +252,20 @@ function Legend({ scaleMax }) {
   return (
     <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 10, flexWrap: 'wrap' }}>
       {items.map((i) => (
-        <span key={i.c} style={{ fontSize: 12, color: '#595959' }}>
+        <span key={i.c} style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>
           <span style={{ display: 'inline-block', width: 10, height: 10, background: i.c, borderRadius: 2, marginRight: 6 }} />
           {i.t}
         </span>
       ))}
-      <span style={{ fontSize: 12, color: '#595959' }}>
-        <span style={{ display: 'inline-block', width: 10, height: 10, background: '#d9d9d9', borderRadius: 2, marginRight: 6 }} />
+      <span style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>
+        <span style={{ display: 'inline-block', width: 10, height: 10, background: 'var(--prms-border)', borderRadius: 2, marginRight: 6 }} />
         Cuối tuần
       </span>
-      <span style={{ fontSize: 12, color: '#595959' }}>
+      <span style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>
         <span style={{ display: 'inline-block', width: 10, height: 10, background: 'rgba(255,77,79,0.25)', borderRadius: 2, marginRight: 6 }} />
         Vùng xung đột
       </span>
-      <span style={{ fontSize: 12, color: '#8c8c8c', marginLeft: 'auto' }}>Trục dọc tối đa {scaleMax}%</span>
+      <span style={{ fontSize: 12, color: 'var(--prms-text-secondary)', marginLeft: 'auto' }}>Trục dọc tối đa {scaleMax}%</span>
     </div>
   );
 }

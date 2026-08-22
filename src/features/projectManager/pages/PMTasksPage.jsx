@@ -175,7 +175,7 @@ export default function PMTasksPage() {
   const columns = [
     { title: 'Tiêu đề', dataIndex: 'title', key: 'title', render: (v) => <Text strong>{v}</Text> },
     {
-      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 150,
+      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 150, align: 'center',
       // Read-only: trạng thái do luồng nghiệp vụ tự cập nhật, PM không sửa tay.
       render: (s, r) => {
         const cfg = TASK_STATUS[s] ?? { color: 'default', label: s ?? '—' };
@@ -200,9 +200,9 @@ export default function PMTasksPage() {
         : <Button size="small" type="dashed" icon={<UserAddOutlined />} onClick={() => openAssign(r)}>Gán nhân sự</Button>
     },
     { title: 'Cột mốc', dataIndex: 'milestoneName', key: 'milestone', width: 160, render: (v) => v ? <Tag color="blue">{v}</Tag> : '—' },
-    { title: 'Phạm vi', dataIndex: 'scopeDescription', key: 'scope', width: 180, render: (v) => v || '—' },
+    { title: 'Phạm vi', dataIndex: 'scopeDescription', key: 'scope', width: 180, ellipsis: true, render: (v) => v || '—' },
     {
-      title: 'Azure', key: 'azure', width: 150,
+      title: 'Azure', key: 'azure', width: 150, align: 'center',
       render: (_, r) => {
         const cfg = AZURE_SYNC_STATUS[r.azureSyncStatus] ?? { color: 'default', label: r.azureSyncStatus };
         return (
@@ -213,9 +213,9 @@ export default function PMTasksPage() {
         );
       }
     },
-    { title: 'Ngày tạo', dataIndex: 'createdAt', key: 'createdAt', width: 120, render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
+    { title: 'Ngày tạo', dataIndex: 'createdAt', key: 'createdAt', width: 120, align: 'center', render: (v) => v ? dayjs(v).format('DD/MM/YYYY') : '—' },
     {
-      title: 'Hành động', key: 'action', width: 150, fixed: 'right',
+      title: 'Hành động', key: 'action', width: 150, fixed: 'right', align: 'center',
       render: (_, r) => (
         <Space size="small">
           {/* Đã bỏ "Yêu cầu nguồn lực cho task": yêu cầu nguồn lực nay là xin người

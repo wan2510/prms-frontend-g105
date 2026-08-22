@@ -7,4 +7,12 @@
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* Dark mode: nền hệ thống tối, chữ sáng — đồng bộ với darkAlgorithm của antd. */
+  background: var(--prms-background);
+  color: var(--prms-text-primary);
+}
+
+html {
+  background: var(--prms-background);
+  color-scheme: dark;
 }

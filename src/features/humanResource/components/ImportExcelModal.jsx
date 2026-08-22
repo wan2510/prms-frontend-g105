@@ -194,7 +194,7 @@ function ImportExcelModal({ open, onClose, onImported }) {
             <p className="ant-upload-text">
               {busy ? 'Đang gửi file lên hệ thống kiểm tra...' : 'Kéo thả file vào đây, hoặc bấm để chọn file'}
             </p>
-            <p className="ant-upload-hint" style={{ fontSize: 12, color: '#999' }}>
+            <p className="ant-upload-hint" style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>
               Chấp nhận .xlsx / .csv theo đúng file mẫu
             </p>
           </Dragger>

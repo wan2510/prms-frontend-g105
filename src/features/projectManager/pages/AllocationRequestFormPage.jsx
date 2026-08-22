@@ -317,20 +317,23 @@ export default function AllocationRequestFormPage() {
             <Divider orientation="left" orientationMargin={0}>Yêu cầu nhân sự</Divider>
             <Row gutter={16}>
               <Col xs={24} md={8}>
-                <Form.Item name="jobPositionId" label="Vị trí">
+                <Form.Item name="jobPositionId" label="Vị trí"
+                  rules={[{ required: true, message: 'Chọn vị trí' }]}>
                   <Select allowClear showSearch placeholder="Chọn vị trí" optionFilterProp="label"
                     options={positions.map((p) => ({ value: p.id, label: p.name }))} />
                 </Form.Item>
               </Col>
               <Col xs={24} md={8}>
-                <Form.Item name="jobLevelId" label="Cấp bậc">
+                <Form.Item name="jobLevelId" label="Cấp bậc"
+                  rules={[{ required: true, message: 'Chọn cấp bậc' }]}>
                   <Select allowClear showSearch placeholder="Chọn cấp bậc" optionFilterProp="label"
                     options={levels.map((l) => ({ value: l.id, label: l.name }))} />
                 </Form.Item>
               </Col>
               <Col xs={24} md={8}>
-                <Form.Item name="skillIds" label="Kỹ năng yêu cầu">
-                  <Select mode="multiple" allowClear placeholder="Chọn kỹ năng" optionFilterProp="label"
+                <Form.Item name="skillIds" label="Kỹ năng bắt buộc"
+                  rules={[{ required: true, message: 'Chọn ít nhất 1 kỹ năng bắt buộc' }]}>
+                  <Select mode="multiple" allowClear placeholder="Chọn kỹ năng bắt buộc" optionFilterProp="label"
                     options={skills.map((s) => ({ value: s.id, label: s.name }))} />
                 </Form.Item>
               </Col>
@@ -365,6 +368,7 @@ export default function AllocationRequestFormPage() {
                       <Row gutter={16}>
                         <Col xs={24} md={6}>
                           <Form.Item {...rest} name={[name, 'jobPositionId']} label="Vị trí"
+                            rules={[{ required: true, message: 'Chọn vị trí' }]}
                             style={{ marginBottom: 8 }}>
                             <Select allowClear showSearch placeholder="Vị trí" optionFilterProp="label"
                               options={positions.map((p) => ({ value: p.id, label: p.name }))} />
@@ -372,6 +376,7 @@ export default function AllocationRequestFormPage() {
                         </Col>
                         <Col xs={24} md={6}>
                           <Form.Item {...rest} name={[name, 'jobLevelId']} label="Cấp bậc"
+                            rules={[{ required: true, message: 'Chọn cấp bậc' }]}
                             style={{ marginBottom: 8 }}>
                             <Select allowClear showSearch placeholder="Cấp bậc" optionFilterProp="label"
                               options={levels.map((l) => ({ value: l.id, label: l.name }))} />
@@ -394,10 +399,12 @@ export default function AllocationRequestFormPage() {
                       </Row>
                       <Row gutter={16}>
                         <Col xs={24}>
-                          <Form.Item {...rest} name={[name, 'skillIds']} label="Kỹ năng yêu cầu"
+                          <Form.Item {...rest} name={[name, 'skillIds']} label="Kỹ năng bắt buộc"
+                            rules={[{ required: true, message: 'Chọn ít nhất 1 kỹ năng bắt buộc cho vị trí này' }]}
+                            tooltip="Bắt buộc: Team Lead chỉ đề xuất được người có ĐỦ các kỹ năng này. Không khai kỹ năng thì không gửi được yêu cầu."
                             style={{ marginBottom: 0 }}>
                             <Select mode="multiple" allowClear showSearch
-                              placeholder="Theo kỹ năng chung nếu để trống"
+                              placeholder="Chọn kỹ năng bắt buộc"
                               optionFilterProp="label"
                               options={skills.map((s) => ({ value: s.id, label: s.name }))} />
                           </Form.Item>

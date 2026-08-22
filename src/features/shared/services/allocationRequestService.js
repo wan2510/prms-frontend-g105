@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import axiosClient from '../../../services/axiosClient';
 
 // ════════════════════════════════════════════════════════════════════
@@ -98,6 +99,23 @@ export const rmAcceptCandidate = (id) =>
 export const rmDeclineCandidate = (id, reason) =>
   axiosClient.post(`/rm/allocation-requests/${id}/decline`, { reason });
 
+/**
+ * LỊCH phân bổ 2 tuần tới (hôm nay → +14 ngày) của một nhân sự. RM (team phòng ban
+ * phù hợp) và TL (chọn ứng viên) bấm vào tên staff để xem lịch trống/bận trước khi
+ * quyết định. Dùng chung endpoint lịch-nhân-sự-bất-kỳ có sẵn của module xung đột
+ * (GET /api/conflicts/calendar/staff/{staffId}) — cùng StaffAllocationCalendarDto,
+ * đã mở quyền cho RM/PM/TL/HR/Director.
+ * -> { staffId, fullName, fromDate, toDate, overThreshold,
+ *      projects:[], days:[{ date, dayOfWeek, totalPercent, conflict, cells:[] }] }
+ */
+export const getStaffCalendar = (staffId) =>
+  axiosClient.get(`/conflicts/calendar/staff/${staffId}`, {
+    params: {
+      from: dayjs().format('YYYY-MM-DD'),
+      to: dayjs().add(14, 'day').format('YYYY-MM-DD'),
+    },
+  });
+
 // ── TL ──────────────────────────────────────────────────────────────
 /** GET /api/tl/allocation-requests?status= — mặc định SUBMITTED; 'ALL' = tất cả. */
 export const tlListRequests = (status) =>
@@ -132,16 +150,11 @@ export const getJobPositions = () => axiosClient.get('/dictionaries/job-position
 export const getJobLevels    = () => axiosClient.get('/dictionaries/job-levels');
 export const getSkillsets    = () => axiosClient.get('/dictionaries/skillsets');
 
-// ── Từ vựng trạng thái (khớp chk_ar_status). `badge` = antd Badge status. ──
-export const AR_STATUS = {
-  PENDING:    { badge: 'default',    label: 'Chờ RM duyệt' },
-  SUBMITTED:  { badge: 'processing', label: 'Đang mở cho TL' },
-  REVIEWED:   { badge: 'warning',    label: 'Chờ RM quyết định' },
-  ALLOCATED:  { badge: 'success',    label: 'Đã phân bổ' },
-  CONFLICTED: { badge: 'error',      label: 'Xung đột' },
-  CANCELLED:  { badge: 'default',    label: 'Đã huỷ' },
-  FULFILLED:  { badge: 'success',    label: 'Hoàn tất' },
-};
+// ── Từ vựng trạng thái allocation request ──
+// SOURCE OF TRUTH đã chuyển về utils/enums.js (ALLOCATION_REQUEST_STATUS) cho nhất
+// quán với mọi *_STATUS khác. Re-export ở đây để KHÔNG phá vỡ các import cũ
+// `import { AR_STATUS } from '.../allocationRequestService'`.
+export { AR_STATUS } from '../../../utils/enums';
 
 /** Yêu cầu còn "mở" (PM huỷ được / RM hoặc TL xử lý được) — khớp isOpen() ở BE. */
 export const isRequestOpen = (status) =>

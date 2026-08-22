@@ -12,7 +12,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import ImportExcelModal from '../components/ImportExcelModal';
-import { VALID_SYSTEM_ROLES } from '../../../utils/constants';
+import { VALID_SYSTEM_ROLES, ROLE_COLORS } from '../../../utils/constants';
 import { formatRole } from '../../../utils/labels';
 import {
   getStaffList, toggleStaffStatus,
@@ -22,16 +22,8 @@ import {
 const { Option } = Select;
 const DATE_FORMAT = 'DD/MM/YYYY';
 const API_DATE_FORMAT = 'YYYY-MM-DD';
-
-const ROLE_COLORS = {
-  ADMIN:            '#722ed1',
-  HR:               '#13c2c2',
-  DIRECTOR:         '#eb2f96',
-  RESOURCE_MANAGER: '#fa8c16',
-  PROJECT_MANAGER:  '#185FA5',
-  TEAM_LEAD:        '#237804',
-  STAFF:            '#8c8c8c',
-};
+// ROLE_COLORS dùng CHUNG từ utils/constants (trước đây khai lại cục bộ với màu
+// DIRECTOR/TEAM_LEAD khác chuẩn — FE-DUP-001, nay đồng nhất toàn hệ thống).
 
 // Map DTO backend (StaffMemberDto) -> shape dùng trong bảng/form của trang này
 function fromDto(dto) {
@@ -158,8 +150,8 @@ function HREmployeesPage() {
   // Bấm vào dòng để mở trang chi tiết nhân viên (các trường còn lại xem ở đó).
   const columns = [
     {
-      title: 'Mã NV', dataIndex: 'employeeCode', key: 'employeeCode', width: 110,
-      render: (v) => v ? <span style={{ fontFamily: 'monospace' }}>{v}</span> : <span style={{ color: '#ccc' }}>—</span>,
+      title: 'Mã NV', dataIndex: 'employeeCode', key: 'employeeCode', width: 110, align: 'center',
+      render: (v) => v ? <span style={{ fontFamily: 'monospace' }}>{v}</span> : <span style={{ color: 'var(--prms-disabled)' }}>—</span>,
     },
     {
       title: 'Họ và tên', dataIndex: 'fullName', key: 'fullName', ellipsis: true,
@@ -171,24 +163,24 @@ function HREmployeesPage() {
       ),
     },
     { title: 'Team', dataIndex: 'team', key: 'team', width: 150, ellipsis: true,
-      render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
+      render: (v) => v || <span style={{ color: 'var(--prms-disabled)' }}>—</span> },
     { title: 'Vị trí', dataIndex: 'jobPositionName', key: 'jobPositionName', width: 150, ellipsis: true,
-      render: (v) => v || <span style={{ color: '#ccc' }}>—</span> },
+      render: (v) => v || <span style={{ color: 'var(--prms-disabled)' }}>—</span> },
     {
-      title: 'Vai trò', dataIndex: 'systemRole', key: 'systemRole', width: 160,
+      title: 'Vai trò', dataIndex: 'systemRole', key: 'systemRole', width: 160, align: 'center',
       render: (role) => (
         <Tag color={ROLE_COLORS[role]} style={{ fontWeight: 500 }}>{formatRole(role)}</Tag>
       ),
     },
     {
-      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 140,
+      title: 'Trạng thái', dataIndex: 'status', key: 'status', width: 140, align: 'center',
       render: (status) =>
         status === 'active'
           ? <Badge status="success" text="Đang hoạt động" />
           : <Badge status="default" text="Ngừng hoạt động" />,
     },
     {
-      title: 'Thao tác', key: 'action', width: 90, fixed: 'right',
+      title: 'Thao tác', key: 'action', width: 90, fixed: 'right', align: 'center',
       render: (_, record) => (
         <Space onClick={(e) => e.stopPropagation()}>
           <Tooltip title="Chỉnh sửa">
@@ -220,7 +212,7 @@ function HREmployeesPage() {
           <UserOutlined style={{ marginRight: 8, color: '#13c2c2' }} />
           Quản lý Nhân viên
         </h2>
-        <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
+        <p style={{ margin: '4px 0 0', color: 'var(--prms-text-secondary)', fontSize: 13 }}>
           Tạo và cập nhật hồ sơ nhân viên — Vô hiệu hóa khi nghỉ việc — Import hàng loạt từ Excel
         </p>
       </div>
@@ -312,7 +304,7 @@ function HREmployeesPage() {
         cancelText="Hủy"
         width={440}
       >
-        <p style={{ color: '#888', fontSize: 13 }}>
+        <p style={{ color: 'var(--prms-text-secondary)', fontSize: 13 }}>
           Xuất các tài khoản được tạo trong khoảng thời gian dưới đây (mã NV, họ tên,
           username, email, level, vị trí, trạng thái tài khoản). File do hệ thống sinh.
         </p>

@@ -20,7 +20,11 @@ const LIST_PATH = '/rm/resource-requests';
  *
  * Chưa có chế độ SỬA — cùng lý do với phiếu xin tuyển: Backend gộp title/priority/
  * neededBy/skill vào chuỗi `reason` của bảng hiring_request nên không đổ ngược vào
- * form được. Endpoint PUT /api/resource-requests/{id} đã có ở Backend.
+ * form được.
+ *
+ * LƯU Ý: "Resource Request" chỉ là TÊN MÀN HÌNH ở FE. Backend thật là
+ * HiringRequirementController @ /api/hiring-requirements (endpoint /api/resource-requests
+ * đã được gỡ — xem rmService.createResourceRequest/getResourceRequests).
  */
 export default function ResourceRequestFormPage() {
   const navigate = useNavigate();

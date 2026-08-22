@@ -249,7 +249,7 @@ export default function ReportsPage() {
       render: (v, r) => (
         <div>
           <div style={{ fontWeight: 600 }}>{v ?? '(Không tiêu đề)'}</div>
-          <div style={{ fontSize: 11, color: '#888' }}>#{r.reportId ?? r.id}</div>
+          <div style={{ fontSize: 11, color: 'var(--prms-text-secondary)' }}>#{r.reportId ?? r.id}</div>
         </div>
       ),
     },
@@ -354,7 +354,7 @@ export default function ReportsPage() {
                   <span style={{ fontSize: 22, color: cfg.color }}>{cfg.icon}</span>
                   <div>
                     <Text strong>{cfg.title}</Text>
-                    <div style={{ fontSize: 12, color: '#888' }}>{cfg.desc}</div>
+                    <div style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>{cfg.desc}</div>
                   </div>
                 </Space>
               </Card>
@@ -464,7 +464,7 @@ export default function ReportsPage() {
             </Descriptions>
 
             <Divider>Nội dung báo cáo</Divider>
-            <Paragraph style={{ background: '#fafafa', padding: 16, borderRadius: 6, whiteSpace: 'pre-wrap', minHeight: 80 }}>
+            <Paragraph style={{ background: 'var(--prms-surface-alt)', padding: 16, borderRadius: 6, whiteSpace: 'pre-wrap', minHeight: 80 }}>
               {detail.content || '(Không có nội dung)'}
             </Paragraph>
 
@@ -593,7 +593,7 @@ export default function ReportsPage() {
           />
         )}
         {!analyticsLoad && analyticsData && (
-          <pre style={{ background: '#fafafa', padding: 16, borderRadius: 6, maxHeight: 420, overflow: 'auto' }}>
+          <pre style={{ background: 'var(--prms-surface-alt)', padding: 16, borderRadius: 6, maxHeight: 420, overflow: 'auto' }}>
             {JSON.stringify(analyticsData, null, 2)}
           </pre>
         )}

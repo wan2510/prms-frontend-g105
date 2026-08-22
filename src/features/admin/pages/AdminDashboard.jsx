@@ -59,7 +59,7 @@ const logColumns = [
   {
     title: 'IP', dataIndex: 'ipAddress', key: 'ipAddress', width: 120,
     render: (ip) => (
-      <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#888' }}>
+      <span style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--prms-text-secondary)' }}>
         {ip || '—'}
       </span>
     ),

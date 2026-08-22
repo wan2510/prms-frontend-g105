@@ -7,7 +7,8 @@ import {
 } from '@ant-design/icons';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
 import StatCard from '../../../components/layout/common/StatCard.jsx';
-import { CONFLICT_TYPE } from '../../../utils/enums';
+import { CONFLICT_TYPE, RESOURCE_STATUS, colorOf, labelOf } from '../../../utils/enums';
+import { COLORS } from '../../../utils/theme';
 import {
   getDashboardStats,
   getDashboardResourcePool,
@@ -18,21 +19,17 @@ import {
 // ── Cấu hình cột hiển thị (Columns) ───────────────────────────────────
 
 const resourceColumns = [
-  { title: 'Nhân viên',  dataIndex: 'name',    key: 'name' },
-  { title: 'Role',       dataIndex: 'role',    key: 'role' },
-  { title: 'Level',      dataIndex: 'level',   key: 'level' },
-  { title: 'Project',    dataIndex: 'project', key: 'project' },
+  { title: 'Nhân viên',  dataIndex: 'name',    key: 'name', ellipsis: true },
+  { title: 'Role',       dataIndex: 'role',    key: 'role', align: 'center' },
+  { title: 'Level',      dataIndex: 'level',   key: 'level', align: 'center' },
+  { title: 'Project',    dataIndex: 'project', key: 'project', ellipsis: true },
   {
-    title: 'Trạng thái', dataIndex: 'status', key: 'status',
-    render: (s) => {
-      const map = { 
-        allocated: ['blue', 'Đang phân bổ'], 
-        available: ['green', 'Khả dụng'], 
-        over: ['red', 'Over-allocated'] 
-      };
-      // Phòng thủ trường hợp trạng thái lạ từ DB
-      return map[s] ? <Tag color={map[s][0]}>{map[s][1]}</Tag> : <Tag>{s}</Tag>;
-    },
+    title: 'Trạng thái', dataIndex: 'status', key: 'status', align: 'center',
+    // Dùng chung bảng màu RESOURCE_STATUS (enums) để trạng thái nguồn lực đồng nhất
+    // màu ở mọi màn hình, thay vì tự đặt blue/green/red riêng cho dashboard.
+    render: (s) => (RESOURCE_STATUS[s]
+      ? <Tag color={colorOf(RESOURCE_STATUS, s)}>{labelOf(RESOURCE_STATUS, s)}</Tag>
+      : <Tag>{s}</Tag>),
   },
 ];
 
@@ -56,11 +53,11 @@ const conflictColumns = [
     render: (arr) => Array.isArray(arr) ? arr.map(p => <Tag key={p}>{p}</Tag>) : arr
   },
   {
-    title: 'Mức độ', 
+    title: 'Mức độ', align: 'center',
     dataIndex: 'severity', 
     key: 'severity',
     render: (s) => {
-      const colorMap = { HIGH: 'red', MEDIUM: 'orange', LOW: 'green' };
+      const colorMap = { HIGH: 'error', MEDIUM: 'warning', LOW: 'success' };
       const labelMap = { HIGH: 'Nghiêm trọng', MEDIUM: 'Trung bình', LOW: 'Thấp' };
       return <Tag color={colorMap[s] ?? 'default'}>{labelMap[s] ?? s}</Tag>;
     },
@@ -72,7 +69,7 @@ const reportColumns = [
   { title: 'Loại',       dataIndex: 'type',      key: 'type' },
   { title: 'Ngày gửi',   dataIndex: 'submitted', key: 'submitted' },
   {
-    title: 'Hành động', key: 'action',
+    title: 'Hành động', key: 'action', align: 'center',
     render: () => <Button type="link" size="small">Xem →</Button>,
   },
 ];
@@ -138,24 +135,27 @@ function ResourceManagerDashboard() {
         />
         
         {/* Khối thẻ thống kê (Stat Cards) — theo đúng nghiệp vụ RM trong SRS */}
+        {/* Thứ bậc KPI: nhóm CẢNH BÁO (Conflict, Overallocated) tô danger + nhấn mạnh
+            khi > 0 để nổi bật nhất; nhóm CHỜ XỬ LÝ tô warning; nhóm bình thường
+            (Available/Plans) tô success/info nhạt hơn, không cạnh tranh thị giác. */}
         <Row gutter={[16, 16]}>
           <Col xs={24} sm={12} lg={8} xl={4}>
-            <StatCard title="Pending Resource Requests" value={stats.pendingRequestsCount} icon={<SolutionOutlined />} color="#722ed1" />
+            <StatCard title="Conflict Cases" value={conflicts.length} icon={<WarningOutlined />} tone="danger" emphasize />
           </Col>
           <Col xs={24} sm={12} lg={8} xl={4}>
-            <StatCard title="Active Allocation Plans" value={stats.activeAllocationPlansCount} icon={<BarChartOutlined />} color="#fa8c16" />
+            <StatCard title="Overallocated Staff" value={stats.overCount} icon={<WarningOutlined />} tone="danger" emphasize />
           </Col>
           <Col xs={24} sm={12} lg={8} xl={4}>
-            <StatCard title="Conflict Cases" value={conflicts.length} icon={<WarningOutlined />} color="#ff4d4f" />
+            <StatCard title="Pending Resource Requests" value={stats.pendingRequestsCount} icon={<SolutionOutlined />} tone="warning" emphasize />
           </Col>
           <Col xs={24} sm={12} lg={8} xl={4}>
-            <StatCard title="Resources Available" value={stats.availableCount} icon={<TeamOutlined />} color="#52c41a" />
+            <StatCard title="Hiring Requests Waiting" value={stats.hiringWaitingCount} icon={<FileTextOutlined />} tone="warning" emphasize />
           </Col>
           <Col xs={24} sm={12} lg={8} xl={4}>
-            <StatCard title="Overallocated Staff" value={stats.overCount} icon={<WarningOutlined />} color="#ff4d4f" />
+            <StatCard title="Resources Available" value={stats.availableCount} icon={<TeamOutlined />} tone="success" />
           </Col>
           <Col xs={24} sm={12} lg={8} xl={4}>
-            <StatCard title="Hiring Requests Waiting" value={stats.hiringWaitingCount} icon={<FileTextOutlined />} color="#1677ff" />
+            <StatCard title="Active Allocation Plans" value={stats.activeAllocationPlansCount} icon={<BarChartOutlined />} tone="info" />
           </Col>
         </Row>
 
@@ -167,7 +167,7 @@ function ResourceManagerDashboard() {
             <Card
               title={
                 <span>
-                  <TeamOutlined style={{ marginRight: 8, color: '#fa8c16' }} />
+                  <TeamOutlined style={{ marginRight: 8, color: COLORS.primary }} />
                   Resource Pool
                 </span>
               }
@@ -191,7 +191,7 @@ function ResourceManagerDashboard() {
             <Card
               title={
                 <span>
-                  <WarningOutlined style={{ marginRight: 8, color: '#ff4d4f' }} />
+                  <WarningOutlined style={{ marginRight: 8, color: COLORS.danger }} />
                   Conflicts
                   <Badge count={conflicts.length} style={{ marginLeft: 8 }} />
                 </span>
@@ -226,7 +226,7 @@ function ResourceManagerDashboard() {
             <Card
               title={
                 <span>
-                  <FileTextOutlined style={{ marginRight: 8, color: '#1677ff' }} />
+                  <FileTextOutlined style={{ marginRight: 8, color: COLORS.info }} />
                   Reports từ TL/PM
                   <Badge count={pendingReports.length} style={{ marginLeft: 8 }} />
                 </span>
@@ -251,12 +251,12 @@ function ResourceManagerDashboard() {
             <Card
               title={
                 <span>
-                  <SolutionOutlined style={{ marginRight: 8, color: '#722ed1' }} />
+                  <SolutionOutlined style={{ marginRight: 8, color: COLORS.primary }} />
                   Resource Requests
                 </span>
               }
             >
-              <div style={{ color: '#888', fontSize: 13, marginBottom: 12 }}>
+              <div style={{ color: COLORS.textSecondary, fontSize: 13, marginBottom: 12 }}>
                 Xử lý các Resource Request từ PM và gửi yêu cầu lên Director khi cần.
               </div>
               {/* Trang "Resource Requests" (/rm/resource-requests) đã bị gộp vào

@@ -1,0 +1,51 @@
+/* =====================================================================
+   PRMS — CSS variables cho hệ thống màu ngữ nghĩa.
+   Bản sao của utils/theme.js (COLORS) để dùng trong các file .css và cho
+   phép override tập trung. JS là nguồn chuẩn cho inline-style; hai nơi phải
+   giữ trùng giá trị.
+   ===================================================================== */
+:root {
+  --prms-primary: #3c9aff;
+  --prms-primary-hover: #69b4ff;
+  --prms-primary-active: #1668dc;
+  --prms-primary-bg: #111a2c;
+  --prms-primary-border: #153450;
+
+  --prms-success: #6abe39;
+  --prms-success-strong: #8fd460;
+  --prms-success-bg: #162312;
+  --prms-success-border: #274916;
+
+  --prms-warning: #e8b339;
+  --prms-warning-bg: #2b2111;
+  --prms-warning-border: #594214;
+
+  --prms-critical: #e89a3c;
+  --prms-critical-bg: #2b1d11;
+  --prms-critical-border: #593b15;
+
+  --prms-danger: #e84749;
+  --prms-danger-strong: #f37370;
+  --prms-danger-bg: #2c1618;
+  --prms-danger-border: #5b2526;
+
+  --prms-info: #3c9aff;
+  --prms-info-bg: #111a2c;
+  --prms-info-border: #153450;
+
+  --prms-neutral: #8c8c8c;
+  --prms-text-primary: rgba(255, 255, 255, 0.88);
+  --prms-text-secondary: rgba(255, 255, 255, 0.55);
+  --prms-disabled: rgba(255, 255, 255, 0.30);
+  --prms-border: #424242;
+  --prms-border-light: #303030;
+  --prms-surface: #1f1f1f;
+  --prms-surface-alt: #141414;
+  --prms-background: #000000;
+}
+
+/* Tô đậm con số % quan trọng theo tone — dùng qua class nếu cần trong CSS thuần. */
+.prms-pct-safe { color: var(--prms-success); font-weight: 600; }
+.prms-pct-moderate { color: var(--prms-warning); font-weight: 600; }
+.prms-pct-near { color: var(--prms-critical); font-weight: 700; }
+.prms-pct-over { color: var(--prms-danger); font-weight: 700; }

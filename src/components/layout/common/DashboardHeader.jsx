@@ -10,8 +10,8 @@ function DashboardHeader({ role, description }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 12,
-      padding: '16px 20px', background: '#fafafa',
-      borderRadius: 8, border: '0.5px solid #f0f0f0', marginBottom: 24,
+      padding: '16px 20px', background: 'var(--prms-surface-alt)',
+      borderRadius: 8, border: '0.5px solid var(--prms-border-light)', marginBottom: 24,
     }}>
       <Avatar style={{ background: color, fontWeight: 700, fontSize: 18 }} size={48}>
         {user.avatar}

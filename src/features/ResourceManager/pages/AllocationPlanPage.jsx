@@ -29,8 +29,8 @@ const UTIL_COLOR = (p) => {
 
 // Nền dòng theo mức workload (SCR-13: tô đậm dòng vượt ngưỡng 80%).
 const UTIL_ROW_BG = (p) => {
-  if (p > 100) return '#fff2f0';
-  if (p > SAFETY_THRESHOLD) return '#fffbe6';
+  if (p > 100) return 'var(--prms-danger-bg)';
+  if (p > SAFETY_THRESHOLD) return 'var(--prms-warning-bg)';
   return 'transparent';
 };
 
@@ -126,18 +126,18 @@ function GanttView({ timelineData, rangeStart, rangeEnd }) {
   const todayOffset = dayjs().diff(rangeStart, 'day');
 
   return (
-    <div style={{ overflowX: 'auto', border: '1px solid #f0f0f0', borderRadius: 6 }}>
+    <div style={{ overflowX: 'auto', border: '1px solid var(--prms-border-light)', borderRadius: 6 }}>
       <div style={{ display: 'flex', minWidth: totalWidth + 200 }}>
         {/* Staff name column */}
-        <div style={{ width: 200, flexShrink: 0, borderRight: '1px solid #f0f0f0' }}>
-          <div style={{ height: 36, background: '#fafafa', borderBottom: '1px solid #f0f0f0',
+        <div style={{ width: 200, flexShrink: 0, borderRight: '1px solid var(--prms-border-light)' }}>
+          <div style={{ height: 36, background: 'var(--prms-surface-alt)', borderBottom: '1px solid var(--prms-border-light)',
                         display: 'flex', alignItems: 'center', paddingLeft: 12,
-                        fontWeight: 600, fontSize: 12, color: '#666' }}>
+                        fontWeight: 600, fontSize: 12, color: 'var(--prms-text-secondary)' }}>
             Nhân viên
           </div>
           {rows.map((staff) => (
             <div key={staff.staffId}
-              style={{ height: ROW_HEIGHT, borderBottom: '1px solid #f5f5f5',
+              style={{ height: ROW_HEIGHT, borderBottom: '1px solid var(--prms-border-light)',
                        display: 'flex', alignItems: 'center', paddingLeft: 12 }}>
               <div>
                 <div style={{ fontWeight: 500, fontSize: 13 }}>{staff.staffName}</div>
@@ -156,12 +156,12 @@ function GanttView({ timelineData, rangeStart, rangeEnd }) {
         {/* Gantt grid */}
         <div style={{ position: 'relative', width: totalWidth, flexShrink: 0 }}>
           {/* Month headers */}
-          <div style={{ position: 'relative', height: 36, background: '#fafafa',
-                        borderBottom: '1px solid #f0f0f0' }}>
+          <div style={{ position: 'relative', height: 36, background: 'var(--prms-surface-alt)',
+                        borderBottom: '1px solid var(--prms-border-light)' }}>
             {months.map((m) => (
               <div key={m.label} style={{ position: 'absolute', left: m.left + 4,
                 top: 0, height: 36, display: 'flex', alignItems: 'center',
-                fontSize: 12, fontWeight: 600, color: '#555', whiteSpace: 'nowrap' }}>
+                fontSize: 12, fontWeight: 600, color: 'var(--prms-text-secondary)', whiteSpace: 'nowrap' }}>
                 {m.label}
               </div>
             ))}
@@ -176,17 +176,17 @@ function GanttView({ timelineData, rangeStart, rangeEnd }) {
           {rows.map((staff) => (
             <div key={staff.staffId}
               style={{ position: 'relative', height: ROW_HEIGHT,
-                       borderBottom: '1px solid #f5f5f5',
+                       borderBottom: '1px solid var(--prms-border-light)',
                        background: UTIL_ROW_BG(staff.totalUtilization ?? 0) }}>
               {/* Grid lines */}
               {months.map((m) => (
                 <div key={m.label} style={{ position: 'absolute', left: m.left,
-                  top: 0, bottom: 0, width: 1, background: '#f0f0f0' }} />
+                  top: 0, bottom: 0, width: 1, background: 'var(--prms-border-light)' }} />
               ))}
               {/* Today line */}
               {todayOffset >= 0 && todayOffset <= totalDays && (
                 <div style={{ position: 'absolute', left: todayOffset * DAY_WIDTH,
-                  top: 0, bottom: 0, width: 2, background: '#ffccc7', zIndex: 1 }} />
+                  top: 0, bottom: 0, width: 2, background: 'var(--prms-danger)', zIndex: 1 }} />
               )}
               {/* Bars */}
               {staff.bars.map((bar) => (
@@ -522,7 +522,7 @@ export default function AllocationPlanPage() {
                 {(detail.name ?? 'U')[0].toUpperCase()}
               </Avatar>
               <div style={{ fontWeight: 700, fontSize: 18, marginTop: 8 }}>{detail.name}</div>
-              <div style={{ color: '#888' }}>{detail.email}</div>
+              <div style={{ color: 'var(--prms-text-secondary)' }}>{detail.email}</div>
               <div style={{ marginTop: 6 }}>
                 <Badge
                   status={STATUS_CONFIG[detail.status]?.color ?? 'default'}
@@ -559,7 +559,7 @@ export default function AllocationPlanPage() {
                 {detail.currentAssignments.map((a) => (
                   <Card key={a.assignmentId} size="small" style={{ marginBottom: 8 }}>
                     <div style={{ fontWeight: 600 }}>{a.projectName}</div>
-                    <div style={{ fontSize: 12, color: '#888' }}>
+                    <div style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>
                       {a.startDate} → {a.endDate} · {a.allocationPercent}%
                     </div>
                     <div style={{ fontSize: 12 }}>Role: {a.role ?? '—'}</div>

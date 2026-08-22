@@ -142,14 +142,14 @@ export default function ResourceInventoryPage() {
           </Avatar>
           <div>
             <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{r.name ?? '—'}</div>
-            <div style={{ fontSize: 11, color: '#888' }}>{r.email ?? ''}</div>
+            <div style={{ fontSize: 11, color: 'var(--prms-text-secondary)' }}>{r.email ?? ''}</div>
           </div>
         </Space>
       ),
     },
-    { title: 'Nhóm',      dataIndex: 'department', key: 'department', width: 130 },
-    { title: 'Vị trí',  dataIndex: 'position',   key: 'position',   width: 130 },
-    { title: 'Cấp bậc',     dataIndex: 'level',      key: 'level',      width: 100 },
+    { title: 'Nhóm',      dataIndex: 'department', key: 'department', width: 130, ellipsis: true },
+    { title: 'Vị trí',  dataIndex: 'position',   key: 'position',   width: 130, ellipsis: true },
+    { title: 'Cấp bậc',     dataIndex: 'level',      key: 'level',      width: 100, ellipsis: true, align: 'center' },
     {
       title: 'Kỹ năng', dataIndex: 'skills', key: 'skills',
       render: (skills) =>
@@ -160,7 +160,7 @@ export default function ResourceInventoryPage() {
           : '—',
     },
     {
-      title: 'Phân bổ (%)', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 150,
+      title: 'Phân bổ (%)', dataIndex: 'allocationPercent', key: 'allocationPercent', width: 150, align: 'center',
       render: (v) => (
         <Progress
           percent={v ?? 0}
@@ -172,7 +172,7 @@ export default function ResourceInventoryPage() {
       ),
     },
     {
-      title: 'Còn trống (%)', key: 'availablePercent', width: 110,
+      title: 'Còn trống (%)', key: 'availablePercent', width: 110, align: 'center',
       render: (_, r) => {
         // % còn trống do BE tính sẵn; FE không tự trừ 100 - allocationPercent.
         const avail = r.remainingPercent;
@@ -183,11 +183,11 @@ export default function ResourceInventoryPage() {
       },
     },
     {
-      title: 'Dự án hiện tại', dataIndex: 'currentProject', key: 'currentProject', width: 140,
+      title: 'Dự án hiện tại', dataIndex: 'currentProject', key: 'currentProject', width: 140, align: 'center',
       render: (p) => p ? <Tag color="blue">{p}</Tag> : <Tag>Sẵn sàng</Tag>,
     },
     {
-      title: 'Trạng thái', key: 'status', width: 150,
+      title: 'Trạng thái', key: 'status', width: 150, align: 'center',
       render: (_, r) => (
         <Space direction="vertical" size={2}>
           <Badge
@@ -199,7 +199,7 @@ export default function ResourceInventoryPage() {
       ),
     },
     {
-      title: 'Hành động', key: 'action', width: 90, fixed: 'right',
+      title: 'Hành động', key: 'action', width: 90, fixed: 'right', align: 'center',
       render: (_, r) => (
         <Tooltip title="Xem chi tiết (read-only)">
           <Button type="text" icon={<EyeOutlined />} size="small" onClick={() => openDetail(r)} />
@@ -227,7 +227,7 @@ export default function ResourceInventoryPage() {
         {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
           <Col key={key} xs={12} sm={6}>
             <Card size="small" bodyStyle={{ padding: '10px 14px' }}>
-              <div style={{ fontSize: 11, color: '#888', marginBottom: 2 }}>{cfg.label}</div>
+              <div style={{ fontSize: 11, color: 'var(--prms-text-secondary)', marginBottom: 2 }}>{cfg.label}</div>
               <div style={{ fontSize: 22, fontWeight: 700, color: cfg.badge }}>
                 {stats[key] ?? 0}
               </div>
@@ -317,7 +317,7 @@ export default function ResourceInventoryPage() {
                 {(detail.name ?? 'U')[0].toUpperCase()}
               </Avatar>
               <div style={{ fontWeight: 700, fontSize: 18, marginTop: 8 }}>{detail.name}</div>
-              <div style={{ color: '#888' }}>{detail.email}</div>
+              <div style={{ color: 'var(--prms-text-secondary)' }}>{detail.email}</div>
               <div style={{ marginTop: 6 }}>
                 <Badge
                   status={STATUS_CONFIG[detail.status]?.color ?? 'default'}
@@ -353,7 +353,7 @@ export default function ResourceInventoryPage() {
                 {detail.currentAssignments.map((a) => (
                   <Card key={a.assignmentId} size="small" style={{ marginBottom: 8 }}>
                     <div style={{ fontWeight: 600 }}>{a.projectName}</div>
-                    <div style={{ fontSize: 12, color: '#888' }}>
+                    <div style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>
                       {a.startDate} → {a.endDate} · {a.allocationPercent}%
                     </div>
                     <div style={{ fontSize: 12 }}>Role: {a.role ?? '—'}</div>

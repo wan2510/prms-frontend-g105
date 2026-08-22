@@ -401,7 +401,7 @@ export default function ConflictDetailPage() {
                   title={<Text strong style={{ color: '#1677ff' }}>{a.projectName}</Text>}
                   extra={<Tag color={Number(a.allocationPercent) > 80 ? 'orange' : 'blue'}>{a.allocationPercent}%</Tag>}
                 >
-                  <div style={{ fontSize: 12, color: '#8c8c8c' }}>
+                  <div style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>
                     {dayjs(a.startDate).format('DD/MM/YYYY')} → {dayjs(a.endDate).format('DD/MM/YYYY')}
                     <Tag style={{ marginLeft: 8 }}>{a.status}</Tag>
                   </div>

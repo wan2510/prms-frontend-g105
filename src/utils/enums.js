@@ -74,20 +74,50 @@ export const LEAVE_STATUS = {
   CANCELLED: { label: 'Đã hủy',     color: 'default', badge: 'default' },
 };
 
-// ── Assignment (AllocationDto.status — tính theo ngày) ──────────────
+// ── Assignment: HAI khái niệm KHÁC NHAU, không được dùng lẫn ────────
+// (1) PERSISTED ROW STATUS — trạng thái nghiệp vụ của dòng allocation trong DB
+//     (chk_alloc_status, backend ghi CHỮ HOA). Đây là status thật để so/ghi.
 export const ASSIGNMENT_STATUS = {
+  PROPOSED:  { label: 'Chờ xác nhận',   color: 'default',    badge: 'default' },
+  CONFIRMED: { label: 'Đã xác nhận',    color: 'processing', badge: 'processing' },
+  ACTIVE:    { label: 'Đang thực hiện', color: 'success',    badge: 'processing' },
+  COMPLETED: { label: 'Hoàn thành',     color: 'purple',     badge: 'success' },
+  CANCELLED: { label: 'Đã hủy',         color: 'error',      badge: 'error' },
+};
+
+// (2) DERIVED TIMELINE STATUS — trạng thái SUY RA từ khoảng ngày vs hôm nay
+//     (AllocationDto.status của AllocationService), CHỈ để hiển thị, KHÔNG ghi DB.
+export const ASSIGNMENT_TIMELINE_STATUS = {
   ACTIVE:   { label: 'Đang chạy',   color: 'processing', badge: 'processing' },
   UPCOMING: { label: 'Sắp tới',     color: 'warning',    badge: 'warning' },
   ENDED:    { label: 'Đã kết thúc', color: 'default',    badge: 'default' },
 };
 
 // ── Resource inventory status (ResourceInventoryDto.status) ─────────
+// badge dùng TOKEN antd (success/processing/error/warning), không hardcode hex,
+// để đồng bộ với toàn bộ semantic design system.
 export const RESOURCE_STATUS = {
-  available: { label: 'Khả dụng',       color: 'success',    badge: '#237804' },
-  allocated: { label: 'Đang phân bổ',   color: 'processing', badge: '#1677ff' },
-  over:      { label: 'Over-allocated', color: 'error',      badge: '#ff4d4f' },
-  on_leave:  { label: 'Nghỉ phép',      color: 'warning',    badge: '#faad14' },
+  available: { label: 'Khả dụng',       color: 'success',    badge: 'success' },
+  allocated: { label: 'Đang phân bổ',   color: 'processing', badge: 'processing' },
+  over:      { label: 'Over-allocated', color: 'error',      badge: 'error' },
+  on_leave:  { label: 'Nghỉ phép',      color: 'warning',    badge: 'warning' },
 };
+
+// ── Allocation Request status (chk_ar_status — khớp SRS §Data/AllocationRequest:
+//    PENDING→SUBMITTED→REVIEWED→ALLOCATED→FULFILLED·CONFLICTED·CANCELLED).
+//    Đặt tại đây làm SOURCE OF TRUTH; allocationRequestService.js re-export lại
+//    để không phá vỡ các import cũ. `badge` = antd Badge status.
+export const ALLOCATION_REQUEST_STATUS = {
+  PENDING:    { badge: 'default',    color: 'default',    label: 'Chờ RM duyệt' },
+  SUBMITTED:  { badge: 'processing', color: 'processing', label: 'Đang mở cho TL' },
+  REVIEWED:   { badge: 'warning',    color: 'warning',    label: 'Chờ RM quyết định' },
+  ALLOCATED:  { badge: 'success',    color: 'success',    label: 'Đã phân bổ' },
+  CONFLICTED: { badge: 'error',      color: 'error',      label: 'Xung đột' },
+  CANCELLED:  { badge: 'default',    color: 'default',    label: 'Đã huỷ' },
+  FULFILLED:  { badge: 'success',    color: 'success',    label: 'Hoàn tất' },
+};
+/** Alias tương thích: tên cũ AR_STATUS vẫn dùng được. */
+export const AR_STATUS = ALLOCATION_REQUEST_STATUS;
 
 // ── Report status (khớp DB chk_report_status: DRAFT|SENT|RECEIVED|ARCHIVED|DELETED) ──
 // Ánh xạ nghiệp vụ: SENT = chờ RM duyệt, RECEIVED = đã duyệt, ARCHIVED = bị từ chối/lưu trữ.

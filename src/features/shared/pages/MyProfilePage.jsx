@@ -163,7 +163,7 @@ function MyProfilePage() {
         <p
           style={{
             margin: '4px 0 0',
-            color: '#888',
+            color: 'var(--prms-text-secondary)',
             fontSize: 13,
           }}
         >

@@ -132,7 +132,7 @@ export default function RoleReportsPage({ role, description, fetchProjects }) {
       render: (v, r) => (
         <div>
           <Text strong ellipsis style={{ maxWidth: 320, display: 'inline-block' }}>{v}</Text>
-          <div style={{ fontSize: 11, color: '#888' }}>#{r.reportId}</div>
+          <div style={{ fontSize: 11, color: 'var(--prms-text-secondary)' }}>#{r.reportId}</div>
         </div>
       ),
     },
@@ -241,7 +241,7 @@ export default function RoleReportsPage({ role, description, fetchProjects }) {
               </Descriptions.Item>
             </Descriptions>
             <Divider>Nội dung báo cáo</Divider>
-            <Paragraph style={{ background: '#fafafa', padding: 16, borderRadius: 6, whiteSpace: 'pre-wrap', minHeight: 60 }}>
+            <Paragraph style={{ background: 'var(--prms-surface-alt)', padding: 16, borderRadius: 6, whiteSpace: 'pre-wrap', minHeight: 60 }}>
               {detail.summary || '(Không có nội dung)'}
             </Paragraph>
             {detail.reviewNote && (

@@ -6,7 +6,8 @@ import {
 } from 'antd';
 import {
   ArrowLeftOutlined, CheckCircleOutlined, WarningOutlined, SwapOutlined,
-  SolutionOutlined, ReloadOutlined,
+  SolutionOutlined, ReloadOutlined, ToolOutlined, ClockCircleOutlined,
+  TrophyOutlined, StopOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
@@ -14,6 +15,9 @@ import {
   AR_STATUS, canTlAct as canAct, canTlChangeCandidate,
 } from '../../shared/services/allocationRequestService';
 import CandidateWorkloadPanel from '../../shared/components/CandidateWorkloadPanel';
+import StaffScheduleModal from '../../shared/components/StaffScheduleModal';
+import PercentTag from '../../shared/components/PercentTag';
+import { COLORS } from '../../../utils/theme';
 
 const { Title, Text, Paragraph } = Typography;
 const { TextArea } = Input;
@@ -55,6 +59,8 @@ export default function TLAllocationRequestDetailPage() {
   // Xác nhận có ý thức khi ứng viên đang chọn vượt trần công suất: nút Gửi bị xám
   // cho tới khi TL tick "Chấp nhận xung đột". Thay cho Modal.confirm cũ.
   const [acceptConflict, setAcceptConflict] = useState(false);
+  // Nhân sự đang xem lịch 2 tuần (bấm vào tên ứng viên để so lịch trước khi gửi RM).
+  const [calStaff, setCalStaff] = useState(null); // { id, name } | null
 
   // Backend chưa có GET một yêu cầu theo id cho TL — lấy từ danh sách rồi lọc ra,
   // đúng cách mà trang tạo/sửa yêu cầu của PM đang làm. Tránh thêm endpoint mới
@@ -107,15 +113,51 @@ export default function TLAllocationRequestDetailPage() {
   const pickedId = Form.useWatch('candidateStaffId', form);
   const picked = useMemo(() => cands.find((c) => c.staffId === pickedId) || null, [cands, pickedId]);
 
+  // Tách ứng viên ĐỦ ĐIỀU KIỆN (khớp vị trí/kỹ năng/cấp bậc) khỏi người KHÔNG đủ.
+  // Người không đủ vẫn HIỆN nhưng bị khoá (disabled) kèm lý do — TL thấy vì sao
+  // không chọn được thay vì họ biến mất khỏi danh sách một cách khó hiểu.
+  const eligibleCands = useMemo(() => cands.filter((c) => c.eligible !== false), [cands]);
+  const ineligibleCands = useMemo(() => cands.filter((c) => c.eligible === false), [cands]);
+
+  const optionOf = (c) => ({
+    value: c.staffId,
+    disabled: c.eligible === false,
+    label: `${c.fullName}${c.employeeCode ? ` (${c.employeeCode})` : ''}`
+      + (c.eligible === false
+        ? ` — ${c.eligibilityReason || 'không đủ điều kiện'}`
+        : ` · đang ${c.usedPercent ?? 0}% → nếu chọn: ${c.projectedPercent ?? 0}%`
+          + (c.available ? '' : ` — ${c.blockReason}`)),
+    style: c.eligible === false
+      ? { color: COLORS.disabled }
+      : (!c.available ? { color: COLORS.danger, fontWeight: 500 } : undefined),
+  });
+
+  const candidateOptions = useMemo(() => {
+    const groups = [];
+    if (eligibleCands.length) {
+      groups.push({ label: `✅ Ứng viên phù hợp (${eligibleCands.length})`, options: eligibleCands.map(optionOf) });
+    }
+    if (ineligibleCands.length) {
+      groups.push({
+        label: `⛔ Không đủ điều kiện — không chọn được (${ineligibleCands.length})`,
+        options: ineligibleCands.map(optionOf),
+      });
+    }
+    return groups;
+  }, [eligibleCands, ineligibleCands]);
+
   const canSend = target && canAct(target.status);
   const changeMode = target && canTlChangeCandidate(target.status);
   const readOnly = target && !canSend && !changeMode;
 
-  // Vượt trần công suất (kể cả do trùng dự án): vẫn gửi được nhưng phải tick
-  // "Chấp nhận xung đột". Không còn khoá cứng theo hardBlocked ở màn này — TL
-  // luôn được quyền chọn, RM/Director là nơi xử lý xung đột phát sinh.
-  const pickedOver = !!(picked && !picked.available);
-  const sendDisabled = acting || !picked || (pickedOver && !acceptConflict);
+  // Hai loại chặn khác BẢN CHẤT:
+  //  - pickedIneligible: thiếu kỹ năng / sai cấp bậc / sai vị trí → KHOÁ CỨNG,
+  //    không cho gửi (BE cũng từ chối). Không có ô "chấp nhận" nào.
+  //  - pickedOver: đủ điều kiện nhưng vượt trần công suất → vẫn gửi được sau khi
+  //    tick "Chấp nhận xung đột" (RM/Director xử lý xung đột phát sinh).
+  const pickedIneligible = !!(picked && picked.eligible === false);
+  const pickedOver = !!(picked && picked.eligible !== false && !picked.available);
+  const sendDisabled = acting || !picked || pickedIneligible || (pickedOver && !acceptConflict);
 
   const doConfirm = async () => {
     let vals;
@@ -211,7 +253,7 @@ export default function TLAllocationRequestDetailPage() {
             </Button>
             <div>
               <Title level={4} style={{ margin: 0 }}>
-                <SolutionOutlined style={{ color: '#237804', marginRight: 8 }} />
+                <SolutionOutlined style={{ color: COLORS.primary, marginRight: 8 }} />
                 Yêu cầu nguồn lực #{id}
               </Title>
               <Space size={8} style={{ marginTop: 2 }}>
@@ -229,6 +271,47 @@ export default function TLAllocationRequestDetailPage() {
           <Row gutter={16}>
             {/* Cột trái: PM cần gì. Đọc một lượt là đủ căn cứ để chọn người. */}
             <Col xs={24} lg={10}>
+              {/* Thẻ YÊU CẦU nổi bật: TL phải nhìn rõ vị trí/cấp bậc/kỹ năng bắt buộc
+                  TRƯỚC khi chọn người. Nền primary nhạt + viền để tách khỏi phần chi tiết. */}
+              <Card
+                size="small"
+                style={{ marginBottom: 16, borderColor: COLORS.primaryBorder, background: COLORS.primaryBg }}
+                styles={{ header: { borderBottomColor: COLORS.primaryBorder } }}
+                title={<Space><SolutionOutlined style={{ color: COLORS.primary }} /><span>Yêu cầu nhân sự</span></Space>}
+              >
+                <Space direction="vertical" size={10} style={{ width: '100%' }}>
+                  <div>
+                    <Text type="secondary" style={{ fontSize: 12 }}><ToolOutlined /> Vị trí</Text><br />
+                    <Text strong>{target.jobPositionName || '—'}</Text>
+                  </div>
+                  <div>
+                    <Text type="secondary" style={{ fontSize: 12 }}><TrophyOutlined /> Cấp bậc yêu cầu</Text><br />
+                    {target.jobLevelName
+                      ? <Tag color="geekblue" style={{ marginTop: 2, fontWeight: 600 }}>{target.jobLevelName}</Tag>
+                      : <Text>—</Text>}
+                  </div>
+                  <div>
+                    <Text type="secondary" style={{ fontSize: 12 }}><ToolOutlined /> Kỹ năng bắt buộc</Text>
+                    <div style={{ marginTop: 4 }}>
+                      {Array.isArray(target.requiredSkillNames) && target.requiredSkillNames.length
+                        ? target.requiredSkillNames.map((s) => (
+                            <Tag key={s} color="blue" style={{ marginBottom: 4 }}>{s}</Tag>))
+                        : <Text type="secondary">(không yêu cầu kỹ năng cụ thể)</Text>}
+                    </div>
+                  </div>
+                  <Space size={24} wrap>
+                    <div>
+                      <Text type="secondary" style={{ fontSize: 12 }}>Effort/người</Text>
+                      <div style={{ marginTop: 4 }}><PercentTag value={target.effortPercent} showIcon={false} /></div>
+                    </div>
+                    <div>
+                      <Text type="secondary" style={{ fontSize: 12 }}><ClockCircleOutlined /> Thời gian</Text>
+                      <div style={{ marginTop: 4 }}><Text strong>{fmtRange(target.startDate, target.endDate)}</Text></div>
+                    </div>
+                  </Space>
+                </Space>
+              </Card>
+
               <Card size="small" title="Thông tin yêu cầu" style={{ marginBottom: 16 }}>
                 <Descriptions size="small" bordered column={1} labelStyle={{ width: 150 }}>
                   <Descriptions.Item label="Dự án">{target.projectName}</Descriptions.Item>
@@ -248,7 +331,10 @@ export default function TLAllocationRequestDetailPage() {
                   </Descriptions.Item>
                   {/* %effort là con số hệ thống quy đổi từ số giờ ở trên, PM không nhập tay. */}
                   <Descriptions.Item label="Effort/người">
-                    <Tag color="blue">{target.effortPercent}% / ngày công</Tag>
+                    <Space size={6}>
+                      <PercentTag value={target.effortPercent} showIcon={false} />
+                      <Text type="secondary" style={{ fontSize: 12 }}>/ ngày công</Text>
+                    </Space>
                   </Descriptions.Item>
                   <Descriptions.Item label="Thời gian cần người">
                     {fmtRange(target.startDate, target.endDate)}
@@ -310,22 +396,28 @@ export default function TLAllocationRequestDetailPage() {
                       <Select showSearch loading={candsLoad}
                         placeholder="Chọn nhân viên (STAFF) trong team" optionFilterProp="label"
                         onChange={() => setAcceptConflict(false)}
-                        options={cands.map((c) => ({
-                          value: c.staffId,
-                          // Không khoá theo hardBlocked nữa — kể cả người đã có
-                          // task/phân bổ trùng dự án vẫn chọn được, chỉ tô đỏ cảnh
-                          // báo. TL vẫn được quyền gửi, xung đột do RM/Director xử lý.
-                          // Kèm mã nhân viên vì hai người trùng tên sẽ ra hai dòng
-                          // chữ y hệt nhau, không phân biệt được. Kèm luôn mức tải
-                          // DỰ KIẾN sau khi thêm yêu cầu này — đó mới là con số quyết
-                          // định chọn hay không, chứ không phải mức đang bận.
-                          label: `${c.fullName}${c.employeeCode ? ` (${c.employeeCode})` : ''}`
-                            + ` · đang ${c.usedPercent ?? 0}% → nếu chọn: ${c.projectedPercent ?? 0}%`
-                            + (c.available ? '' : ` — ${c.blockReason}`),
-                          style: !c.available
-                            ? { color: '#cf1322', fontWeight: 500 } : undefined,
-                        }))} />
+                        // Ứng viên chia 2 nhóm: ĐỦ ĐIỀU KIỆN (chọn được) và KHÔNG ĐỦ
+                        // (disabled + lý do). Người vượt trần công suất vẫn nằm trong
+                        // nhóm phù hợp nhưng tô đỏ — chọn được, chỉ cần xác nhận xung đột.
+                        options={candidateOptions} />
                     </Form.Item>
+
+                    {cands.length > 0 && (
+                      <div style={{ marginBottom: 16 }}>
+                        <Text type="secondary" style={{ fontSize: 12, marginRight: 4 }}>
+                          Bấm để xem lịch 2 tuần tới:
+                        </Text>
+                        <Space size={[4, 4]} wrap>
+                          {cands.map((c) => (
+                            <Button key={c.staffId} type="link" size="small"
+                              style={{ padding: '0 4px', height: 'auto' }}
+                              onClick={() => setCalStaff({ id: c.staffId, name: c.fullName })}>
+                              {c.fullName}
+                            </Button>
+                          ))}
+                        </Space>
+                      </div>
+                    )}
 
                     <Form.Item
                       name="note" style={{ marginBottom: 0 }}
@@ -361,13 +453,21 @@ export default function TLAllocationRequestDetailPage() {
         <div
           style={{
             position: 'fixed', bottom: 0, left: 0, right: 0,
-            background: '#fff', borderTop: '1px solid #f0f0f0',
+            background: 'var(--prms-surface)', borderTop: '1px solid var(--prms-border-light)',
             padding: '12px 24px', display: 'flex',
             justifyContent: 'space-between', alignItems: 'center', gap: 12, zIndex: 10,
           }}
         >
           {/* Trái: cảnh báo/khoá theo tình trạng công suất của ứng viên đang chọn. */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+            {pickedIneligible && (
+              <Space size={6}>
+                <StopOutlined style={{ color: COLORS.danger }} />
+                <Text type="danger" style={{ fontSize: 13 }}>
+                  {picked.fullName} không đủ điều kiện: {picked.eligibilityReason || 'thiếu kỹ năng / sai cấp bậc'} — không thể gửi.
+                </Text>
+              </Space>
+            )}
             {pickedOver && (
               <Checkbox checked={acceptConflict} onChange={(e) => setAcceptConflict(e.target.checked)}>
                 <Text type="danger" style={{ fontSize: 13 }}>
@@ -398,6 +498,13 @@ export default function TLAllocationRequestDetailPage() {
           </Space>
         </div>
       )}
+
+      <StaffScheduleModal
+        open={!!calStaff}
+        staffId={calStaff?.id}
+        staffName={calStaff?.name}
+        onClose={() => setCalStaff(null)}
+      />
     </div>
   );
 }

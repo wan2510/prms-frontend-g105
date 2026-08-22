@@ -61,7 +61,7 @@ export default function FormPageShell({
       <div
         style={{
           position: 'fixed', bottom: 0, left: 0, right: 0,
-          background: '#fff', borderTop: '1px solid #f0f0f0',
+          background: 'var(--prms-surface)', borderTop: '1px solid var(--prms-border-light)',
           padding: '12px 24px', display: 'flex',
           justifyContent: 'flex-end', alignItems: 'center', gap: 12,
           zIndex: 10,

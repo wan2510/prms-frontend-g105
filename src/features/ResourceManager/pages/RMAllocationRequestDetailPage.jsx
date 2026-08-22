@@ -14,6 +14,7 @@ import {
   rmAcceptCandidate, rmDeclineCandidate,
   AR_STATUS, canRmDecideRequest,
 } from '../../shared/services/allocationRequestService';
+import StaffScheduleModal from '../../shared/components/StaffScheduleModal';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -52,6 +53,9 @@ export default function RMAllocationRequestDetailPage() {
 
   // Lý do từ chối cả yêu cầu (bước PENDING).
   const [reqReason, setReqReason] = useState('');
+
+  // Nhân sự đang xem lịch 2 tuần (bấm vào tên trong "Team phòng ban phù hợp").
+  const [calStaff, setCalStaff] = useState(null); // { id, name } | null
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -236,6 +240,10 @@ export default function RMAllocationRequestDetailPage() {
                     message="Chưa có phòng ban nào phụ trách vị trí công việc này"
                     description="Yêu cầu chỉ tự định tuyến tới đúng Team Lead khi vị trí công việc đã được gán cho một phòng ban. Vui lòng liên hệ Admin/HR để gán phòng ban phụ trách cho vị trí này." />
                 ) : (
+                  <>
+                  <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 10 }}>
+                    Bấm vào tên nhân sự để xem lịch phân bổ 2 tuần tới (hôm nay → +14 ngày).
+                  </Text>
                   <Row gutter={[12, 12]}>
                     {matchTeam.teams.map((t) => (
                       <Col xs={24} md={12} key={t.teamId}>
@@ -248,8 +256,11 @@ export default function RMAllocationRequestDetailPage() {
                           ) : (
                             <Space direction="vertical" size={4} style={{ width: '100%' }}>
                               {t.members.map((m) => (
-                                <div key={m.staffId} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                  <Text>{m.fullName}{m.jobLevelName ? ` · ${m.jobLevelName}` : ''}</Text>
+                                <div key={m.staffId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                  <Button type="link" size="small" style={{ padding: 0, height: 'auto', textAlign: 'left' }}
+                                    onClick={() => setCalStaff({ id: m.staffId, name: m.fullName })}>
+                                    {m.fullName}{m.jobLevelName ? ` · ${m.jobLevelName}` : ''}
+                                  </Button>
                                   <Tag color={m.available ? 'success' : 'error'}>{m.usedPercent ?? 0}%</Tag>
                                 </div>
                               ))}
@@ -259,6 +270,7 @@ export default function RMAllocationRequestDetailPage() {
                       </Col>
                     ))}
                   </Row>
+                  </>
                 )}
               </Card>
             )}
@@ -326,7 +338,7 @@ export default function RMAllocationRequestDetailPage() {
                               : over ? <Tag color="warning">Vượt trần</Tag> : <Tag color="success">Sẵn sàng</Tag>}
                           </div>
                           <Descriptions size="small" column={1} style={{ marginTop: 8 }}
-                            labelStyle={{ width: 92, color: '#888' }}>
+                            labelStyle={{ width: 92, color: 'var(--prms-text-secondary)' }}>
                             <Descriptions.Item label="Team">{c.teamName || '—'}</Descriptions.Item>
                             <Descriptions.Item label="TL gửi">{c.sentByTlName || '—'}</Descriptions.Item>
                             <Descriptions.Item label="Dự án">{c.projectName || '—'}</Descriptions.Item>
@@ -371,8 +383,8 @@ export default function RMAllocationRequestDetailPage() {
       {/* Thanh hành động dính đáy cho giỏ ứng viên */}
       {candidates.length > 0 && (
         <div style={{
-          position: 'fixed', bottom: 0, left: 0, right: 0, background: '#fff',
-          borderTop: '1px solid #f0f0f0', padding: '12px 24px', display: 'flex',
+          position: 'fixed', bottom: 0, left: 0, right: 0, background: 'var(--prms-surface)',
+          borderTop: '1px solid var(--prms-border-light)', padding: '12px 24px', display: 'flex',
           justifyContent: 'space-between', alignItems: 'center', gap: 12, zIndex: 10,
         }}>
           <Text type="secondary">Đã chọn {selectedIds.length}/{candidates.length} ứng viên</Text>
@@ -388,6 +400,13 @@ export default function RMAllocationRequestDetailPage() {
           </Space>
         </div>
       )}
+
+      <StaffScheduleModal
+        open={!!calStaff}
+        staffId={calStaff?.id}
+        staffName={calStaff?.name}
+        onClose={() => setCalStaff(null)}
+      />
     </div>
   );
 }

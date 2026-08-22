@@ -130,7 +130,7 @@ export default function StaffFormPage() {
                     {created?.temporaryPassword || '123456'}
                   </b>
                 </p>
-                <p style={{ color: '#888', fontSize: 12 }}>
+                <p style={{ color: 'var(--prms-text-secondary)', fontSize: 12 }}>
                   Tài khoản mới dùng mật khẩu mặc định <b>123456</b> — hãy nhắc nhân viên đổi lại sau lần đăng nhập đầu.
                 </p>
               </div>

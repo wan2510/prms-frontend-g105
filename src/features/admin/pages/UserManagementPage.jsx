@@ -14,6 +14,8 @@ import {
   listAccounts, updateAccountRole, lockAccount, unlockAccount,
   resetAccountPassword, toggleAccountActive,
 } from '../../../services/userService';
+// ROLE_COLORS dùng CHUNG từ utils/constants (không khai lại cục bộ — FE-DUP-001).
+import { ROLE_COLORS } from '../../../utils/constants';
 
 const { Option } = Select;
 
@@ -22,16 +24,6 @@ const { Option } = Select;
 // KHÔNG có nút "Thêm user" — tài khoản sinh từ luồng HR tạo staff (UC-01/14);
 // SCR-06 chỉ Read, SCR-07 chỉ Update (WBS CRUD: R / U).
 const ROLES = ['ADMIN', 'DIRECTOR', 'HR', 'RESOURCE_MANAGER', 'PROJECT_MANAGER', 'TEAM_LEAD', 'STAFF'];
-
-const ROLE_COLORS = {
-  ADMIN:            '#722ed1',
-  DIRECTOR:         '#1677ff',
-  HR:               '#13c2c2',
-  RESOURCE_MANAGER: '#fa8c16',
-  PROJECT_MANAGER:  '#185FA5',
-  TEAM_LEAD:        '#52c41a',
-  STAFF:            '#8c8c8c',
-};
 
 // user_account.status -> hiển thị
 const STATUS_CONFIG = {
@@ -74,6 +66,7 @@ function UserManagementPage() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchList(); }, [fetchList]);
 
   // ── filtered data ─────────────────────────────────────────────
@@ -159,13 +152,13 @@ function UserManagementPage() {
       render: (name, r) => (
         <div>
           <span style={{ fontFamily: 'monospace', fontWeight: 500 }}>{name}</span>
-          {r.fullName && <div style={{ fontSize: 12, color: '#888' }}>{r.fullName}</div>}
+          {r.fullName && <div style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>{r.fullName}</div>}
         </div>
       ),
     },
     {
       title: 'Email', dataIndex: 'email', key: 'email', width: 200,
-      render: (email) => <span style={{ color: '#888', fontSize: 13 }}>{email}</span>,
+      render: (email) => <span style={{ color: 'var(--prms-text-secondary)', fontSize: 13 }}>{email}</span>,
     },
     {
       title: 'Vai trò', dataIndex: 'roleCode', key: 'roleCode', width: 160,
@@ -267,9 +260,8 @@ function UserManagementPage() {
           <UserOutlined style={{ marginRight: 8, color: '#722ed1' }} />
           Quản lý tài khoản
         </h2>
-        <p style={{ margin: '4px 0 0', color: '#888', fontSize: 13 }}>
+        <p style={{ margin: '4px 0 0', color: 'var(--prms-text-secondary)', fontSize: 13 }}>
           Quản lý tài khoản — phân quyền, khoá/mở khoá, reset mật khẩu, kích hoạt/vô hiệu hoá.
-          Tài khoản mới được sinh tự động từ luồng HR tạo nhân viên.
         </p>
       </div>
 
@@ -292,7 +284,7 @@ function UserManagementPage() {
         </Col>
         <Col xs={6}>
           <Card size="small">
-            <Statistic title="Ngừng hoạt động" value={disabledCount} prefix={<StopOutlined />} valueStyle={{ color: '#8c8c8c' }} />
+            <Statistic title="Ngừng hoạt động" value={disabledCount} prefix={<StopOutlined />} valueStyle={{ color: 'var(--prms-text-secondary)' }} />
           </Card>
         </Col>
       </Row>

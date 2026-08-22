@@ -52,7 +52,7 @@ const TeamManagement = () => {
                 <div style={{ marginBottom: 16 }}>
                     <Input
                         placeholder="Tìm username, tên, email..."
-                        prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+                        prefix={<SearchOutlined style={{ color: 'var(--prms-disabled)' }} />}
                         style={{ width: 300 }}
                         value={searchText}
                         onChange={(e) => setSearchText(e.target.value)}

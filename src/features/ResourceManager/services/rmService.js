@@ -66,7 +66,8 @@ export const getProjects = (params = {}) =>
 export const getReports = (params = {}) =>
   axiosClient.get('/reports', { params });
 // params: { status, type, projectId }
-// status: 'PENDING' | 'REVIEWED' | 'REJECTED'  (ReportService)
+// status (chk_report_status): 'DRAFT' | 'SENT' | 'RECEIVED' | 'ARCHIVED' | 'DELETED'
+// (nghiệp vụ: SENT = chờ RM/Director duyệt, RECEIVED = đã duyệt, ARCHIVED = từ chối/lưu trữ)
 
 /** Chi tiết một báo cáo */
 export const getReport = (reportId) =>

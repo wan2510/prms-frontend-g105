@@ -68,9 +68,9 @@ function HRSkillRequestsPage() {
             {RECOMMENDATION_LABEL[r.recommendation]?.text || r.recommendation}
           </Tag>
           {r.assessedLevelName ? <Tag>{r.assessedLevelName}</Tag> : null}
-          {r.tlComment ? <div style={{ fontSize: 12, color: '#888' }}>{r.tlComment}</div> : null}
+          {r.tlComment ? <div style={{ fontSize: 12, color: 'var(--prms-text-secondary)' }}>{r.tlComment}</div> : null}
         </span>
-      ) : <span style={{ color: '#ccc' }}>—</span>,
+      ) : <span style={{ color: 'var(--prms-disabled)' }}>—</span>,
     },
     { title: 'TL đánh giá', dataIndex: 'assessedByName', key: 'assessedByName', render: (v) => v || '—' },
     { title: 'Ngày gửi', dataIndex: 'createdAt', key: 'createdAt', render: (v) => dayjs(v).format('DD/MM/YYYY') },
@@ -105,7 +105,7 @@ function HRSkillRequestsPage() {
               {target.requestedLevelName ? <> — level mong muốn <b>{target.requestedLevelName}</b></> : null}
             </p>
             {target.recommendation && (
-              <p style={{ color: '#888', fontSize: 13 }}>
+              <p style={{ color: 'var(--prms-text-secondary)', fontSize: 13 }}>
                 TL khuyến nghị: {RECOMMENDATION_LABEL[target.recommendation]?.text || target.recommendation}
                 {target.assessedLevelName ? ` (level ${target.assessedLevelName})` : ''}
               </p>

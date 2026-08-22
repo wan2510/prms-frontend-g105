@@ -80,7 +80,7 @@ function DirectorHiringRequestsPage() {
         {target && (
           <Form form={form} layout="vertical" initialValues={{ decision: 'APPROVED' }}>
             <p><b>{target.jobPositionName || 'Vị trí chưa xác định'}</b> — SL: {target.quantity}</p>
-            <p style={{ color: '#888' }}>{target.reason}</p>
+            <p style={{ color: 'var(--prms-text-secondary)' }}>{target.reason}</p>
             <Form.Item name="decision" label="Quyết định" rules={[{ required: true }]}>
               <Radio.Group>
                 <Radio value="APPROVED">Duyệt</Radio>

@@ -1,6 +1,6 @@
 .login-card {
-  background: #ffffff;
-  border: 0.5px solid #e8e8e8;
+  background: var(--prms-surface);
+  border: 0.5px solid var(--prms-border);
   border-radius: 12px;
   padding: 40px 32px;
   width: 100%;
@@ -28,15 +28,15 @@
 .login-logo-text {
   font-size: 20px;
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--prms-text-primary);
 }
 
 .login-badge {
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 99px;
-  background: #E6F1FB;
-  color: #0C447C;
+  background: var(--prms-info-bg);
+  color: var(--prms-info);
   font-weight: 500;
 }
 
@@ -44,14 +44,14 @@
   display: block;
   text-align: center;
   font-size: 13px;
-  color: #888;
+  color: var(--prms-text-secondary);
   line-height: 1.6;
   margin-bottom: 8px;
 }
 
 .login-footer {
   font-size: 11px;
-  color: #bbb;
+  color: var(--prms-disabled);
   text-align: center;
   margin-top: 24px;
   margin-bottom: 0;
