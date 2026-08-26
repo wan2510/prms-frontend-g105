@@ -100,19 +100,22 @@ export const rmDeclineCandidate = (id, reason) =>
   axiosClient.post(`/rm/allocation-requests/${id}/decline`, { reason });
 
 /**
- * LỊCH phân bổ 2 tuần tới (hôm nay → +14 ngày) của một nhân sự. RM (team phòng ban
+ * LỊCH phân bổ của một nhân sự trong một KHOẢNG NGÀY chọn được. RM (team phòng ban
  * phù hợp) và TL (chọn ứng viên) bấm vào tên staff để xem lịch trống/bận trước khi
  * quyết định. Dùng chung endpoint lịch-nhân-sự-bất-kỳ có sẵn của module xung đột
  * (GET /api/conflicts/calendar/staff/{staffId}) — cùng StaffAllocationCalendarDto,
  * đã mở quyền cho RM/PM/TL/HR/Director.
+ *
+ * `from`/`to` (YYYY-MM-DD) tuỳ chọn — bỏ trống thì mặc định hôm nay → +14 ngày để
+ * giữ nguyên hành vi cũ của những nơi gọi không truyền khoảng.
  * -> { staffId, fullName, fromDate, toDate, overThreshold,
  *      projects:[], days:[{ date, dayOfWeek, totalPercent, conflict, cells:[] }] }
  */
-export const getStaffCalendar = (staffId) =>
+export const getStaffCalendar = (staffId, from, to) =>
   axiosClient.get(`/conflicts/calendar/staff/${staffId}`, {
     params: {
-      from: dayjs().format('YYYY-MM-DD'),
-      to: dayjs().add(14, 'day').format('YYYY-MM-DD'),
+      from: from || dayjs().format('YYYY-MM-DD'),
+      to: to || dayjs().add(14, 'day').format('YYYY-MM-DD'),
     },
   });
 

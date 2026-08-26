@@ -9,6 +9,7 @@ import {
   ArrowLeftOutlined, ArrowUpOutlined, CheckCircleOutlined,
   EditOutlined, LikeOutlined, DislikeOutlined, MessageOutlined, ReloadOutlined,
   ThunderboltOutlined, UserSwitchOutlined, WarningOutlined, UsergroupAddOutlined,
+  PlusOutlined, UnorderedListOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import AllocationCalendar from '../components/AllocationCalendar';
@@ -16,6 +17,7 @@ import PlannedHoursField from '../components/PlannedHoursField';
 import {
   analyseConflictCase, castVote, closeConflictCase, confirmFinalDecision, createEscalationCase,
   getConflictCase, getConflictAllocationCalendar, getStaffAllocationAnalysis,
+  getDirectorApprovedProposals,
   proposeResolution, respondToProposal, substituteAssignment, updateAssignment,
 } from '../../ResourceManager/services/conflictService';
 import { CONFLICT_STATUS, CONFLICT_TYPE, RESOLUTION_TYPE } from '../../../utils/enums';
@@ -55,6 +57,19 @@ const RESOLUTION_TYPE_LABELS = Object.fromEntries(
   Object.entries(RESOLUTION_TYPE).map(([k, v]) => [k, v.label]),
 );
 
+// Loại phương án hiển thị trong hộp thoại "Đề xuất phương án": bỏ "Kế hoạch đào tạo"
+// (INITIATE_TRAINING) và thêm "Tuyển thêm nhân sự" (HIRE_EXTERNAL) — chọn loại này sẽ
+// mở nhanh phiếu Hiring request thay vì nhập mô tả.
+const PROPOSE_OPTION_TYPES = [
+  ...Object.entries(RESOLUTION_TYPE)
+    .filter(([v]) => v !== 'INITIATE_TRAINING')
+    .map(([v, o]) => ({ value: v, label: o.label })),
+  { value: 'HIRE_EXTERNAL', label: 'Tuyển thêm nhân sự' },
+];
+
+// Style chung cho các nút hành động ở màn hình xử lý xung đột: chữ trắng, nền xanh.
+const ACTION_BTN_STYLE = { background: '#1677ff', borderColor: '#1677ff', color: '#fff' };
+
 const PROPOSAL_COLOR = { Accepted: 'green', Rejected: 'red', Pending: 'gold' };
 
 // Thông điệp chuẩn khi một hành động không khớp Final Decision đã chốt (khớp backend).
@@ -91,7 +106,12 @@ export default function ConflictDetailPage() {
   const [range, setRange] = useState(null);
 
   const [busy, setBusy] = useState(false);
+  // Phương án đang được "Sửa lựa chọn" (bấm nút để hiện lại 2 nút bầu, cho đổi phiếu).
+  const [editVoteId, setEditVoteId] = useState(null);
   const [proposeOpen, setProposeOpen] = useState(false);
+  // Ô "Loại phương án" trong modal Đề xuất: mặc định chọn dropdown; bấm nút "+" để
+  // chuyển sang NHẬP TEXT tự do (loại phương án tự nhập, vd "Tuyển nhân sự ngoài").
+  const [customOptionType, setCustomOptionType] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [respondOpen, setRespondOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
@@ -104,6 +124,18 @@ export default function ConflictDetailPage() {
   const [substForm] = Form.useForm();
   const [finalDecisionOpen, setFinalDecisionOpen] = useState(false);
   const [fdForm] = Form.useForm();
+  // Id các phương án Director đã bỏ phiếu Tán thành — để làm nổi bật "Giám đốc đã chọn"
+  // ngay khi Director vote (chưa cần Ban hành phán quyết ràng buộc).
+  const [directorApprovedIds, setDirectorApprovedIds] = useState([]);
+
+  const loadDirectorApproved = useCallback(async () => {
+    try {
+      const ids = await getDirectorApprovedProposals(caseId);
+      setDirectorApprovedIds(Array.isArray(ids) ? ids : []);
+    } catch {
+      setDirectorApprovedIds([]);
+    }
+  }, [caseId]);
 
   const loadTimeline = useCallback(async (staffId, r) => {
     setTlLoading(true);
@@ -134,6 +166,7 @@ export default function ConflictDetailPage() {
     try {
       const data = await getConflictCase(caseId);
       setDetail(data);
+      loadDirectorApproved();
       await loadTimeline(data.affectedStaffId, range);
     } catch (err) {
       setError(err?.response?.data?.message || 'Không tải được vụ việc xung đột này.');
@@ -142,8 +175,9 @@ export default function ConflictDetailPage() {
     }
     // range đổi thì gọi loadTimeline riêng, không nạp lại cả hồ sơ.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [caseId, loadTimeline]);
+  }, [caseId, loadTimeline, loadDirectorApproved]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
   const backTo = BASE_PATH[role] || '/';
@@ -159,6 +193,7 @@ export default function ConflictDetailPage() {
       if (okMsg) message.success(okMsg);
       const data = await getConflictCase(caseId);
       setDetail(data);
+      loadDirectorApproved();
       await loadTimeline(data.affectedStaffId, range);
       return true;
     } catch (err) {
@@ -186,8 +221,11 @@ export default function ConflictDetailPage() {
     const ok = await run(async () => {
       await closeConflictCase(caseId, { action: v.action });
       if (v.action === 'ESCALATE') {
+        // Bỏ "Phương án khuyến nghị": Director nay tham gia BỎ PHIẾU cùng TL/PM/RM
+        // ở luồng giải quyết xung đột, không còn duyệt sẵn một phương án do RM đề
+        // ra. Chỉ gửi phần phân tích; recommendedOption để trống (BE chấp nhận rỗng).
         await createEscalationCase(caseId, {
-          recommendedOption: v.recommendedOption || '',
+          recommendedOption: '',
           finalAnalysis: v.description || '',
         });
       }
@@ -210,6 +248,11 @@ export default function ConflictDetailPage() {
     () => castVote(proposal.proposalId, { decision }),
     decision === 'APPROVE' ? 'Đã bỏ phiếu tán thành.' : 'Đã bỏ phiếu phản đối.',
   );
+
+  // Loại phương án đang chọn trong hộp thoại "Đề xuất phương án". Khi = HIRE_EXTERNAL
+  // (Tuyển thêm nhân sự) thì hộp thoại chỉ hiện nút "Hiring request" nhanh.
+  const proposeType = Form.useWatch('optionType', proposeForm);
+  const isHireProposal = !customOptionType && proposeType === 'HIRE_EXTERNAL';
 
   // Ô số giờ cần khoảng ngày ĐANG chọn trong form để hỏi BE ra %effort.
   const assignRange = Form.useWatch('dateRange', assignForm);
@@ -241,7 +284,7 @@ export default function ConflictDetailPage() {
   // CASE A — RM chốt Final Decision (Resolution Type đã thống nhất).
   const submitFinalDecision = async (v) => {
     const ok = await run(
-      () => confirmFinalDecision(caseId, { resolutionType: v.resolutionType }),
+      () => confirmFinalDecision(caseId, { resolutionType: v.resolutionType, note: v.note || null }),
       'Đã chốt phương án cuối (Final Decision).',
     );
     if (ok) { setFinalDecisionOpen(false); fdForm.resetFields(); }
@@ -262,7 +305,6 @@ export default function ConflictDetailPage() {
 
   const st = CONFLICT_STATUS[status] || {};
   const ct = CONFLICT_TYPE[detail.conflictType] || {};
-  const overCap = Number(detail.currentAllocationPercent) > 100;
   const hasConflictDays = (calendar?.days || []).some((d) => d.conflict);
 
   // ── Final Decision locking ──
@@ -271,9 +313,14 @@ export default function ConflictDetailPage() {
   const finalType = detail.finalDecisionType || null;
   const finalAction = detail.finalDecisionAction || null; // EDIT_ALLOCATION | CHANGE_STAFF | TRAINING | NONE
   const decisionLocked = !!finalType;
-  const canDoEdit = !decisionLocked || finalAction === 'EDIT_ALLOCATION';
-  const canDoChangeStaff = !decisionLocked || finalAction === 'CHANGE_STAFF';
-  const canDoHiring = !decisionLocked; // Hiring không khớp Resolution Type nào ⇒ khoá sau khi chốt
+  // Phương án TỰ NHẬP (OTHER hoặc bất kỳ loại KHÔNG chuẩn nào, vd "Tuyển nhân sự
+  // ngoài"): MỞ KHOÁ toàn bộ hành động thực thi cho RM (Sửa phân bổ / Thay người /
+  // Tạo yêu cầu tuyển dụng) thay vì bó vào đúng một hành động.
+  const STANDARD_RESOLUTION_TYPES = ['REBALANCE_ALLOCATION', 'ADJUST_TIMELINE', 'SUBSTITUTE_STAFF', 'INITIATE_TRAINING'];
+  const isOtherFinal = !!finalType && !STANDARD_RESOLUTION_TYPES.includes(finalType);
+  const canDoEdit = !decisionLocked || finalAction === 'EDIT_ALLOCATION' || isOtherFinal;
+  const canDoChangeStaff = !decisionLocked || finalAction === 'CHANGE_STAFF' || isOtherFinal;
+  const canDoHiring = !decisionLocked || isOtherFinal; // Hiring mở khi chưa chốt HOẶC chốt OTHER
   // Loại phương án ĐÃ ĐƯỢC ĐỀ XUẤT (để RM chọn khi chốt Final Decision).
   const proposedTypes = Array.from(new Set((detail.proposals || []).map((p) => p.optionType).filter(Boolean)));
   const finalTypeLabel = finalType ? (RESOLUTION_TYPE_LABELS[finalType] || finalType) : null;
@@ -375,9 +422,8 @@ export default function ConflictDetailPage() {
               <Descriptions.Item label="Phát hiện lúc">
                 {detail.detectedAt ? dayjs(detail.detectedAt).format('DD/MM/YYYY HH:mm') : '—'}
               </Descriptions.Item>
-              <Descriptions.Item label="Tổng % phân bổ hiện tại">
-                <Text strong type={overCap ? 'danger' : 'success'}>{detail.currentAllocationPercent ?? 0}%</Text>
-                <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>(cộng dồn, không theo đoạn)</Text>
+              <Descriptions.Item label="Trạng thái">
+                <Badge status={st.badge} text={st.label || status} />
               </Descriptions.Item>
               <Descriptions.Item label="Dự án liên quan">
                 {Array.isArray(detail.involvedProjects) && detail.involvedProjects.length
@@ -390,7 +436,19 @@ export default function ConflictDetailPage() {
             </Descriptions>
           </Card>
 
-          <Card size="small" title="Các phân công đang hiệu lực">
+          {/* PM không cần khối "Các phân công đang hiệu lực" (chỉnh/thay phân bổ là
+              việc của RM trong luồng xung đột) — ẩn cho PM, giữ cho RM/TL/Director. */}
+          {!isPm && (
+          <Card size="small" title="Các phân công đang hiệu lực"
+            extra={isRm && isOtherFinal && canDoHiring && (
+              // Phương án đã chốt là "tuyển ngoài" (OTHER): thêm nút Hiring ngay tại đây
+              // để đủ 3 hành động (Sửa %effort / Thay người ở mỗi dòng + Hiring ở đây).
+              <Button size="small" type="primary" icon={<UsergroupAddOutlined />}
+                onClick={() => navigate(`/rm/hiring-requests/new?conflictId=${caseId}`)}>
+                Tạo yêu cầu tuyển dụng
+              </Button>
+            )}
+          >
             {Array.isArray(analysis?.assignments) && analysis.assignments.length ? (
               analysis.assignments.map((a) => (
                 <Card
@@ -414,6 +472,7 @@ export default function ConflictDetailPage() {
                             <Button
                               size="small" icon={<EditOutlined />}
                               disabled={!canDoEdit}
+                              style={canDoEdit ? ACTION_BTN_STYLE : undefined}
                               onClick={() => {
                                 setTarget(a);
                                 assignForm.setFieldsValue({
@@ -431,8 +490,9 @@ export default function ConflictDetailPage() {
                         <Tooltip title={canDoChangeStaff ? '' : LOCK_MSG}>
                           <span>
                             <Button
-                              size="small" danger icon={<UserSwitchOutlined />}
+                              size="small" icon={<UserSwitchOutlined />}
                               disabled={!canDoChangeStaff}
+                              style={canDoChangeStaff ? ACTION_BTN_STYLE : undefined}
                               onClick={() => { setTarget(a); substForm.resetFields(); setSubstOpen(true); }}
                             >Thay người</Button>
                           </span>
@@ -444,6 +504,7 @@ export default function ConflictDetailPage() {
               ))
             ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có phân công nào" />}
           </Card>
+          )}
         </Col>
 
         <Col xs={24} lg={14}>
@@ -459,22 +520,42 @@ export default function ConflictDetailPage() {
                     onClick={doAnalyse}
                   >Bắt đầu phân tích</Button>
                 )}
-                {status === 'ANALYSING' && canPropose && (
+                {status === 'ANALYSING' && canPropose && !decisionLocked && (
                   <Button
                     type="primary" size="small" icon={<CheckCircleOutlined />}
-                    onClick={() => { proposeForm.resetFields(); setProposeOpen(true); }}
+                    onClick={() => { proposeForm.resetFields(); setCustomOptionType(false); setProposeOpen(true); }}
                   >Thêm phương án</Button>
                 )}
               </Space>
             )}
           >
             {Array.isArray(detail.proposals) && detail.proposals.length ? (
-              detail.proposals.map((p) => (
-                <Card key={p.proposalId} size="small" type="inner" style={{ marginBottom: 10 }}
+              detail.proposals.map((p) => {
+                // Phương án mà GIÁM ĐỐC đã chốt (Final Decision nguồn DIRECTOR): loại
+                // phương án của nó khớp với finalDecisionType → làm nổi bật viền + gắn
+                // nhãn "Giám đốc đã chọn", để PM/RM/TL (đã hết quyền bầu sau khi trình
+                // lên Director) vẫn thấy rõ phương án được Giám đốc duyệt.
+                // "Giám đốc đã chọn" khi: (a) Director đã bỏ phiếu Tán thành phương án
+                // này (dù CHƯA Ban hành phán quyết ràng buộc), HOẶC (b) Final Decision đã
+                // chốt nguồn Director và loại phương án khớp finalDecisionType.
+                const directorPicked = directorApprovedIds.includes(p.proposalId)
+                  || (detail.finalDecisionSource === 'DIRECTOR'
+                    && !!detail.finalDecisionType
+                    && p.optionType === detail.finalDecisionType);
+                return (
+                <Card key={p.proposalId} size="small" type="inner"
+                  style={directorPicked
+                    ? { marginBottom: 10, borderColor: '#6abe39', borderWidth: 2, boxShadow: '0 0 0 3px #162312' }
+                    : { marginBottom: 10 }}
                   title={
-                    <Space>
+                    <Space wrap>
                       <Text strong>{RESOLUTION_TYPE_LABELS[p.optionType] || p.optionType}</Text>
                       <Tag color={PROPOSAL_COLOR[p.responseStatus] || 'default'}>{p.responseStatus}</Tag>
+                      {directorPicked && (
+                        <Tag color="success" icon={<CheckCircleOutlined />} style={{ fontWeight: 600 }}>
+                          Giám đốc đã chọn
+                        </Tag>
+                      )}
                     </Space>
                   }
                   extra={<Text type="secondary" style={{ fontSize: 12 }}>bởi {p.proposedByName}</Text>}
@@ -485,15 +566,24 @@ export default function ConflictDetailPage() {
                     <Tag color="red">Phản đối: {p.rejectCount ?? 0}</Tag>
                     {p.myVote && <Tag color="blue">Phiếu của bạn: {p.myVote === 'APPROVE' ? 'Tán thành' : 'Phản đối'}</Tag>}
                   </Space>
-                  {!locked && (
+                  {!locked && !decisionLocked && (
                     <Space wrap style={{ marginTop: 10 }}>
-                      {canVote && !p.myVote && (
+                      {canVote && (!p.myVote || editVoteId === p.proposalId) && (
                         <>
                           <Button size="small" icon={<LikeOutlined />} loading={busy}
-                            onClick={() => doVote(p, 'APPROVE')}>Tán thành</Button>
+                            onClick={() => { setEditVoteId(null); doVote(p, 'APPROVE'); }}>Tán thành</Button>
                           <Button size="small" danger icon={<DislikeOutlined />} loading={busy}
-                            onClick={() => doVote(p, 'REJECT')}>Phản đối</Button>
+                            onClick={() => { setEditVoteId(null); doVote(p, 'REJECT'); }}>Phản đối</Button>
+                          {editVoteId === p.proposalId && (
+                            <Button size="small" type="text" onClick={() => setEditVoteId(null)}>Huỷ</Button>
+                          )}
                         </>
+                      )}
+                      {/* Đã bầu rồi → nút "Sửa lựa chọn" mở lại 2 nút bầu để đổi phiếu
+                          (BE cập nhật đúng phiếu đó, không tạo phiếu thứ hai). */}
+                      {canVote && p.myVote && editVoteId !== p.proposalId && (
+                        <Button size="small" type="link" style={{ padding: 0 }}
+                          onClick={() => setEditVoteId(p.proposalId)}>Sửa lựa chọn</Button>
                       )}
                       {canRespond && p.responseStatus === 'Pending' && (
                         <Button size="small" type="primary" icon={<MessageOutlined />}
@@ -503,7 +593,8 @@ export default function ConflictDetailPage() {
                     </Space>
                   )}
                 </Card>
-              ))
+                );
+              })
             ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có phương án nào được đề xuất" />}
           </Card>
 
@@ -524,20 +615,29 @@ export default function ConflictDetailPage() {
                 {/* 'Bắt đầu phân tích' đã chuyển sang thẻ Phương án (mở cho TL/PM/RM). */}
                 {status === 'ANALYSING' && (
                   <>
-                    <Button icon={<CheckCircleOutlined />} style={{ color: '#237804', borderColor: '#237804' }}
+                    {/* Chữ trắng, nền xanh (theo yêu cầu). */}
+                    <Button icon={<CheckCircleOutlined />}
+                      style={ACTION_BTN_STYLE}
                       onClick={() => { closeForm.setFieldsValue({ action: 'RESOLVE' }); setCloseOpen(true); }}
                     >Đánh dấu đã xử lý</Button>
-                    <Button danger icon={<ArrowUpOutlined />}
-                      onClick={() => { closeForm.setFieldsValue({ action: 'ESCALATE' }); setCloseOpen(true); }}
-                    >Trình lên Director</Button>
+                    {/* Sau khi Director đã chốt (decisionLocked) thì KHÔNG cho trình lại
+                        lên Director nữa — vụ việc đã có phán quyết cuối, RM chỉ thực thi. */}
+                    {!decisionLocked && (
+                      <Button icon={<ArrowUpOutlined />} style={ACTION_BTN_STYLE}
+                        onClick={() => { closeForm.setFieldsValue({ action: 'ESCALATE' }); setCloseOpen(true); }}
+                      >Trình lên Director</Button>
+                    )}
                     {/* (Đã bỏ "Đóng cưỡng chế" theo yêu cầu BA.) */}
                   </>
                 )}
-                {/* BF-05 (step 6): RM lập yêu cầu tuyển dụng — khoá sau khi đã chốt Final Decision (Hiring không khớp type nào). */}
+                {/* RM lập yêu cầu tuyển dụng — mở khi chưa chốt HOẶC chốt phương án OTHER
+                    (tuyển ngoài). Kèm ?conflictId để trang phiếu điền sẵn Dự án/Vị trí/
+                    Level/Skill từ đơn phân bổ của nhân sự bị conflict. */}
                 <Tooltip title={canDoHiring ? '' : LOCK_MSG}>
                   <span>
                     <Button icon={<UsergroupAddOutlined />} disabled={!canDoHiring}
-                      onClick={() => navigate('/rm/hiring-requests/new')}>
+                      style={canDoHiring ? ACTION_BTN_STYLE : undefined}
+                      onClick={() => navigate(`/rm/hiring-requests/new?conflictId=${caseId}`)}>
                       Tạo yêu cầu tuyển dụng
                     </Button>
                   </span>
@@ -551,13 +651,59 @@ export default function ConflictDetailPage() {
       {/* ── Form thao tác: đều ≤ 3 trường nên vẫn giữ dạng hộp thoại ── */}
 
       <Modal open={proposeOpen} title="Đề xuất phương án giải quyết" onCancel={() => setProposeOpen(false)}
-        onOk={() => proposeForm.submit()} confirmLoading={busy} okText="Gửi đề xuất">
+        onOk={() => proposeForm.submit()} confirmLoading={busy} okText="Gửi đề xuất"
+        // Khi chọn "Tuyển thêm nhân sự" thì bỏ nút "Gửi đề xuất" — chỉ còn nút
+        // "Hiring request" nhanh ở trong thân hộp thoại.
+        footer={isHireProposal
+          ? [<Button key="cancel" onClick={() => setProposeOpen(false)}>Đóng</Button>]
+          : undefined}>
         <Form form={proposeForm} layout="vertical" onFinish={submitPropose}>
-          <Form.Item name="optionType" label="Loại phương án" rules={[{ required: true, message: 'Chọn loại phương án' }]}>
-            <Select options={Object.entries(RESOLUTION_TYPE).map(([v, o]) => ({ value: v, label: o.label }))} />
+          <Form.Item
+            name="optionType"
+            label={(
+              <Space size={4}>
+                <span>Loại phương án</span>
+                <Tooltip title={customOptionType ? 'Chọn lại từ danh sách có sẵn' : 'Tự nhập loại phương án mới'}>
+                  <Button
+                    type="link" size="small" style={{ padding: 0, height: 'auto' }}
+                    icon={customOptionType ? <UnorderedListOutlined /> : <PlusOutlined />}
+                    onClick={() => { setCustomOptionType((v) => !v); proposeForm.setFieldValue('optionType', undefined); }}
+                  >
+                    {customOptionType ? 'Chọn từ danh sách' : 'Tự nhập'}
+                  </Button>
+                </Tooltip>
+              </Space>
+            )}
+            rules={[{ required: true, whitespace: true,
+              message: customOptionType ? 'Nhập loại phương án' : 'Chọn loại phương án' }]}
+          >
+            {customOptionType ? (
+              // Loại phương án TỰ NHẬP (text). Khi chốt loại này, RM được mở khoá đủ 3
+              // hành động (Sửa %effort / Thay người / Tạo yêu cầu tuyển dụng).
+              <Input maxLength={100} placeholder="Nhập loại phương án (vd: Tuyển nhân sự ngoài)" />
+            ) : (
+              <Select
+                placeholder="Chọn loại phương án"
+                options={PROPOSE_OPTION_TYPES} />
+            )}
           </Form.Item>
-          <Form.Item name="description" label="Chi tiết phương án" rules={[{ required: true, message: 'Nhập mô tả' }]}>
-            <TextArea rows={4} placeholder="Nêu rõ đoạn thời gian cần điều chỉnh, mức % mới, nhân sự đối ứng..." />
+          {isHireProposal && (
+            // "Tuyển thêm nhân sự": không nhập mô tả — chỉ mở nhanh phiếu Hiring request
+            // (trang tự điền sẵn Dự án/Vị trí/Level/Skill từ đơn phân bổ bị conflict).
+            <Alert
+              type="info" showIcon style={{ marginTop: 4 }}
+              message="Phương án tuyển thêm nhân sự được xử lý qua phiếu tuyển dụng."
+              description={(
+                <Button type="primary" icon={<UsergroupAddOutlined />} style={{ marginTop: 8 }}
+                  onClick={() => { setProposeOpen(false); navigate(`/rm/hiring-requests/new?conflictId=${caseId}`); }}>
+                  Hiring request
+                </Button>
+              )}
+            />
+          )}
+          <Form.Item name="description" label="Chi tiết phương án" hidden={isHireProposal}
+            rules={isHireProposal ? [] : [{ required: true, message: 'Nhập mô tả' }]}>
+            <TextArea rows={4} placeholder="Nêu rõ phương án (đoạn thời gian, %effort, nhân sự đối ứng, hoặc chi tiết phương án tự nhập)..." />
           </Form.Item>
         </Form>
       </Modal>
@@ -568,14 +714,11 @@ export default function ConflictDetailPage() {
         <Form form={closeForm} layout="vertical" onFinish={submitClose}>
           <Form.Item name="action" hidden><Input /></Form.Item>
           {closeForm.getFieldValue('action') === 'ESCALATE' ? (
-            <>
-              <Form.Item name="recommendedOption" label="Phương án khuyến nghị" rules={[{ required: true, message: 'Nhập phương án khuyến nghị' }]}>
-                <Input placeholder="VD: lùi đoạn 15/08–30/09 của dự án B xuống 30%" />
-              </Form.Item>
-              <Form.Item name="description" label="Phân tích gửi Director" rules={[{ required: true, message: 'Nhập phân tích' }]}>
-                <TextArea rows={4} placeholder="Tóm tắt các đoạn vượt trần, phương án đã thử và lý do cần Director quyết..." />
-              </Form.Item>
-            </>
+            // Chỉ còn phần phân tích gửi Director — Director sẽ bỏ phiếu cùng TL/PM/RM,
+            // không còn ô "Phương án khuyến nghị".
+            <Form.Item name="description" label="Phân tích gửi Director" rules={[{ required: true, message: 'Nhập phân tích' }]}>
+              <TextArea rows={4} placeholder="Tóm tắt các đoạn vượt trần, phương án đã thử và lý do cần Director quyết..." />
+            </Form.Item>
           ) : (
             <Alert
               type="warning" showIcon
@@ -648,6 +791,10 @@ export default function ConflictDetailPage() {
               placeholder="Chọn trong các phương án đã được đề xuất"
               options={proposedTypes.map((t) => ({ value: t, label: RESOLUTION_TYPE_LABELS[t] || t }))}
             />
+          </Form.Item>
+          <Form.Item name="note" label="Ghi chú (tuỳ chọn)"
+            extra="Ghi chú sẽ được ghép vào “Nhận định của RM” để các bên thấy lý do/hướng thực thi.">
+            <TextArea rows={3} placeholder="Vd: chốt điều chỉnh timeline; RM sẽ giãn giai đoạn dự án Alpha..." />
           </Form.Item>
         </Form>
       </Modal>

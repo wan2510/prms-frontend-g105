@@ -1,14 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import {
   Form, Select, InputNumber, Input, DatePicker, Row, Col,
-  Divider, Modal, message,
+  Divider, Modal, message, Alert,
 } from 'antd';
 import FormPageShell from '../../shared/components/FormPageShell';
 import { getJobLevels, getJobPositions, getSkillsets } from '../../humanResource/services/hrStaffService';
 import { getProjects } from '../services/rmService';
 import { createHiringRequirement } from '../../shared/services/hiringRequirementService';
+import { getConflictHiringPrefill } from '../services/conflictService';
 
 const { Option } = Select;
 const LIST_PATH = '/rm/hiring-requests';
@@ -28,6 +29,10 @@ const LIST_PATH = '/rm/hiring-requests';
 export default function HiringRequestFormPage() {
   const navigate = useNavigate();
   const [form] = Form.useForm();
+  // Khi mở từ màn Xử lý xung đột (RM chốt phương án "tuyển ngoài"): ?conflictId=... →
+  // điền sẵn Dự án / Vị trí / Level / Skill từ đơn phân bổ của nhân sự bị conflict.
+  const [searchParams] = useSearchParams();
+  const conflictId = searchParams.get('conflictId');
 
   const [positions, setPositions] = useState([]);
   const [levels, setLevels] = useState([]);
@@ -35,6 +40,7 @@ export default function HiringRequestFormPage() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [prefilledFrom, setPrefilledFrom] = useState(null); // tên nhân sự nguồn prefill
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,12 +53,33 @@ export default function HiringRequestFormPage() {
       setSkillOptions((skillRes.value || []).filter((s) => s.active !== false));
       const p = projRes.value;
       setProjects(Array.isArray(p) ? p : (p?.content ?? []));
+
+      // Prefill từ vụ việc xung đột (nếu mở từ đó).
+      if (conflictId) {
+        try {
+          const pf = await getConflictHiringPrefill(conflictId);
+          form.setFieldsValue({
+            projectId: pf?.projectId ?? undefined,
+            jobPositionId: pf?.jobPositionId ?? undefined,
+            jobLevelId: pf?.jobLevelId ?? undefined,
+            skillIds: Array.isArray(pf?.skillIds) && pf.skillIds.length ? pf.skillIds : undefined,
+            title: pf?.affectedStaffName
+              ? `Bổ sung nhân sự chia tải cho ${pf.affectedStaffName}` : undefined,
+            justification: pf?.affectedStaffName
+              ? `Phát sinh từ xung đột phân bổ của ${pf.affectedStaffName}. Phương án đã chốt: tuyển nhân sự ngoài để chia tải.`
+              : undefined,
+          });
+          setPrefilledFrom(pf?.affectedStaffName || '(không rõ)');
+        } catch {
+          message.warning('Không lấy được dữ liệu điền sẵn từ vụ việc — hãy nhập tay.');
+        }
+      }
     } catch (err) {
       message.error(err?.response?.data?.message || 'Không tải được dữ liệu cho phiếu.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [conflictId, form]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
@@ -123,6 +150,10 @@ export default function HiringRequestFormPage() {
         layout="vertical"
         initialValues={{ priority: 'MEDIUM', quantity: 1 }}
       >
+        {prefilledFrom && (
+          <Alert type="info" showIcon style={{ marginBottom: 16 }}
+            message={`Đã điền sẵn từ đơn phân bổ của ${prefilledFrom} (xung đột phân bổ). Kiểm tra và chỉnh nếu cần trước khi gửi.`} />
+        )}
         <Divider orientation="left" orientationMargin={0} style={{ marginTop: 0 }}>
           Thông tin phiếu
         </Divider>

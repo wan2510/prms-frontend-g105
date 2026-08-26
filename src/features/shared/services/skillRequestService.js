@@ -52,7 +52,7 @@ export const SKILL_REQUEST_STATUS_LABEL = {
 
 // Trạng thái EvaluationSchedule (Backend: PENDING → ACCEPTED/DECLINED/CANCELLED; ACCEPTED → COMPLETED)
 export const SCHEDULE_STATUS_LABEL = {
-  PENDING:   { text: 'Chờ Staff phản hồi', color: 'processing' },
+  PENDING:   { text: 'Đã gửi lịch — chờ đánh giá', color: 'processing' },
   ACCEPTED:  { text: 'Staff đã đồng ý', color: 'blue' },
   DECLINED:  { text: 'Staff từ chối', color: 'warning' },
   CANCELLED: { text: 'TL đã thu hồi', color: 'default' },

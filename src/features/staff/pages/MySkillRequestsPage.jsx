@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Card, Table, Tag, Button, Modal, Form, Select, Input,
-  message, Descriptions, Alert, Space, Popconfirm,
+  message, Space, Popconfirm,
 } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -9,7 +9,7 @@ import DashboardHeader from '../../../components/layout/common/DashboardHeader.j
 import { getSkillsets, getJobLevels } from '../../humanResource/services/hrStaffService';
 import {
   listSkillRequests, createSkillRequest, updateSkillRequest, cancelSkillRequest,
-  listEvaluationSchedules, respondEvaluationSchedule,
+  listEvaluationSchedules,
   SKILL_REQUEST_STATUS_LABEL, SCHEDULE_STATUS_LABEL,
 } from '../../shared/services/skillRequestService';
 
@@ -26,7 +26,6 @@ function MySkillRequestsPage() {
   const [loading, setLoading] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingId, setEditingId] = useState(null); // null = đang tạo mới
-  const [respondTarget, setRespondTarget] = useState(null); // EvaluationScheduleDto
   const [form] = Form.useForm();
 
   const load = useCallback(async () => {
@@ -106,18 +105,6 @@ function MySkillRequestsPage() {
     }
   };
 
-  // Nhân viên BẮT BUỘC tuân thủ lịch đánh giá TL đặt — chỉ còn xác nhận, không từ chối.
-  const handleRespond = async () => {
-    try {
-      await respondEvaluationSchedule(respondTarget.id, { decision: 'ACCEPT' });
-      message.success('Đã xác nhận lịch đánh giá.');
-      setRespondTarget(null);
-      load();
-    } catch (err) {
-      message.error(err?.response?.data?.message || 'Có lỗi xảy ra.');
-    }
-  };
-
   const columns = [
     { title: 'Kỹ năng', dataIndex: 'skillName', key: 'skillName' },
     { title: 'Level mong muốn', dataIndex: 'requestedLevelName', key: 'requestedLevelName', render: (v) => v || '—' },
@@ -142,16 +129,11 @@ function MySkillRequestsPage() {
     {
       title: 'Thao tác', key: 'action', width: 240,
       render: (_, r) => {
-        const s = scheduleOf(r.id);
         // Sửa/huỷ chỉ khi chưa ai lên lịch đánh giá — cùng điều kiện Backend áp.
+        // Lịch đánh giá do TL gửi: Staff CHỈ XEM (cột "Lịch đánh giá"), không xác nhận.
         const editable = r.status === 'PENDING';
         return (
           <Space size={4} wrap>
-            {s && s.status === 'PENDING' && (
-              <Button size="small" type="primary" onClick={() => setRespondTarget(s)}>
-                Xác nhận lịch
-              </Button>
-            )}
             {editable && (
               <Button size="small" onClick={() => openEdit(r)}>Sửa</Button>
             )}
@@ -215,31 +197,6 @@ function MySkillRequestsPage() {
         </Form>
       </Modal>
 
-      <Modal
-        title="Xác nhận lịch đánh giá"
-        open={!!respondTarget}
-        onOk={handleRespond}
-        onCancel={() => setRespondTarget(null)}
-        okText="Xác nhận tham gia"
-      >
-        {respondTarget && (
-          <>
-            <Descriptions column={1} size="small" style={{ marginBottom: 16 }}>
-              <Descriptions.Item label="Kỹ năng">{respondTarget.skillName || '—'}</Descriptions.Item>
-              <Descriptions.Item label="Thời gian">
-                {dayjs(respondTarget.proposedTime).format('DD/MM/YYYY HH:mm')}
-              </Descriptions.Item>
-              <Descriptions.Item label="Phạm vi đánh giá">{respondTarget.scope || '—'}</Descriptions.Item>
-              <Descriptions.Item label="Team Lead">{respondTarget.teamLeadName || '—'}</Descriptions.Item>
-            </Descriptions>
-            <Alert
-              type="info"
-              showIcon
-              message="Lịch đánh giá do Team Lead đặt là bắt buộc. Bạn cần xác nhận tham gia; nếu vướng thời gian, hãy trao đổi để Team Lead cập nhật lại lịch."
-            />
-          </>
-        )}
-      </Modal>
     </div>
   );
 }

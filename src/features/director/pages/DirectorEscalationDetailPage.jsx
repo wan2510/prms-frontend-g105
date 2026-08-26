@@ -18,6 +18,7 @@ import {
   createResolveWay,
   castVote,
 } from '../services/directorService';
+import { COLORS } from '../../../utils/theme';
 
 const { TextArea } = Input;
 const { Title, Text, Paragraph } = Typography;
@@ -147,12 +148,19 @@ export default function DirectorEscalationDetailPage() {
     try {
       // BF-06: bỏ phiếu đồng ý phương án khuyến nghị của RM, hoặc ra phán quyết mới.
       const approveRecommended = vals.mode === 'APPROVE';
+      // Đã bỏ ô "Nội dung chỉ thị điều phối chi tiết": khi ra phán quyết mới, nội dung
+      // chỉ thị lấy theo phương án Director đã bầu Duyệt (loại + mô tả) để BE vẫn có nội
+      // dung ràng buộc để ghi.
+      const decisionText = dirApprovedProposal
+        ? `${RESOLUTION_TYPE_LABELS[dirApprovedProposal.optionType] || dirApprovedProposal.optionType}: ${dirApprovedProposal.description || ''}`.trim()
+        : undefined;
       await recordDirectorDecision(detail.escalationId ?? detail.id, {
         approveRecommended,
-        decisionText: approveRecommended ? undefined : vals.decisionText,
-        // Loại phương án Director quyết — để hệ thống ghi Final Decision có kiểu và
-        // khoá đúng hành động xử lý (giống Case A). Bắt buộc chọn.
-        resolutionType: vals.resolutionType,
+        decisionText: approveRecommended ? undefined : decisionText,
+        // Loại phương án Director quyết = KHOÁ CỨNG bằng phương án Director đã bầu Duyệt
+        // (nếu có). Không còn ô chọn tự do; chỉ khi Director chưa bầu phương án nào mới
+        // dùng tới lựa chọn trong form (fallback).
+        resolutionType: dirApprovedProposal ? dirApprovedProposal.optionType : vals.resolutionType,
       });
       message.success('Đã ghi nhận quyết định ràng buộc vĩnh viễn.');
       setDecideOpen(false);
@@ -163,6 +171,23 @@ export default function DirectorEscalationDetailPage() {
       setDecideLoad(false);
     }
   };
+
+  // Director CHỈ được LÀM MỘT trong hai: bỏ phiếu HOẶC đề xuất phương án mới.
+  // Đã làm một → cái còn lại bị KHOÁ CỨNG. Suy ra từ dữ liệu (không cần state riêng):
+  //   - đã bỏ phiếu : có phương án nào có myVote (phiếu của chính Director).
+  //   - đã đề xuất  : có phương án do chính Director tạo (proposedByName === tên mình).
+  const myName = (() => {
+    try { return JSON.parse(localStorage.getItem('user') || '{}').fullName || null; }
+    catch { return null; }
+  })();
+  const dirProposals = conflict?.proposals ?? [];
+  const dirHasVoted = dirProposals.some((p) => p.myVote);
+  const dirHasProposed = !!myName && dirProposals.some((p) => p.proposedByName === myName);
+
+  // Phương án Director đã bầu "Duyệt" — khi ban hành phán quyết ràng buộc, Final
+  // Decision bị KHOÁ CỨNG đúng bằng phương án này (không còn ô chọn "Loại phương án
+  // quyết định"), chỉ hiển thị lại phương án đã vote.
+  const dirApprovedProposal = dirProposals.find((p) => p.myVote === 'APPROVE') || null;
 
   return (
     <div>
@@ -205,8 +230,15 @@ export default function DirectorEscalationDetailPage() {
             <Spin spinning={conflictLoad}>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
                 {!detail.directorDecision && (
-                  <Tooltip title={detail.status === 'PENDING' ? '' : 'Vụ việc đã có phán quyết — không đề xuất thêm được'}>
-                    <Button size="small" icon={<PlusOutlined />} disabled={detail.status !== 'PENDING'} onClick={openPropose}>
+                  <Tooltip title={
+                    detail.status !== 'PENDING'
+                      ? 'Vụ việc đã có phán quyết — không đề xuất thêm được'
+                      : dirHasVoted
+                        ? 'Bạn đã bỏ phiếu cho một phương án — không thể đề xuất phương án mới (chỉ được chọn một trong hai).'
+                        : ''
+                  }>
+                    <Button size="small" icon={<PlusOutlined />}
+                      disabled={detail.status !== 'PENDING' || dirHasVoted} onClick={openPropose}>
                       Đề xuất thêm phương án
                     </Button>
                   </Tooltip>
@@ -218,9 +250,26 @@ export default function DirectorEscalationDetailPage() {
                 <List
                   itemLayout="vertical"
                   dataSource={conflict.proposals}
-                  renderItem={(p) => (
+                  renderItem={(p) => {
+                    // Trang này chỉ Director xem, nên myVote === 'APPROVE' nghĩa là chính
+                    // Giám đốc đã bầu Duyệt phương án này → làm nổi bật viền + gắn nhãn.
+                    const directorPicked = p.myVote === 'APPROVE';
+                    return (
                     <List.Item key={p.proposalId} style={{ padding: 0, marginBottom: 8 }}>
-                      <Card size="small">
+                      <Card
+                        size="small"
+                        style={directorPicked ? {
+                          borderColor: COLORS.success,
+                          borderWidth: 2,
+                          boxShadow: `0 0 0 3px ${COLORS.successBg}`,
+                        } : undefined}
+                      >
+                        {directorPicked && (
+                          <Tag color="success" icon={<CheckCircleOutlined />}
+                            style={{ marginBottom: 8, fontWeight: 600 }}>
+                            Giám đốc đã chọn
+                          </Tag>
+                        )}
                         <Space style={{ marginBottom: 8 }} wrap>
                           <Text strong>{RESOLUTION_TYPE_LABELS[p.optionType] || p.optionType}</Text>
                           <Tag color={PROPOSAL_STATUS_CONFIG[p.responseStatus]?.color || 'default'}>
@@ -240,11 +289,25 @@ export default function DirectorEscalationDetailPage() {
                         </Space>
                         <div>
                           {p.myVote ? (
-                            <Tag color={p.myVote === 'APPROVE' ? 'green' : 'red'}>
-                              Bạn đã bầu: {p.myVote === 'APPROVE' ? 'Duyệt' : 'Từ chối'}
-                            </Tag>
+                            <Space wrap>
+                              <Tag color={p.myVote === 'APPROVE' ? 'green' : 'red'}
+                                icon={p.myVote === 'APPROVE' ? <CheckCircleOutlined /> : undefined}>
+                                {p.myVote === 'APPROVE' ? 'Giám đốc đã chọn phương án này' : 'Giám đốc đã bầu: Từ chối'}
+                              </Tag>
+                              {/* "Sửa lựa chọn" — mở lại hộp thoại bầu để đổi phương án / đổi
+                                  Duyệt–Từ chối. Chỉ khi vụ việc chưa có phán quyết ràng buộc. */}
+                              {!detail.directorDecision && detail.status === 'PENDING' && (
+                                <Button size="small" type="link" style={{ padding: 0 }}
+                                  onClick={() => openVote(p, p.myVote)}>
+                                  Sửa lựa chọn
+                                </Button>
+                              )}
+                            </Space>
                           ) : detail.directorDecision ? (
                             <Text type="secondary">Vụ việc đã có phán quyết — bầu chọn đã khoá</Text>
+                          ) : dirHasProposed ? (
+                            // Đã đề xuất phương án → KHOÁ bỏ phiếu (chỉ được chọn một trong hai).
+                            <Text type="secondary">Bạn đã đề xuất phương án — không bỏ phiếu nữa.</Text>
                           ) : (
                             <Space>
                               <Button size="small" icon={<LikeOutlined />} onClick={() => openVote(p, 'APPROVE')}>Duyệt</Button>
@@ -254,7 +317,8 @@ export default function DirectorEscalationDetailPage() {
                         </div>
                       </Card>
                     </List.Item>
-                  )}
+                    );
+                  }}
                 />
               )}
             </Spin>
@@ -271,15 +335,15 @@ export default function DirectorEscalationDetailPage() {
               </>
             ) : (
               detail.status === 'PENDING' && (
-                <><Divider /><Button type="primary" block icon={<CheckCircleOutlined />} onClick={() => { decideForm.resetFields(); setDecideOpen(true); }} style={{ background: '#722ed1', borderColor: '#722ed1' }}>Ban hành phán quyết ràng buộc</Button></>
+                <><Divider /><Button type="primary" block icon={<CheckCircleOutlined />} onClick={() => { decideForm.resetFields(); setDecideOpen(true); }} style={{ background: '#722ed1', borderColor: '#722ed1' }}>Xác nhận</Button></>
               )
             )}
           </>
         )}
       </Card>
 
-      <Modal open={decideOpen} title="Ghi nhận Quyết định Phán Quyết Ràng Buộc" onCancel={() => setDecideOpen(false)} onOk={() => decideForm.submit()} confirmLoading={decideLoad} okText="Xác nhận & Khóa vĩnh viễn" okButtonProps={{ danger: true }}>
-        <Alert type="error" message="Chú ý Quy tắc: Quyết định sau khi lưu sẽ được khóa cứng vĩnh viễn để thực thi." showIcon style={{ marginBottom: 14 }} />
+      <Modal open={decideOpen} title="Ghi nhận Quyết định Phán Quyết Ràng Buộc" onCancel={() => setDecideOpen(false)} onOk={() => decideForm.submit()} confirmLoading={decideLoad} okText="Xác nhận" okButtonProps={{ style: { background: '#52c41a', borderColor: '#52c41a' } }}>
+        <Alert type="success" message="Chú ý Quy tắc: Quyết định sau khi lưu sẽ được khóa cứng vĩnh viễn để thực thi." showIcon style={{ marginBottom: 14 }} />
         <Form form={decideForm} layout="vertical" onFinish={submitDecision} initialValues={{ mode: detail?.recommendedOption ? 'APPROVE' : 'NEW' }}>
           {/* BF-06 (step 7.1 vs 7.2): bỏ phiếu đồng ý phương án khuyến nghị, hoặc ra phán quyết mới.
               Khi RM trình lên không kèm khuyến nghị → chỉ còn "ra phán quyết mới" (Director tự chốt phương án cuối). */}
@@ -295,27 +359,35 @@ export default function DirectorEscalationDetailPage() {
           ) : (
             <Form.Item name="mode" hidden><input /></Form.Item>
           )}
-          {/* Loại phương án Director quyết — hội tụ về cùng Final Decision model với luồng thường. */}
-          <Form.Item
-            name="resolutionType" label="Loại phương án quyết định (Final Decision)"
-            tooltip="Xác định hành động RM được phép thực thi sau khi nhận quyết định (Sửa phân bổ / Thay người / Đào tạo)."
-            rules={[{ required: true, message: 'Chọn loại phương án cho quyết định' }]}
-          >
-            <Select
-              placeholder="Chọn loại phương án"
-              options={Object.entries(RESOLUTION_TYPE).map(([v, o]) => ({ value: v, label: o.label }))}
-            />
-          </Form.Item>
-          <Form.Item
-            noStyle
-            shouldUpdate={(prev, cur) => prev.mode !== cur.mode}
-          >
-            {({ getFieldValue }) => getFieldValue('mode') === 'NEW' && (
-              <Form.Item name="decisionText" label="Nội dung chỉ thị điều phối chi tiết" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập quyết định điều phối' }]}>
-                <TextArea rows={4} placeholder="Ghi rõ phương án phân bổ được chọn, điều dãn tiến độ dự án nào, chỉ thị cho PM/TL thực hiện..." />
-              </Form.Item>
-            )}
-          </Form.Item>
+          {/* Loại phương án Director quyết. Nếu Director đã bầu Duyệt một phương án thì
+              KHOÁ CỨNG Final Decision đúng bằng phương án đó — bỏ ô chọn, chỉ HIỂN THỊ lại
+              phương án đã vote. Chỉ khi Director chưa bầu phương án nào mới còn ô chọn. */}
+          {dirApprovedProposal ? (
+            <Form.Item label="Loại phương án quyết định (Final Decision)"
+              tooltip="Đã khoá theo phương án Giám đốc bầu Duyệt — không thể đổi.">
+              <Alert type="success" showIcon icon={<CheckCircleOutlined />}
+                message={(
+                  <Space direction="vertical" size={2} style={{ width: '100%' }}>
+                    <Space size={6} wrap>
+                      <Text strong>{RESOLUTION_TYPE_LABELS[dirApprovedProposal.optionType] || dirApprovedProposal.optionType}</Text>
+                      <Tag color="success">Giám đốc đã chọn</Tag>
+                    </Space>
+                    <Text type="secondary" style={{ whiteSpace: 'pre-line' }}>{dirApprovedProposal.description}</Text>
+                  </Space>
+                )} />
+            </Form.Item>
+          ) : (
+            <Form.Item
+              name="resolutionType" label="Loại phương án quyết định (Final Decision)"
+              tooltip="Xác định hành động RM được phép thực thi sau khi nhận quyết định (Sửa phân bổ / Thay người / Đào tạo)."
+              rules={[{ required: true, message: 'Chọn loại phương án cho quyết định' }]}
+            >
+              <Select
+                placeholder="Chọn loại phương án"
+                options={Object.entries(RESOLUTION_TYPE).map(([v, o]) => ({ value: v, label: o.label }))}
+              />
+            </Form.Item>
+          )}
         </Form>
       </Modal>
 

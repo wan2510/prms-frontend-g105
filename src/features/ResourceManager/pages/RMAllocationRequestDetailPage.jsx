@@ -405,6 +405,8 @@ export default function RMAllocationRequestDetailPage() {
         open={!!calStaff}
         staffId={calStaff?.id}
         staffName={calStaff?.name}
+        requestFrom={anchor?.startDate}
+        requestTo={anchor?.endDate}
         onClose={() => setCalStaff(null)}
       />
     </div>

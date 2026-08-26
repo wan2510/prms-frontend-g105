@@ -56,6 +56,7 @@ export default function ConflictCasesPage() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchList(filters); }, [fetchList, filters]);
 
   const changeTab = (tab) => {

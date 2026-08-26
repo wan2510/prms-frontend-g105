@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Card, Table, Tag, Button, Modal, Form, Input, Select, message, Descriptions, Radio,
+  Card, Table, Tag, Button, Modal, Form, Input, Select, message, Descriptions, Radio, Space,
 } from 'antd';
 import dayjs from 'dayjs';
 import DashboardHeader from '../../../components/layout/common/DashboardHeader.jsx';
@@ -153,14 +153,19 @@ function SkillRequestReviewPage() {
         if (r.status === 'PENDING') {
           return <Button size="small" type="primary" onClick={() => setScheduleTarget(r)}>Gửi lịch đánh giá</Button>;
         }
-        // TESTING = đã lên lịch (DB chk_sur_status không có SCHEDULED); gate nút theo status của lịch.
-        if (r.status === 'TESTING' && s) {
-          if (s.status === 'PENDING') {
-            return <Button size="small" onClick={() => handleWithdraw(s)}>Thu hồi lịch</Button>;
-          }
-          if (s.status === 'ACCEPTED') {
-            return <Button size="small" type="primary" onClick={() => setEvalTarget(s)}>Gửi kết quả đánh giá</Button>;
-          }
+        // TESTING = đã lên lịch (DB chk_sur_status không có SCHEDULED). Staff không còn
+        // bước xác nhận lịch, nên khi lịch còn hiệu lực (PENDING mới gửi, hoặc ACCEPTED
+        // dữ liệu cũ) TL có ĐỒNG THỜI 2 lựa chọn: "Thu hồi lịch" và "Gửi kết quả đánh giá".
+        if (r.status === 'TESTING' && s && (s.status === 'PENDING' || s.status === 'ACCEPTED')) {
+          return (
+            <Space size={4} wrap>
+              {/* Thu hồi chỉ áp cho lịch PENDING (đúng ràng buộc backend). */}
+              {s.status === 'PENDING' && (
+                <Button size="small" onClick={() => handleWithdraw(s)}>Thu hồi lịch</Button>
+              )}
+              <Button size="small" type="primary" onClick={() => setEvalTarget(s)}>Gửi kết quả đánh giá</Button>
+            </Space>
+          );
         }
         return null;
       },

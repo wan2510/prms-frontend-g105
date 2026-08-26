@@ -145,10 +145,11 @@ export default function AllocationRequestFormPage() {
 
   /**
    * Chặn ngày ngoài timeline ngay trên lịch — BE vẫn kiểm tra lại (400).
-   * Lịch làm việc cả tuần nên KHÔNG còn khoá Thứ Bảy/Chủ Nhật.
+   * CHỦ NHẬT là ngày nghỉ → không chọn được (cả ngày bắt đầu lẫn ngày kết thúc).
    */
   const disabledDate = useCallback((d) => {
     if (!d) return false;
+    if (d.day() === 0) return true; // 0 = Chủ nhật (nghỉ)
     if (planWindow.lo && d.isBefore(dayjs(planWindow.lo), 'day')) return true;
     if (planWindow.hi && d.isAfter(dayjs(planWindow.hi), 'day')) return true;
     return false;

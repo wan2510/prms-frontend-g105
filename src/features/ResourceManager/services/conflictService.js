@@ -13,6 +13,16 @@ export const getConflictCases = (params = {}) =>
 export const getConflictCase = (caseId) =>
   axiosClient.get(`/conflicts/${caseId}`);
 
+/** Id các phương án Director đã bỏ phiếu Tán thành — để làm nổi bật "Giám đốc đã chọn"
+ *  ngay khi Director vote, chưa cần Ban hành phán quyết ràng buộc. -> number[] */
+export const getDirectorApprovedProposals = (caseId) =>
+  axiosClient.get(`/conflicts/${caseId}/director-approved`);
+
+/** Dữ liệu điền sẵn phiếu Hiring Request từ đơn phân bổ của nhân sự bị conflict.
+ *  -> { projectId, projectName, jobPositionId, jobLevelId, skillIds:[], skillNames:[], affectedStaffName } */
+export const getConflictHiringPrefill = (caseId) =>
+  axiosClient.get(`/conflicts/${caseId}/hiring-prefill`);
+
 /** Analyse — transition case OPEN → IN_REVIEW + get analysis data */
 export const analyseConflictCase = (caseId) =>
   axiosClient.post(`/conflicts/${caseId}/analyse`);

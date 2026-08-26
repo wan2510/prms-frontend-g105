@@ -93,7 +93,12 @@ export default function PMProjectsPage() {
           endDate: vals.dateRange?.[1]?.format('YYYY-MM-DD') ?? null,
         });
         message.success('Đã tạo dự án.');
-        if (res?.azureSyncNote) message.warning(res.azureSyncNote, 6);
+        if (res?.azureSyncNote) {
+          // Trùng tên project trên Azure DevOps (TF200019 / ProjectAlreadyExists):
+          // rút gọn nguyên đoạn lỗi HTTP 400 dài dòng thành một câu ngắn.
+          const dup = /TF200019|ProjectAlready|already exists/i.test(res.azureSyncNote);
+          message.warning(dup ? 'Dự án đã tồn tại' : res.azureSyncNote, 6);
+        }
       }
       setFormOpen(false);
       fetchProjects();
