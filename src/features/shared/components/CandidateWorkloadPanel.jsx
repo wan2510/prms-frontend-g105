@@ -22,8 +22,13 @@ const fmt = (d) => (d ? dayjs(d).format('DD/MM/YYYY') : '—');
  * Props:
  *   w     — CandidateWorkloadDto từ BE (null = không lấy được).
  *   range — chuỗi mô tả khoảng thời gian của yêu cầu, hiển thị làm ngữ cảnh.
+ *   hideUtilizationBar — ẩn thanh %effort tổng (0% + x% = y%) và dòng "Đang dùng…".
+ *     Dùng cho màn TL: TL chỉ cần thấy trong khoảng này nhân sự đang được assign vào
+ *     project nào (bảng bên dưới), không cần thanh tải tổng.
+ *   hideEligibility — ẩn khối "Kỹ năng: Đạt / Cấp bậc: Đạt". Dùng cho màn TL: ứng viên
+ *     không đủ điều kiện đã bị chặn cứng khi chọn, nên hiển thị "Đạt/Đạt" là dư thừa.
  */
-export default function CandidateWorkloadPanel({ w, range }) {
+export default function CandidateWorkloadPanel({ w, range, hideUtilizationBar = false, hideEligibility = false }) {
   if (!w) {
     return <Alert type="warning" showIcon message="Chưa lấy được thông tin tải công việc của nhân sự này." />;
   }
@@ -69,25 +74,29 @@ export default function CandidateWorkloadPanel({ w, range }) {
           {[w.jobPositionName, w.jobLevelName].filter(Boolean).join(' · ') || 'Chưa có vị trí/cấp bậc'}
         </Text>
         {range && <Text type="secondary" style={{ fontSize: 12 }}>Khoảng thời gian yêu cầu: {range}</Text>}
-        <Progress
-          percent={Math.min(after, 100)}
-          success={{ percent: Math.min(used, 100), strokeColor: COLORS.success }}
-          strokeColor={afterTone.color}
-          status={after > 100 ? 'exception' : 'normal'}
-          format={() => (
-            <span style={{ color: afterTone.color, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-              {used}% + {need}% = {after}%
-            </span>
-          )}
-        />
-        <Text type="secondary" style={{ fontSize: 12 }}>
-          Đang dùng {used}% · Còn trống {w.remainingPercent}% · Yêu cầu này cần {need}%
-        </Text>
+        {!hideUtilizationBar && (
+          <>
+            <Progress
+              percent={Math.min(after, 100)}
+              success={{ percent: Math.min(used, 100), strokeColor: COLORS.success }}
+              strokeColor={afterTone.color}
+              status={after > 100 ? 'exception' : 'normal'}
+              format={() => (
+                <span style={{ color: afterTone.color, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                  {used}% + {need}% = {after}%
+                </span>
+              )}
+            />
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Đang dùng {used}% · Còn trống {w.remainingPercent}% · Yêu cầu này cần {need}%
+            </Text>
+          </>
+        )}
       </Space>
 
       {/* Điều kiện CỨNG: khớp kỹ năng & cấp bậc (BE đánh giá). Không chỉ dùng màu —
           luôn kèm icon + nhãn chữ để phân biệt đạt/không đạt. */}
-      {hasEligibility && (
+      {!hideEligibility && hasEligibility && (
         <Space direction="vertical" size={2} style={{ width: '100%', marginBottom: 12 }}>
           <Space size={6}>
             {w.skillMatch ? okIcon : failIcon}

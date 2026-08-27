@@ -411,7 +411,7 @@ export default function TLAllocationRequestDetailPage() {
                   {picked && (
                     <Card size="small" style={{ marginBottom: 16 }}
                       title="Nhân sự này đang làm gì trong khoảng thời gian trên?">
-                      <CandidateWorkloadPanel w={picked} range={fmtRange(target.startDate, target.endDate)} />
+                      <CandidateWorkloadPanel w={picked} range={fmtRange(target.startDate, target.endDate)} hideUtilizationBar hideEligibility />
                     </Card>
                   )}
 

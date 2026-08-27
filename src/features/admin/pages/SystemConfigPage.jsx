@@ -248,14 +248,16 @@ export default function SystemConfigPage() {
               <Form.Item
                 name="standardHoursPerDay"
                 label="Số giờ chuẩn một ngày công"
-                tooltip="Số 8 trong công thức. Doanh nghiệp làm 7 giờ/ngày thì đặt 7."
+                tooltip="Số 8 trong công thức. Cho phép số lẻ: 7,5 hay 8,75 giờ/ngày."
                 extra={effort ? `Mặc định hệ thống: ${effort.defaultStandardHours} giờ` : undefined}
                 rules={[
                   { required: true, message: 'Nhập số giờ chuẩn' },
                   { type: 'number', min: 1, max: 24, message: 'Từ 1 đến 24 giờ' },
                 ]}
               >
-                <InputNumber min={1} max={24} style={{ width: '100%' }} addonAfter="giờ/ngày" />
+                {/* step 0.25 + decimalSeparator "," để nhập được 8,5 / 8,75 giờ/ngày. */}
+                <InputNumber min={1} max={24} step={0.25} precision={2} decimalSeparator=","
+                  style={{ width: '100%' }} addonAfter="giờ/ngày" />
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>

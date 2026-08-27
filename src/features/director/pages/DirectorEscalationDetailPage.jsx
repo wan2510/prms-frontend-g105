@@ -226,7 +226,7 @@ export default function DirectorEscalationDetailPage() {
               </>
             )}
 
-            <Divider orientation="left">Phương án & Bầu chọn (Director tham gia như TL/PM/RM)</Divider>
+            <Divider orientation="left">Phương án & Bầu chọn</Divider>
             <Spin spinning={conflictLoad}>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
                 {!detail.directorDecision && (
